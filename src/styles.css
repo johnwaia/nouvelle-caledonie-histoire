@@ -170,6 +170,15 @@ button { font: inherit; cursor: pointer; }
   filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 5px #fff) drop-shadow(0 0 3px var(--accent));
 }
 .tribu-icon:hover, .tribu-icon:focus-visible, .tribu-icon.active { z-index: 10000 !important; outline: none; }
+/* Nom de la tribu sous sa case, affiché seulement quand on a assez zoomé (classe posée par MapView) */
+.tribu-label {
+  display: none; position: absolute; left: 50%; top: 19px; transform: translateX(-50%);
+  white-space: nowrap; padding: 0 4px; border-radius: 3px;
+  background: rgba(255, 255, 255, 0.85); color: #6b3d12;
+  font-size: 0.66rem; font-weight: 700; line-height: 1.35; pointer-events: none;
+}
+.tribu-names .tribu-label { display: block; }
+.tribu-icon:hover .tribu-label, .tribu-icon.active .tribu-label { display: block; background: var(--primary); color: #fff; }
 @keyframes tribu-in { from { opacity: 0; transform: translateY(-8px) scale(0.4); } }
 
 /* Panneau d'information d'une tribu */

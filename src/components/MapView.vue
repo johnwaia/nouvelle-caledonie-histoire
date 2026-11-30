@@ -87,16 +87,16 @@ const GreenLandLayer = L.GridLayer.extend({
 /* Icône de tribu : une case, petite image avec son ombre déjà dessinée (un filtre CSS sur
  * chacune des 347 cases ralentissait beaucoup la carte sur mobile). */
 const CASE_IMG = import.meta.env.BASE_URL + 'images/case_kanak_tribu.png'
-const tribuIconOf = (animated) =>
+// Le nom de la tribu, sous la case, n'apparaît qu'à partir de TRIBU_NAMES_ZOOM (classe « tribu-names » sur la carte).
+const tribuIconOf = (nom, animated) =>
   L.divIcon({
     className: 'tribu-icon',
-    html: `<span class="tribu${animated ? ' tribu-new' : ''}"><img class="tribu-case" src="${CASE_IMG}" alt=""></span>`,
+    html: `<span class="tribu${animated ? ' tribu-new' : ''}"><img class="tribu-case" src="${CASE_IMG}" alt=""></span><span class="tribu-label">${esc(nom)}</span>`,
     iconSize: [21, 18],
     iconAnchor: [10.5, 14.5],
   })
-const tribuIcon = tribuIconOf(false)
-const tribuIconNew = tribuIconOf(true)
 const ANIMATE_UP_TO = 30 // au-delà (toutes les tribus d'un coup), les cases apparaissent sans animation
+const TRIBU_NAMES_ZOOM = 11 // zoom à partir duquel le nom des tribus s'affiche
 
 /*
  * Crédits de la carte : un petit bouton « i » qui affiche les mentions obligatoires
@@ -175,8 +175,11 @@ onMounted(() => {
   // Zoom arrière : les groupes ouverts se referment.
   let zoomBefore = map.getZoom()
   map.on('zoomstart', () => (zoomBefore = map.getZoom()))
+  const showTribuNames = () => map.getContainer().classList.toggle('tribu-names', map.getZoom() >= TRIBU_NAMES_ZOOM)
+  showTribuNames()
   map.on('zoomend', () => {
     if (map.getZoom() < zoomBefore) openGroup = null
+    showTribuNames()
     replacePins()
   })
   // Clic à côté des points : le groupe se referme (et la vue revient, s'il avait fallu zoomer).
@@ -555,10 +558,10 @@ function syncTribus() {
     }
   }
   const added = [...wanted.keys()].filter((id) => !tribuMarkers.has(id)).length
-  const icon = added <= ANIMATE_UP_TO ? tribuIconNew : tribuIcon
+  const animated = added <= ANIMATE_UP_TO
   for (const [id, t] of wanted) {
     if (tribuMarkers.has(id)) continue
-    const marker = L.marker(t.coords, { pane: 'tribus', icon, keyboard: true, alt: `Tribu de ${t.nom}` })
+    const marker = L.marker(t.coords, { pane: 'tribus', icon: tribuIconOf(t.nom, animated), keyboard: true, alt: `Tribu de ${t.nom}` })
     marker.bindTooltip(`<strong>Tribu de ${esc(t.nom)}</strong><br><span>${esc(t.commune)}${t.aire ? ' · aire ' + esc(t.aire) : ''}</span>`, {
       direction: 'top',
       offset: [0, -11],

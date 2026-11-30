@@ -9,6 +9,7 @@ Code : `src/App.vue` (boutons) et `src/components/MapView.vue` (affichage).
 - Bouton **« Afficher les tribus »** : les 347 tribus apparaissent, chacune sous la forme d'une petite case.
 - Les cases sont **sous les points d'événements**.
 - Survol : nom de la tribu, commune et aire coutumière. Clic : fiche de la tribu (voir [fiches.md](fiches.md)).
+- **Noms des tribus** : à partir du zoom 11, le nom de chaque tribu s'affiche sous sa case (réglage `TRIBU_NAMES_ZOOM` dans `MapView.vue`). Au survol, le nom apparaît aussi à tous les niveaux de zoom.
 - La tribu ouverte est mise en avant (case agrandie et lumineuse).
 - L'affichage des tribus ne dépend pas de l'année choisie.
 
