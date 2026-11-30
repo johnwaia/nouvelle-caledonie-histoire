@@ -29,7 +29,7 @@ Les URL sont lisibles : l'identifiant de l'événement, en minuscules avec des t
 
 ## Adresse du site
 
-Les adresses absolues utilisent `https://<propriétaire>.github.io/<dépôt>/`, déduite du dépôt GitHub. Pour un domaine propre, définir la variable `SITE_URL` (par exemple `SITE_URL=https://ciroiko.nc/`) lors de la publication.
+Les adresses absolues utilisent `https://<propriétaire>.github.io/<dépôt>/`, déduite du dépôt GitHub. Le site est publié sur **https://ciroiko.com/** : la variable `SITE_URL` est définie dans `.github/workflows/deploy.yml`.
 
 ## À faire une fois
 

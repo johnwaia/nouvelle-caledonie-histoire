@@ -27,6 +27,8 @@ jobs:
       # --ignore-scripts : les paquets installés ne peuvent pas exécuter de scripts (sécurité)
       - run: npm ci --ignore-scripts
       - run: npm run build # vérifie les données puis construit dist/
+        env:
+          SITE_URL: https://ciroiko.com/ # adresse publique : sitemap, adresses canoniques, partage
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
