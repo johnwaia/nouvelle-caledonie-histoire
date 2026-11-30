@@ -3,12 +3,31 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Carte interactive et frise chronologique de l'histoire de la Nouvelle-Calédonie, de la culture Lapita à nos jours." />
-    <title>KANAKY · Une histoire en carte</title>
+    <title>CI ROIKO · Histoire de la Nouvelle-Calédonie – Kanaky en carte</title>
+    <meta name="description" content="Carte interactive de l'histoire de la Nouvelle-Calédonie – Kanaky : plus de 200 événements, des premiers peuplements à aujourd'hui, avec les 347 tribus et les 33 communes." />
+    <meta name="theme-color" content="#1f4d2e" />
     <link rel="icon" type="image/png" href="./images/case_kanak_icone.png" />
+    <!-- Fond de carte : connexion ouverte dès le début pour afficher la carte plus vite -->
+    <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
   </head>
   <body>
-    <div id="app"></div>
+    <!-- Contenu affiché avant le chargement de la carte (et sans JavaScript) : remplacé par l'application. -->
+    <div id="app">
+      <header class="app-header">
+        <div class="brand">
+          <h1>CI ROIKO</h1>
+          <p>Une histoire en carte, des premiers peuplements à aujourd'hui</p>
+        </div>
+      </header>
+      <main class="app-intro">
+        <p>
+          Carte interactive de l'histoire de la Nouvelle-Calédonie – Kanaky : plus de 200 événements, de la culture
+          Lapita à l'accord de Bougival, avec les 347 tribus, les 33 communes, les aires coutumières et les provinces.
+        </p>
+        <p><a href="evenements/">Parcourir la chronologie complète, année par année</a></p>
+        <noscript><p>La carte interactive nécessite JavaScript ; la chronologie reste lisible sans.</p></noscript>
+      </main>
+    </div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

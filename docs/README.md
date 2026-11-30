@@ -1,6 +1,6 @@
-# Documentation de KANAKY · Une histoire en carte
+# Documentation de CI ROIKO · Une histoire en carte
 
-KANAKY est un site interactif qui retrace l'histoire de la Nouvelle-Calédonie sur une carte, année par année, de la culture Lapita à aujourd'hui. Il montre aussi les tribus, les communes, les aires coutumières et les provinces.
+CI ROIKO est un site interactif qui retrace l'histoire de la Nouvelle-Calédonie sur une carte, année par année, de la culture Lapita à aujourd'hui. Il montre aussi les tribus, les communes, les aires coutumières et les provinces.
 
 Chaque fichier ci-dessous décrit une fonctionnalité : ce que voit le visiteur, comment elle se comporte, et où elle se règle.
 
@@ -26,3 +26,4 @@ Chaque fichier ci-dessous décrit une fonctionnalité : ce que voit le visiteur,
 | [hors-ligne-et-publication.md](hors-ligne-et-publication.md) | La copie hors ligne, la mise en ligne sur GitHub Pages, le service des demandes |
 | [developpement.md](developpement.md) | Lancer le projet, structure du code, tests, performances |
 | [securite.md](securite.md) | Protections du site, de l'administration et du service des demandes |
+| [referencement.md](referencement.md) | Pages statiques des fiches, sitemap, balises de partage et données structurées (SEO) |

@@ -107,6 +107,7 @@ const CREDITS =
   ' · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">contributeurs OpenStreetMap</a>' +
   ' · Tribus : Gouvernement de la Nouvelle-Calédonie / D.I.T.T.T.' +
   ' · <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>' +
+  ' · <a href="evenements/">Chronologie</a>' +
   ' · <a href="admin.html">Administration</a>'
 function addCreditsControl() {
   const Credits = L.Control.extend({

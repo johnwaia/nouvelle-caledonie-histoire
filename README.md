@@ -1,4 +1,4 @@
-# KANAKY · Une histoire en carte
+# CI ROIKO · Une histoire en carte
 
 Site interactif (Vue 3 + Leaflet + SQLite) qui retrace l'histoire de la Nouvelle-Calédonie, de la culture Lapita à aujourd'hui : plus de 200 événements, 347 tribus et 33 communes.
 
@@ -109,6 +109,7 @@ scripts/check-data.mjs      vérification de la base
 scripts/import-tribus.mjs   import de la liste officielle des tribus (DITTT)
 scripts/import-communes.mjs import des communes et de leur histoire (Wikipédia)
 src/App.vue                 chargement des données, sélection, navigation
+database/seo.mjs            pages statiques des fiches, sitemap et balises de référencement
 src/sw.js                   copie hors ligne du site
 src/db/client.js            ouverture de la base dans le navigateur
 src/db/read.js, write.js    lecture et écriture des tables

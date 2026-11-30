@@ -412,6 +412,11 @@ button { font: inherit; cursor: pointer; }
 }
 .modal-figure figcaption { font-size: 0.72rem; color: var(--muted); padding: 0.3rem 1.4rem 0; }
 .modal-figure figcaption a { color: inherit; }
+.ev-permalink { margin: 0.6rem 0 0; font-size: 0.85rem; }
+.ev-permalink a { color: var(--primary-2, var(--primary)); }
+/* Contenu de départ de index.html (avant le chargement de la carte, ou sans JavaScript) */
+.app-intro { max-width: 640px; margin: 2rem auto; padding: 0 1.2rem; line-height: 1.6; }
+.app-intro a { color: var(--primary); font-weight: 600; }
 .modal-body { padding: 1.3rem 1.4rem 1.2rem; }
 .modal:focus { outline: none; }
 .modal-body h2 { margin: 0 2.4rem 0.7rem 0; font-size: 1.35rem; line-height: 1.25; color: var(--primary); }

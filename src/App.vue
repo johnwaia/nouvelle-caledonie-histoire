@@ -353,7 +353,7 @@ onBeforeUnmount(() => {
   <div class="app">
     <header class="app-header">
       <div class="brand">
-        <h1>KANAKY</h1>
+        <h1>CI ROIKO</h1>
         <p>Une histoire en carte, des premiers peuplements à aujourd'hui</p>
       </div>
       <div class="header-actions">

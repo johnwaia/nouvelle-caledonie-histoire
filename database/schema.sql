@@ -1,4 +1,4 @@
--- Base de KANAKY · Une histoire en carte. Fichier : database/kanaky.sqlite
+-- Base de CI ROIKO · Une histoire en carte. Fichier : database/kanaky.sqlite
 
 CREATE TABLE categories (
   id       TEXT PRIMARY KEY,

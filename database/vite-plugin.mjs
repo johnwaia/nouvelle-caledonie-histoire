@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { DB_FILE, openDb, publicDatabase } from './db.mjs'
+import { seoFile, seoFiles } from './seo.mjs'
 
 // Service worker (src/sw.js), complété par la liste des fichiers à garder hors ligne.
 function serviceWorker(bundle, images) {
@@ -16,7 +17,7 @@ function serviceWorker(bundle, images) {
 
 const unix = (p) => p.replaceAll('\\', '/')
 
-export default function kanakyDatabase() {
+export default function kanakyDatabase({ siteUrl }) {
   return {
     name: 'kanaky-database',
 
@@ -28,6 +29,16 @@ export default function kanakyDatabase() {
       })
       server.middlewares.use((req, res, next) => {
         const path = new URL(req.url, 'http://localhost').pathname.slice(1)
+        // Pages de référencement (fiches, chronologie, sitemap), produites à la demande.
+        if (path.startsWith('evenements/') || path === 'evenements' || path === 'sitemap.xml' || path === 'robots.txt') {
+          const db = openDb(DB_FILE, { readOnly: true })
+          const page = seoFile(db, siteUrl, path === 'evenements' ? 'evenements/' : path)
+          db.close()
+          if (!page) return next()
+          res.setHeader('Content-Type', path.endsWith('.xml') ? 'application/xml' : path.endsWith('.txt') ? 'text/plain' : 'text/html; charset=utf-8')
+          res.end(page)
+          return
+        }
         if (path === 'data/kanaky.sqlite') {
           res.setHeader('Cache-Control', 'no-cache')
           res.end(publicDatabase())
@@ -57,6 +68,8 @@ export default function kanakyDatabase() {
         for (const { image_id, data } of images) {
           this.emitFile({ type: 'asset', fileName: image_id, source: data })
         }
+        // Référencement : une page HTML par événement, la chronologie, sitemap.xml et robots.txt.
+        for (const file of seoFiles(db, siteUrl)) this.emitFile({ type: 'asset', ...file })
         db.close()
         this.emitFile({ type: 'asset', fileName: 'sw.js', source: serviceWorker(bundle, images.map((i) => i.image_id)) })
       },

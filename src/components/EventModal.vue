@@ -87,6 +87,9 @@ watch(
           </ul>
         </section>
 
+        <!-- Page de la fiche, lisible sans la carte : c'est elle que les moteurs de recherche indexent -->
+        <p class="ev-permalink"><a :href="`evenements/${encodeURIComponent(event.id)}/`">Page de la fiche « {{ event.title }} »</a></p>
+
         <ProposeButton type="events" :item="event" />
       </div>
     </dialog>
