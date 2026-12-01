@@ -467,7 +467,7 @@ button { font: inherit; cursor: pointer; }
 /* Pastille du bouton « Provinces » : les couleurs des trois provinces */
 .province-dot {
   width: 16px; height: 12px; border-radius: 3px;
-  background: linear-gradient(90deg, #b45309 0 33%, #0e7490 33% 66%, #7c3aed 66%);
+  background: linear-gradient(90deg, #15803d 0 33%, #1d4ed8 33% 66%, #eab308 66%);
   border: 1px solid rgba(255, 255, 255, 0.7);
 }
 .leaflet-tooltip.aire-label {

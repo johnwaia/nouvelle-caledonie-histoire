@@ -506,7 +506,8 @@ function labelPoint(lyr) {
 }
 
 // Dessine un découpage (GeoJSON) : polygones colorés, nom au centre, clic → fiche.
-function zoneLayer(geojson, selectedId, eventName) {
+// opacity : remplissage des zones (plus fort pour les provinces, pour que leurs couleurs ressortent sur les terres vertes).
+function zoneLayer(geojson, selectedId, eventName, opacity = 0.25) {
   const group = L.layerGroup()
   const shapes = L.geoJSON(geojson, {
     pane: 'aires',
@@ -514,11 +515,11 @@ function zoneLayer(geojson, selectedId, eventName) {
       color: f.properties.couleur,
       weight: f.properties.id === selectedId ? 3 : 1.5,
       fillColor: f.properties.couleur,
-      fillOpacity: f.properties.id === selectedId ? 0.45 : 0.25,
+      fillOpacity: f.properties.id === selectedId ? opacity + 0.2 : opacity,
     }),
     onEachFeature: (f, lyr) => {
       lyr.on('click', () => emit(eventName, f.properties.id))
-      lyr.on('mouseover', () => lyr.setStyle({ fillOpacity: 0.4 }))
+      lyr.on('mouseover', () => lyr.setStyle({ fillOpacity: opacity + 0.15 }))
       lyr.on('mouseout', () => shapes.resetStyle(lyr))
       L.tooltip({ permanent: true, direction: 'center', className: 'aire-label', pane: 'aires-labels' })
         .setLatLng(labelPoint(lyr))
@@ -542,7 +543,7 @@ let provincesLayer = null
 function syncProvinces() {
   if (!map) return
   if (provincesLayer) map.removeLayer(provincesLayer)
-  provincesLayer = props.provinces ? zoneLayer(props.provinces, props.selectedProvinceId, 'select-province') : null
+  provincesLayer = props.provinces ? zoneLayer(props.provinces, props.selectedProvinceId, 'select-province', 0.45) : null
 }
 watch(() => [props.provinces, props.selectedProvinceId], syncProvinces)
 
