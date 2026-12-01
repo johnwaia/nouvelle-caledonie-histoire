@@ -137,6 +137,10 @@ const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESCAPES[c])
 
 onMounted(() => {
+  // Le script peut s'exécuter avant la feuille de style (Safari) : Leaflet, voyant un conteneur sans position,
+  // lui imposerait « position: relative », qui l'emporte ensuite sur la feuille de style et le laisse à 0 px
+  // de haut. La position est donc posée d'avance ; la taille suit dès l'arrivée du style (ResizeObserver).
+  el.value.style.position = 'absolute'
   map = L.map(el.value, {
     zoomSnap: 0.25,
     minZoom: 6,
