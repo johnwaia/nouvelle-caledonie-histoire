@@ -1,13 +1,17 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 
-defineProps({
+const props = defineProps({
   province: { type: Object, required: true }, // { id, nom, couleur, chefLieu, description }
   communes: { type: Array, default: () => [] },
   aires: { type: Array, default: () => [] }, // noms des aires coutumières présentes dans la province
   tribuCount: { type: Number, default: 0 },
 })
 const emit = defineEmits(['close', 'select-commune'])
+
+// Logo officiel de chaque province (public/images)
+const LOGOS = { nord: 'Logo-Province-Nord.jpg', sud: 'logo_p_Sud.jpg', iles: 'logo_p_iles.webp' }
+const logo = computed(() => LOGOS[props.province.id] && import.meta.env.BASE_URL + 'images/' + LOGOS[props.province.id])
 
 const closeBtn = ref(null)
 onMounted(() => closeBtn.value?.focus())
@@ -20,7 +24,8 @@ onMounted(() => closeBtn.value?.focus())
       <button ref="closeBtn" class="tribu-close" aria-label="Fermer" @click="emit('close')">×</button>
 
       <header class="tribu-head">
-        <span class="commune-badge" :style="{ background: province.couleur }" aria-hidden="true">P</span>
+        <img v-if="logo" class="province-logo" :src="logo" :alt="'Logo de la ' + province.nom" />
+        <span v-else class="commune-badge" :style="{ background: province.couleur }" aria-hidden="true">P</span>
         <div>
           <p class="tribu-kicker">Province</p>
           <h2 id="province-title">{{ province.nom }}</h2>

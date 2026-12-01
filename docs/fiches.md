@@ -43,7 +43,7 @@ Code : `src/components/AirePanel.vue`. Contenu : nom, description, **Communes de
 
 ## Fiche d'une province
 
-Code : `src/components/ProvincePanel.vue`. Contenu : nom, chef-lieu, description, **Communes de la province** et **Aires coutumières**.
+Code : `src/components/ProvincePanel.vue`. Contenu : logo officiel de la province (`public/images/Logo-Province-Nord.jpg`, `logo_p_Sud.jpg`, `logo_p_iles.webp`), nom, chef-lieu, description, **Communes de la province** et **Aires coutumières**.
 
 ## Liens partageables
 

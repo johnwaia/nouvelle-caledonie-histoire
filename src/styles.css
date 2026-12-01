@@ -247,6 +247,8 @@ button { font: inherit; cursor: pointer; }
   background: var(--primary); color: #fff; font-size: 1.6rem; font-weight: 800;
 }
 
+.province-logo { width: 64px; height: 64px; object-fit: contain; flex-shrink: 0; border-radius: 10px; background: #fff; }
+
 /* Moteur de recherche (tribus / communes) */
 .search {
   position: absolute; top: 10px; left: 54px; z-index: 1000;
