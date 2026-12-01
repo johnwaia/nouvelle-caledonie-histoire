@@ -12,6 +12,7 @@ import { readDraft, removeDraft, writeDraft } from '../utils/storage'
 const props = defineProps({
   type: { type: String, required: true }, // events | tribus | communes
   item: { type: Object, required: true },
+  canModify: { type: Boolean, default: true }, // faux : fiche sans contenu, rien à modifier
 })
 const fields = PROPOSAL_FIELDS[props.type]
 const name = computed(() => props.item.title || props.item.nom)
@@ -122,7 +123,15 @@ async function submit() {
   <div v-if="API" class="propose">
     <div class="propose-btns">
       <button type="button" class="propose-btn" @click="open('ajout')">Ajouter</button>
-      <button type="button" class="propose-btn" @click="open('modification')">Modifier</button>
+      <button
+        type="button"
+        class="propose-btn"
+        :disabled="!canModify"
+        :title="canModify ? undefined : 'Aucune information à modifier : utilisez « Ajouter »'"
+        @click="open('modification')"
+      >
+        Modifier
+      </button>
     </div>
 
     <Teleport to="body">

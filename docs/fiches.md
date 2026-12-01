@@ -31,7 +31,7 @@ Chaque image est affichée en entier et centrée ; une copie floutée remplit le
 
 ## Fiche d'une tribu
 
-Code : `src/components/TribuPanel.vue`. Contenu : nom, nom local, localisation (commune et île), aire coutumière, **Origines**, **Événements marquants** (datés), **Sources**, puis les boutons Ajouter et Modifier.
+Code : `src/components/TribuPanel.vue`. Contenu : nom, nom local, localisation (commune et île), aire coutumière, **Origines**, **Événements marquants** (datés), **Sources**, puis les boutons Ajouter et Modifier. Tant que l'histoire de la tribu n'est pas rédigée (ni origines ni événements), **Modifier** est désactivé : seul **Ajouter** est possible.
 
 ## Fiche d'une commune
 

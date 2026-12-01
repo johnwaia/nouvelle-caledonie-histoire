@@ -17,6 +17,7 @@ const localisation = computed(() => {
   if (!ile) return commune
   return ile.startsWith(commune) ? ile : `${commune} — ${ile}`
 })
+const hasInfos = computed(() => !!(props.tribu.origines || props.tribu.evenements?.length))
 </script>
 
 <template>
@@ -54,7 +55,7 @@ const localisation = computed(() => {
         </ol>
       </section>
 
-      <p v-if="!tribu.origines && !tribu.evenements?.length" class="tribu-todo">
+      <p v-if="!hasInfos" class="tribu-todo">
         L'histoire de cette tribu n'a pas encore été rédigée.
       </p>
 
@@ -68,7 +69,7 @@ const localisation = computed(() => {
         </ul>
       </section>
 
-      <ProposeButton type="tribus" :item="tribu" />
+      <ProposeButton type="tribus" :item="tribu" :can-modify="hasInfos" />
     </dialog>
   </div>
 </template>
