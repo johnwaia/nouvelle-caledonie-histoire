@@ -147,3 +147,17 @@ CREATE TABLE tribu_sources (
   url      TEXT,
   PRIMARY KEY (tribu_id, position)
 ) STRICT;
+
+-- Personnages qui apparaissent à côté de la carte pendant certaines années (portrait détouré, fond transparent).
+CREATE TABLE personnages (
+  id         TEXT PRIMARY KEY,
+  nom        TEXT NOT NULL,
+  legende    TEXT, -- mini-biographie en lien avec le pays
+  debut      INTEGER NOT NULL, -- première année d'apparition
+  fin        INTEGER NOT NULL, -- dernière année (comprise)
+  mois       INTEGER CHECK (mois BETWEEN 1 AND 12), -- année affichée mois par mois : à partir de ce mois
+  echelle    REAL CHECK (echelle > 0 AND echelle <= 1), -- taille réduite (portrait en gros plan)
+  image_id   TEXT NOT NULL REFERENCES images(id),
+  event_id   TEXT REFERENCES events(id) ON DELETE SET NULL, -- fiche ouverte au clic
+  CHECK (fin >= debut)
+) STRICT;

@@ -10,6 +10,8 @@ import AirePanel from './components/AirePanel.vue'
 import ProvincePanel from './components/ProvincePanel.vue'
 import ProposeEventButton from './components/ProposeEventButton.vue'
 import QueueNotice from './components/QueueNotice.vue'
+import PersonnageFigure from './components/PersonnageFigure.vue'
+import MapLegend from './components/MapLegend.vue'
 import { loadDatabase } from './db/client'
 import { parseDate, toDecimal, formatEventDate } from './utils/dates'
 
@@ -41,6 +43,9 @@ const selectedAireId = ref(null)
 const provinces = ref(null) // GeoJSON des provinces
 const showProvinces = ref(false)
 const selectedProvinceId = ref(null)
+const personnages = ref([]) // portraits détourés affichés à côté de la carte selon l'année
+const mapZoomed = ref(false) // carte agrandie : le personnage de l'année s'efface
+const showLegend = ref(false) // légende des points (seuls les événements restent alors sur la carte)
 
 function normalize(raw) {
   const start = parseDate(raw.date)
@@ -79,6 +84,7 @@ async function load() {
     communes.value = data.communes.map((c) => (c.image ? { ...c, image: { ...c.image, url: resolveUrl(c.image.url) } } : c))
     aires.value = data.aires
     provinces.value = data.provinces
+    personnages.value = (data.personnages || []).map((p) => ({ ...p, image: resolveUrl(p.image) }))
   } catch (e) {
     error.value = `Impossible de charger la base de données (${e.message}).`
   } finally {
@@ -112,6 +118,14 @@ const selectedMonth = computed(() => {
   if (!months.value.length) return null
   if (monthChoice.value.year === selectedYear.value) return monthChoice.value.month
   return months.value[0].month
+})
+// Personnage de l'année choisie. Une année affichée mois par mois peut en avoir plusieurs :
+// on montre le dernier apparu (champ « mois ») au mois choisi, sinon le premier de l'année.
+const personnage = computed(() => {
+  const list = personnages.value.filter((p) => p.debut <= selectedYear.value && selectedYear.value <= p.fin)
+  const month = selectedMonth.value
+  if (list.length < 2 || !month) return list[0] || null
+  return list.filter((p) => (p.mois || 0) <= month).sort((a, b) => (b.mois || 0) - (a.mois || 0))[0] || list[0]
 })
 const chooseMonth = (month) => (monthChoice.value = { year: selectedYear.value, month })
 // Autre année : le choix est oublié (sauf s'il vient d'être fait pour l'événement ouvert).
@@ -252,6 +266,33 @@ function toggleCommunes() {
 // Tribus ou communes : un seul des deux affichages à la fois.
 watch(showTribus, (on) => on && (showCommunes.value = false))
 watch(showCommunes, (on) => on && (showTribus.value = false))
+
+// Tribus ou communes affichées : les événements et le personnage de l'année s'effacent
+// pour ne pas surcharger la carte ; ils reviennent quand on masque les tribus / communes.
+// (Un événement ouvert depuis la recherche reste toutefois visible.)
+const placesShown = computed(() => visibleTribus.value.length > 0 || visibleCommunes.value.length > 0)
+const mapEvents = computed(() => (placesShown.value && !selectedId.value ? [] : visibleEvents.value))
+// Changer d'année masque les tribus / communes, pour revenir aux événements de cette année.
+// (Sauf si le changement vient de l'ouverture d'un événement de cette année-là.)
+watch(selectedYear, (year) => {
+  if (events.value.find((e) => e.id === selectedId.value)?.year === year) return
+  showTribus.value = false
+  showCommunes.value = false
+  focus.value = null // tribu / commune trouvée par la recherche
+})
+
+// Légende : seuls la légende et les événements restent sur la carte.
+function toggleLegend() {
+  const next = !showLegend.value
+  if (next) {
+    focus.value = null
+    for (const z of [showTribus, showCommunes, showAires, showProvinces]) z.value = false
+  }
+  showLegend.value = next
+}
+watch([showTribus, showCommunes, showAires, showProvinces, focus], (list) => {
+  if (list.some(Boolean)) showLegend.value = false
+})
 
 /* ---------- Sélection & navigation ---------- */
 const selected = computed(() => events.value.find((e) => e.id === selectedId.value) || null)
@@ -401,6 +442,17 @@ onBeforeUnmount(() => {
           <span class="long">{{ showProvinces ? 'Masquer les provinces' : 'Afficher les provinces' }}</span>
           <span class="short">Provinces</span>
         </button>
+        <button
+          class="tribus-toggle"
+          :class="{ on: showLegend }"
+          :aria-pressed="showLegend"
+          :disabled="loading || !!error"
+          @click="toggleLegend"
+        >
+          <span class="legend-dot" aria-hidden="true">?</span>
+          <span class="long">Légendes</span>
+          <span class="short">Légendes</span>
+        </button>
         <ProposeEventButton
           :categories="categories"
           :communes="communes"
@@ -411,9 +463,9 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <main class="app-map" :class="{ 'has-months': months.length }">
+    <main class="app-map" :class="{ 'has-months': months.length && !placesShown }">
       <MapView
-        :events="visibleEvents"
+        :events="mapEvents"
         :categories="categories"
         :selected-event="selected"
         :year="selectedYear"
@@ -432,9 +484,10 @@ onBeforeUnmount(() => {
         @select-commune="selectCommune"
         @select-aire="selectAire"
         @select-province="selectProvince"
+        @zoomed="mapZoomed = $event"
       />
       <!-- Année chargée : un mois à la fois -->
-      <nav v-if="months.length" class="month-bar" aria-label="Mois de l'année">
+      <nav v-if="months.length && !placesShown" class="month-bar" aria-label="Mois de l'année">
         <button
           v-for="m in months"
           :key="m.month"
@@ -459,6 +512,8 @@ onBeforeUnmount(() => {
       <div v-else-if="error" class="app-status error">
         <span>{{ error }} <button type="button" @click="reload">Réessayer</button></span>
       </div>
+      <PersonnageFigure v-if="!loading && !error" :personnage="mapZoomed || placesShown ? null : personnage" @select="select" />
+      <MapLegend v-if="showLegend" :categories="categories" @close="showLegend = false" />
       <div class="app-notices">
         <output v-if="offline" class="queue-notice">
           <span class="notice-line">Site injoignable : voici la version enregistrée lors de votre dernière visite.</span>

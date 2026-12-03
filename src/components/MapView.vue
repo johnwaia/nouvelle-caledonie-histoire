@@ -19,7 +19,7 @@ const props = defineProps({
   land: { type: Object, default: null },             // GeoJSON de la terre ferme (pour garder les points hors de la mer)
   selectedProvinceId: { type: String, default: null },
 })
-const emit = defineEmits(['select', 'select-tribu', 'select-commune', 'select-aire', 'select-province'])
+const emit = defineEmits(['select', 'select-tribu', 'select-commune', 'select-aire', 'select-province', 'zoomed'])
 
 const el = ref(null)
 // L'objet Leaflet ne doit pas être réactif : variables simples.
@@ -181,7 +181,10 @@ onMounted(() => {
   map.on('zoomstart', () => (zoomBefore = map.getZoom()))
   const showTribuNames = () => map.getContainer().classList.toggle('tribu-names', map.getZoom() >= TRIBU_NAMES_ZOOM)
   showTribuNames()
+  // Carte agrandie au-delà de la vue d'ensemble (le personnage de l'année s'efface alors).
+  const emitZoomed = () => emit('zoomed', map.getZoom() > map.getBoundsZoom(NC_BOUNDS) + 0.25)
   map.on('zoomend', () => {
+    emitZoomed()
     if (map.getZoom() < zoomBefore) openGroup = null
     showTribuNames()
     replacePins()
@@ -212,11 +215,12 @@ onBeforeUnmount(() => {
 
 /* ---------- Placement des points sur la terre ferme ---------- */
 // Logos plantés dans le sol (drapeau, poing levé) : position de leur pied dans l'image, en fraction de sa taille.
-const FEET = { drapeau_: [0.2, 0.93], foulard_rouge: [0.44, 1], usine_nickel: [0.5, 1] }
+const FEET = { drapeau_: [0.2, 0.93], foulard_rouge: [0.44, 1], usine_nickel: [0.5, 1], rouleur: [0.45, 0.94] }
 const footOf = (e) => Object.entries(FEET).find(([name]) => e.logo?.includes(name))?.[1]
 const categoryName = (e) => props.categories[e.category]?.label || ''
 const pinSize = (e) => {
   if (e.logo?.includes('usine_nickel')) return 56 // la fumée occupe le haut de l'image
+  if (e.logo?.includes('rouleur')) return 48 // la benne levée occupe le haut de l'image
   if (e.logo?.includes('billet')) return 48
   if (e.logo?.includes('urne')) return 44 // la croix du boycott doit laisser voir l'urne
   if (e.auSud && map.getSize().x <= 760) return 32 // mobile : peu de terre au sud

@@ -59,7 +59,7 @@ const MIME = {
   svg: 'image/svg+xml',
 }
 const isLink = (id) => /^https?:\/\//.test(id)
-const IMAGE_PATH = /^images\/(evenements|logos|communes)\/[^/\\]+\.(jpe?g|png|webp|avif|gif|svg)$/i
+const IMAGE_PATH = /^images\/(evenements|logos|communes|personnages)\/[^/\\]+\.(jpe?g|png|webp|avif|gif|svg)$/i
 
 export function saveImage(db, { id, credit, source }) {
   if (!isLink(id) && !db.prepare('SELECT 1 FROM images WHERE id = ?').get(id)) throw new Error(`Image « ${id} » absente de la base`)

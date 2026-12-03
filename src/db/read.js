@@ -150,6 +150,14 @@ const readProvinces = (all) =>
     description: r.description,
   }))
 
+// Personnages affichés à côté de la carte selon l'année (table absente des anciennes bases).
+function readPersonnages(all) {
+  if (!all("SELECT 1 FROM sqlite_master WHERE name = 'personnages'").length) return []
+  return all(
+    `SELECT personnages.*, images.credit FROM personnages JOIN images ON images.id = personnages.image_id ORDER BY debut, mois, id`,
+  ).map((r) => compact({ id: r.id, nom: r.nom, legende: r.legende, debut: r.debut, fin: r.fin, mois: r.mois, echelle: r.echelle, image: r.image_id, credit: r.credit, eventId: r.event_id }))
+}
+
 export const readAll = (all) => ({
   categories: readCategories(all),
   periods: readPeriods(all),
@@ -158,4 +166,5 @@ export const readAll = (all) => ({
   communes: readCommunes(all),
   aires: readAires(all),
   provinces: readProvinces(all),
+  personnages: readPersonnages(all),
 })

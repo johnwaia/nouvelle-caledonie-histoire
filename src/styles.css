@@ -593,3 +593,81 @@ button { font: inherit; cursor: pointer; }
 @media (max-width: 760px) {
   .month-bar { left: 40px; right: 10px; transform: none; max-width: none; }
 }
+
+/* Personnage de l'année : portrait détouré en bas à gauche de la carte */
+.personnage {
+  position: absolute; left: 44px; bottom: 0; z-index: 900; margin: 0;
+  display: flex; align-items: flex-end; gap: 0.5rem; pointer-events: none;
+}
+.personnage-portrait { display: block; padding: 0; border: 0; background: none; pointer-events: auto; }
+button.personnage-portrait { cursor: pointer; }
+.personnage-portrait img {
+  display: block; height: calc(min(250px, 34vh) * var(--echelle, 1)); width: auto; max-width: min(300px, 24vw);
+  object-fit: contain; object-position: bottom left;
+  filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.9)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45));
+  transition: transform 0.2s;
+}
+button.personnage-portrait:hover img, button.personnage-portrait:focus-visible img { transform: translateY(-4px); }
+button.personnage-portrait:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.personnage figcaption {
+  display: grid; gap: 0.15rem; margin-bottom: 14px; padding: 0.45rem 0.65rem; max-width: 270px;
+  border-radius: 8px; background: rgba(255, 255, 255, 0.94); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+  font-size: 0.76rem; line-height: 1.35; pointer-events: auto;
+}
+.personnage figcaption strong { font-size: 0.9rem; }
+.personnage figcaption small { color: #666; font-size: 0.7rem; }
+.personnage:not(.open) figcaption { max-width: 190px; }
+.personnage-bio { display: block; }
+.personnage-link {
+  justify-self: start; margin-top: 0.15rem; padding: 0.2rem 0.6rem; border: 1px solid var(--line); border-radius: 999px;
+  background: #fff; color: var(--primary); font-size: 0.76rem; cursor: pointer;
+}
+.personnage-link:hover { border-color: var(--primary); }
+.personnage-enter-active, .personnage-leave-active { transition: opacity 0.45s, transform 0.45s; }
+.personnage-enter-from, .personnage-leave-to { opacity: 0; transform: translateY(40px); }
+.has-months .personnage { bottom: 56px; }
+@media (max-width: 760px) {
+  .personnage-portrait img { height: calc(min(115px, 17vh) * var(--echelle, 1)); }
+  .personnage figcaption { max-width: 130px; font-size: 0.72rem; margin-bottom: 8px; }
+  .personnage-portrait img { max-width: 32vw; }
+  /* Fermé : le nom est posé en petit sur le bas du portrait, sans déborder sur la carte. */
+  .personnage:not(.open) figcaption {
+    position: absolute; left: 0; bottom: 0; margin: 0; padding: 0.12rem 0.4rem; width: max-content; max-width: 32vw;
+    border-radius: 6px; pointer-events: none;
+  }
+  .personnage:not(.open) figcaption strong { font-size: 0.68rem; line-height: 1.2; }
+  .personnage.open figcaption { position: absolute; left: 0; bottom: calc(100% + 6px); max-width: calc(100vw - 64px); width: max-content; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .personnage-enter-active, .personnage-leave-active { transition: opacity 0.2s; }
+  .personnage-enter-from, .personnage-leave-to { transform: none; }
+}
+
+/* Légende des points de la carte */
+.legend-dot {
+  display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; color: var(--primary); font: 700 11px/1 system-ui, sans-serif;
+}
+.map-legend {
+  position: absolute; right: 10px; top: 10px; z-index: 1001; width: min(300px, calc(100% - 70px));
+  max-height: calc(100% - 20px); overflow: auto; padding: 0.6rem 0.8rem 0.7rem;
+  border-radius: 10px; background: rgba(255, 255, 255, 0.96); box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+  font-size: 0.8rem; line-height: 1.3;
+}
+.map-legend header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.3rem; }
+.map-legend h2 { margin: 0; font-size: 0.95rem; color: var(--primary); }
+.map-legend-close { border: 0; background: none; font-size: 1.3rem; line-height: 1; color: var(--muted); cursor: pointer; }
+.map-legend ul { display: grid; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
+.map-legend li { display: flex; align-items: center; gap: 0.55rem; }
+.map-legend-more { margin-top: 0.6rem !important; padding-top: 0.6rem !important; border-top: 1px solid var(--line); }
+.legend-pin {
+  position: relative; flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--c); border: 2px solid #fff; color: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+.legend-pin svg { width: 14px; height: 14px; }
+.legend-pin .pin-count { top: -7px; right: -9px; min-width: 15px; font-size: 10px; line-height: 15px; }
+.legend-logo { flex: none; width: 28px; height: 28px; }
+.legend-portrait { flex: none; width: 24px; height: 24px; fill: #555; }
+@media (max-width: 760px) {
+  .map-legend { top: 125px; max-height: calc(100% - 135px); }
+}
