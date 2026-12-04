@@ -4,7 +4,7 @@
  * pendant les années où il a marqué l'histoire du pays (table « personnages »).
  * Un clic sur le portrait affiche sa biographie ; la fiche liée s'ouvre depuis celle-ci.
  */
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 const props = defineProps({
   personnage: { type: Object, default: null }, // { id, nom, legende, image, credit, eventId }
@@ -16,6 +16,22 @@ watch(
   () => props.personnage?.id,
   () => (open.value = false),
 )
+
+// Mise en forme légère de la biographie : lignes « - … » en liste, **texte** en gras.
+// (Texte découpé en morceaux, sans HTML : rien n'est interprété.)
+const bold = (text) => text.split(/\*\*(.+?)\*\*/)
+const blocks = computed(() => {
+  const out = []
+  for (const line of String(props.personnage?.legende || '').split('\n')) {
+    const item = /^\s*[-•]\s+(.*)$/.exec(line)
+    if (item) {
+      const last = out[out.length - 1]
+      if (last?.list) last.items.push(bold(item[1]))
+      else out.push({ list: true, items: [bold(item[1])] })
+    } else if (line.trim()) out.push({ list: false, parts: bold(line.trim()) })
+  }
+  return out
+})
 
 // Un clic (ou toucher) ailleurs que sur le personnage, ou la touche Échap, referme la biographie.
 const figure = ref(null)
@@ -49,7 +65,18 @@ onBeforeUnmount(() => {
       <figcaption>
         <strong>{{ personnage.nom }}</strong>
         <template v-if="open">
-          <span v-if="personnage.legende" class="personnage-bio">{{ personnage.legende }}</span>
+          <div v-if="blocks.length" class="personnage-bio">
+            <template v-for="(b, i) in blocks" :key="i">
+              <ul v-if="b.list">
+                <li v-for="(parts, j) in b.items" :key="j">
+                  <template v-for="(s, k) in parts" :key="k"><b v-if="k % 2">{{ s }}</b><template v-else>{{ s }}</template></template>
+                </li>
+              </ul>
+              <p v-else>
+                <template v-for="(s, k) in b.parts" :key="k"><b v-if="k % 2">{{ s }}</b><template v-else>{{ s }}</template></template>
+              </p>
+            </template>
+          </div>
           <button v-if="personnage.eventId" type="button" class="personnage-link" @click="emit('select', personnage.eventId)">
             Voir la fiche
           </button>

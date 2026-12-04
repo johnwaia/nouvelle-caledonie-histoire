@@ -617,7 +617,9 @@ button.personnage-portrait:focus-visible { outline: 2px solid var(--accent); out
 .personnage figcaption strong { font-size: 0.9rem; }
 .personnage figcaption small { color: #666; font-size: 0.7rem; }
 .personnage:not(.open) figcaption { max-width: 190px; }
-.personnage-bio { display: block; }
+.personnage-bio { display: grid; gap: 0.3rem; max-height: min(55vh, 440px); overflow-y: auto; }
+.personnage-bio p, .personnage-bio ul { margin: 0; }
+.personnage-bio ul { display: grid; gap: 0.25rem; padding-left: 1.1rem; }
 .personnage-link {
   justify-self: start; margin-top: 0.15rem; padding: 0.2rem 0.6rem; border: 1px solid var(--line); border-radius: 999px;
   background: #fff; color: var(--primary); font-size: 0.76rem; cursor: pointer;

@@ -119,13 +119,13 @@ const selectedMonth = computed(() => {
   if (monthChoice.value.year === selectedYear.value) return monthChoice.value.month
   return months.value[0].month
 })
-// Personnage de l'année choisie. Une année affichée mois par mois peut en avoir plusieurs :
-// on montre le dernier apparu (champ « mois ») au mois choisi, sinon le premier de l'année.
+// Personnage de l'année choisie. Un personnage lié à un mois (champ « mois ») n'apparaît
+// que pendant ce mois-là ; les autres restent affichés toute l'année.
 const personnage = computed(() => {
   const list = personnages.value.filter((p) => p.debut <= selectedYear.value && selectedYear.value <= p.fin)
   const month = selectedMonth.value
-  if (list.length < 2 || !month) return list[0] || null
-  return list.filter((p) => (p.mois || 0) <= month).sort((a, b) => (b.mois || 0) - (a.mois || 0))[0] || list[0]
+  if (!month) return list[0] || null
+  return list.find((p) => p.mois === month) || list.find((p) => !p.mois) || null
 })
 const chooseMonth = (month) => (monthChoice.value = { year: selectedYear.value, month })
 // Autre année : le choix est oublié (sauf s'il vient d'être fait pour l'événement ouvert).
