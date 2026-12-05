@@ -155,7 +155,8 @@ CREATE TABLE tribu_sources (
 CREATE TABLE personnages (
   id         TEXT PRIMARY KEY,
   nom        TEXT NOT NULL,
-  legende    TEXT, -- mini-biographie en lien avec le pays
+  legende    TEXT, -- biographie en lien avec le pays (complète sur sa page)
+  resume     TEXT, -- version courte affichée sur la carte (à défaut : legende)
   debut      INTEGER NOT NULL, -- première année d'apparition
   fin        INTEGER NOT NULL, -- dernière année (comprise)
   mois       INTEGER CHECK (mois BETWEEN 1 AND 12), -- année affichée mois par mois : à partir de ce mois

@@ -8,7 +8,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { personnagePath } from '../utils/pages.js'
 
 const props = defineProps({
-  personnage: { type: Object, default: null }, // { id, nom, legende, image, credit, eventId }
+  personnage: { type: Object, default: null }, // { id, nom, legende, resume, image, credit, eventId }
 })
 const emit = defineEmits(['select'])
 
@@ -18,12 +18,13 @@ watch(
   () => (open.value = false),
 )
 
+// Sur la carte, le résumé s'il existe (la biographie complète est sur sa page).
 // Mise en forme légère de la biographie : lignes « - … » en liste, **texte** en gras.
 // (Texte découpé en morceaux, sans HTML : rien n'est interprété.)
 const bold = (text) => text.split(/\*\*(.+?)\*\*/)
 const blocks = computed(() => {
   const out = []
-  for (const line of String(props.personnage?.legende || '').split('\n')) {
+  for (const line of String(props.personnage?.resume || props.personnage?.legende || '').split('\n')) {
     const item = /^\s*[-•]\s+(.*)$/.exec(line)
     if (item) {
       const last = out[out.length - 1]
