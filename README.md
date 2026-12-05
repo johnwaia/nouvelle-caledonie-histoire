@@ -67,16 +67,16 @@ Les demandes sont reçues par un service Cloudflare (`worker/`) et gardées dans
 Installation, une seule fois (compte Cloudflare gratuit) :
 
 ```bash
-npx wrangler@4 login
-npx wrangler@4 d1 create kanaky-demandes        # copier database_id dans worker/wrangler.toml
-npx wrangler@4 d1 execute kanaky-demandes --remote --config worker/wrangler.toml --file worker/schema.sql
-npx wrangler@4 deploy --config worker/wrangler.toml
-npx wrangler@4 secret put IP_SALT --config worker/wrangler.toml   # une longue phrase au hasard
+npx wrangler@4.171.0 login
+npx wrangler@4.171.0 d1 create kanaky-demandes        # copier database_id dans worker/wrangler.toml
+npx wrangler@4.171.0 d1 execute kanaky-demandes --remote --config worker/wrangler.toml --file worker/schema.sql
+npx wrangler@4.171.0 deploy --config worker/wrangler.toml
+npx wrangler@4.171.0 secret put IP_SALT --config worker/wrangler.toml   # une longue phrase au hasard
 ```
 
 Puis mettre l'adresse affichée par `deploy` dans `.env.production` (`VITE_DEMANDES_URL`) et publier le site. Sans cette adresse, le bouton est masqué.
 
-Les règles de `src/db/proposals.js` sont aussi utilisées par le service : après les avoir modifiées, le redéployer (`npx wrangler@4 deploy --config worker/wrangler.toml`).
+Les règles de `src/db/proposals.js` sont aussi utilisées par le service : après les avoir modifiées, le redéployer (`npx wrangler@4.171.0 deploy --config worker/wrangler.toml`).
 
 Pour tout essayer en local : `npm run test-local` lance le service, le site (http://localhost:5190) et l'administration (http://127.0.0.1:5191) sur une copie de la base ; `npm run test-local -- --reset` repart de zéro. Il faut être connecté à GitHub (`gh auth login`) pour lire les demandes.
 

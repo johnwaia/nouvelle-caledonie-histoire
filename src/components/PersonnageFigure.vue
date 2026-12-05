@@ -6,6 +6,7 @@
  */
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { personnagePath } from '../utils/pages.js'
+import { listItem } from '../utils/text.js'
 
 const props = defineProps({
   personnage: { type: Object, default: null }, // { id, nom, legende, resume, image, credit, eventId }
@@ -25,11 +26,11 @@ const bold = (text) => text.split(/\*\*(.+?)\*\*/)
 const blocks = computed(() => {
   const out = []
   for (const line of String(props.personnage?.resume || props.personnage?.legende || '').split('\n')) {
-    const item = /^\s*[-•]\s+(.*)$/.exec(line)
-    if (item) {
-      const last = out[out.length - 1]
-      if (last?.list) last.items.push(bold(item[1]))
-      else out.push({ list: true, items: [bold(item[1])] })
+    const item = listItem(line)
+    if (item !== null) {
+      const last = out.at(-1)
+      if (last?.list) last.items.push(bold(item))
+      else out.push({ list: true, items: [bold(item)] })
     } else if (line.trim()) out.push({ list: false, parts: bold(line.trim()) })
   }
   return out

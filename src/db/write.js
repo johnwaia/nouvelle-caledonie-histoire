@@ -2,6 +2,8 @@
  * Écriture dans la base, commune à Node (node:sqlite) et au navigateur (voir src/db/browser.js) :
  * « db » offre exec(sql) et prepare(sql).run/get/all(...).
  */
+import { unsafeSvg } from './svg.js'
+
 export const reader = (db) => (sql) => db.prepare(sql).all().map((r) => ({ ...r }))
 
 export function transaction(db, fn) {
@@ -66,18 +68,13 @@ export function saveImage(db, { id, credit, source }) {
   upsert(db, 'images', { id, credit, source })
 }
 // Un SVG est une page qui peut contenir du code : publié avec le site, il s'exécuterait sur la même adresse
-// que l'administration. On refuse donc tout script, gestionnaire d'événement, contenu intégré ou lien externe.
-const SVG_DANGER =
-  /<script|<foreignObject|<iframe|<embed|<object|<!ENTITY|<\?xml-stylesheet|\son[a-z]+\s*=|javascript:|(?:xlink:)?href\s*=\s*["'](?!#|data:image\/(?:png|jpe?g|gif|webp);)/i
-export function unsafeSvg(data) {
-  const text = typeof data === 'string' ? data : new TextDecoder().decode(data)
-  return text.match(SVG_DANGER)?.[0] || null
-}
+// que l'administration. Il n'est accepté que s'il se limite à un sous-ensemble sûr du format (src/db/svg.js).
+export { unsafeSvg }
 export function saveImageData(db, id, data) {
   if (!IMAGE_PATH.test(id)) throw new Error(`Chemin d'image invalide : ${id}`)
   if (/\.svg$/i.test(id)) {
     const danger = unsafeSvg(data)
-    if (danger) throw new Error(`SVG refusé : il contient « ${danger.trim()} » (script, contenu intégré ou lien externe)`)
+    if (danger) throw new Error(`SVG refusé : ${danger}. Seuls les dessins sans script, lien externe ni contenu intégré sont acceptés.`)
   }
   db.prepare('INSERT INTO images (id) VALUES (?) ON CONFLICT DO NOTHING').run(id)
   db.prepare(

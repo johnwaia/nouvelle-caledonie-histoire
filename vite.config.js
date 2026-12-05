@@ -13,6 +13,7 @@ const adminPolicy = (demandesUrl) => [
   "img-src 'self' https: blob: data:",
   "base-uri 'none'",
   "form-action 'none'",
+  'upgrade-insecure-requests',
 ].join('; ')
 // Site public : seuls ses propres scripts s'exécutent ; il n'envoie des données qu'au service des demandes.
 // Les images peuvent venir d'autres sites (Wikimedia, fond de carte…). Styles en ligne : marqueurs de Leaflet.
@@ -26,6 +27,7 @@ const sitePolicy = (demandesUrl) => [
   "frame-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",
+  'upgrade-insecure-requests', // toute ressource demandée en http:// l'est en https://
 ].join('; ')
 // Page d'accueil publiée : politique de sécurité, adresse canonique, partage (Open Graph) et données structurées.
 const headTags = (demandesUrl, siteUrl) => ({
@@ -37,7 +39,7 @@ const headTags = (demandesUrl, siteUrl) => ({
     if (path === '/admin.html') return tags
     const home = homeHead(siteUrl)
     for (const [tag, attrs] of home.tags) tags.push({ tag, attrs, injectTo: 'head' })
-    tags.push({ tag: 'script', attrs: { type: 'application/ld+json' }, children: JSON.stringify(home.ld).replace(/</g, '\\u003c'), injectTo: 'head' })
+    tags.push({ tag: 'script', attrs: { type: 'application/ld+json' }, children: JSON.stringify(home.ld).replaceAll('<', String.raw`\u003c`), injectTo: 'head' })
     return tags
   },
 })

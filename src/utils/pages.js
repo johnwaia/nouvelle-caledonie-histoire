@@ -7,5 +7,7 @@ export const personnagePath = (id) => `personnages/${encodeURIComponent(id)}/`
 // Une tribu n'a sa propre page que si elle a une histoire (origines ou événements) ; les autres sont
 // présentées sur la page de leur commune, à l'ancre portant leur identifiant.
 export const tribuHasPage = (t) => !!(t?.origines || t?.evenements?.length)
-export const tribuPath = (t, communeId) =>
-  tribuHasPage(t) ? `tribus/${encodeURIComponent(t.id)}/` : communeId ? `${communePath(communeId)}#${encodeURIComponent(t.id)}` : null
+export function tribuPath(t, communeId) {
+  if (tribuHasPage(t)) return `tribus/${encodeURIComponent(t.id)}/`
+  return communeId ? `${communePath(communeId)}#${encodeURIComponent(t.id)}` : null
+}

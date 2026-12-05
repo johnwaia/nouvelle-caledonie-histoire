@@ -1,12 +1,14 @@
 /*
  * Copie hors ligne du site (service worker), publiée en sw.js par database/vite-plugin.mjs.
  *  - page et base : version en ligne d'abord, copie enregistrée si le réseau ou l'hébergeur ne répond pas
- *  - scripts et styles (nom unique à chaque version) : copie enregistrée d'abord
+ *  - scripts et styles du site (nom unique à chaque version) : copie enregistrée d'abord ;
+ *    ceux de l'administration (admin.html) ne passent pas par ici
  *  - images : copie enregistrée, rafraîchie en arrière-plan
  * L'administration, le service des demandes et le fond de carte ne passent pas par ici.
  */
 const VERSION = '__VERSION__'
 const FILES = ['__FILES__']
+const OFFLINE = new Set(FILES) // fichiers du site gardés hors ligne (pas ceux de l'administration)
 const PREFIX = 'kanaky-'
 const SITE = `${PREFIX}site-${VERSION}`
 const IMAGES = `${PREFIX}images`
@@ -73,8 +75,9 @@ async function networkFirst(event, key, timeout, keep) {
   }
 }
 
+// Fichier au nom unique (contenu fixe) : la copie convient quel que soit l'en-tête Vary de l'hébergeur.
 async function cacheFirst(event) {
-  const saved = await (await caches.open(SITE)).match(event.request)
+  const saved = await (await caches.open(SITE)).match(event.request, { ignoreVary: true })
   if (saved) return saved
   const response = await fetch(event.request)
   if (response.ok) event.waitUntil(save(SITE, event.request, response.clone()))
@@ -101,6 +104,7 @@ self.addEventListener('fetch', (event) => {
     // La page est enregistrée seulement à l'installation, avec ses scripts.
     if (path === '' || path === 'index.html') event.respondWith(networkFirst(event, PAGE, 6000, false))
   } else if (url === DATABASE) event.respondWith(networkFirst(event, DATABASE, 10000, true))
-  else if (path.startsWith('assets/')) event.respondWith(cacheFirst(event))
+  // Scripts et styles du site seulement : ceux de l'administration viennent toujours du réseau.
+  else if (path.startsWith('assets/') && OFFLINE.has(path)) event.respondWith(cacheFirst(event))
   else if (path.startsWith('images/')) event.respondWith(imageResponse(event))
 })

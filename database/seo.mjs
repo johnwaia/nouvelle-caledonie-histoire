@@ -12,6 +12,7 @@
 import { readAll } from '../src/db/read.js'
 import { formatEventDate, parseDate, toDecimal } from '../src/utils/dates.js'
 import { communePath, eventPath, personnagePath, tribuHasPage, tribuPath } from '../src/utils/pages.js'
+import { listItem } from '../src/utils/text.js'
 import { DB_FILE, openDb, reader } from './db.mjs'
 import { imageSize } from './image-size.mjs'
 
@@ -25,7 +26,8 @@ const LOGO = { path: 'favicon-512.png', size: 512 }
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 // JSON-LD placé dans une balise <script> : « </ » ne doit pas pouvoir la fermer.
-const jsonLd = (data) => `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`
+const ldText = (data) => JSON.stringify(data).replaceAll('<', String.raw`\u003c`)
+const jsonLd = (data) => `<script type="application/ld+json">${ldText(data)}</script>`
 const paragraphs = (text) => String(text || '').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)
 const lines = (text) => String(text || '').split(/\n+/).map((p) => p.trim()).filter(Boolean)
 const byName = (a, b) => a.localeCompare(b, 'fr')
@@ -35,7 +37,13 @@ export function summary(text, max = 155) {
   const first = paragraphs(text)[0] || ''
   if (first.length <= max) return first
   const cut = first.slice(0, max - 1)
-  return cut.slice(0, cut.lastIndexOf(' ')).replace(/[\s,;:–-]+$/, '') + '…'
+  return trimPunctuation(cut.slice(0, cut.lastIndexOf(' '))) + '…'
+}
+// Retire espaces et ponctuation en fin de texte (lecture depuis la fin, sans expression régulière à retour arrière).
+function trimPunctuation(text) {
+  let end = text.length
+  while (end > 0 && /[\s,;:–-]/.test(text[end - 1])) end--
+  return text.slice(0, end)
 }
 
 // Date ISO 8601 acceptée par Schema.org (années sur quatre chiffres ; rien avant notre ère).
@@ -65,9 +73,11 @@ const ALIASES = {
   ouvea: ['iaai'],
   noumea: ['ducos', 'nouville'],
 }
-const wordRe = (name) => new RegExp(`(^|[^a-z0-9])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`, 'g')
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
+const wordRe = (name) => new RegExp(`(^|[^a-z0-9])${escapeRegExp(name)}([^a-z0-9]|$)`, 'g')
 const MAX_KM = 30
-const GENERAL = /nouvelle caledonie|grande terre|lagons|iles loyaute$/
+// Lieu général : l'un de ces noms n'importe où, ou « îles Loyauté » en fin de lieu.
+const GENERAL = /(?:nouvelle caledonie|grande terre|lagons)|(?:iles loyaute$)/
 
 function distanceKm([lat1, lon1], [lat2, lon2]) {
   const rad = Math.PI / 180
@@ -214,7 +224,8 @@ function page({ siteUrl, path, title, description, image, type = 'website', body
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; script-src 'none'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; script-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
     <title>${esc(title)}</title>
     <meta name="description" content="${esc(description)}" />
     ${indexed ? `<link rel="canonical" href="${esc(url)}" />` : '<meta name="robots" content="noindex" />'}
@@ -293,13 +304,18 @@ function imgTag(ctx, root, img, alt, first) {
   const dims = size ? `width="${size.width}" height="${size.height}" ` : ''
   return `<img src="${esc(src)}" alt="${esc(alt)}" ${dims}${first ? 'fetchpriority="high" ' : 'loading="lazy" '}decoding="async" />`
 }
+// Crédit d'une image : lien vers sa page d'origine s'il y en a une.
+function creditHtml(img) {
+  if (!img.credit) return ''
+  const text = img.source ? link(img.source, img.credit) : esc(img.credit)
+  return `<figcaption>${text}</figcaption>`
+}
+const link = (url, label) => `<a href="${esc(url)}" rel="noopener noreferrer">${esc(label)}</a>`
 function figure(ctx, root, img, alt, first, className = '') {
-  const credit = img.credit
-    ? `<figcaption>${img.source ? `<a href="${esc(img.source)}" rel="noopener noreferrer">${esc(img.credit)}</a>` : esc(img.credit)}</figcaption>`
-    : ''
-  return `      <figure${className ? ` class="${className}"` : ''}>
+  const classAttr = className ? ` class="${className}"` : ''
+  return `      <figure${classAttr}>
         <div class="frame">${imgTag(ctx, root, img, alt, first)}</div>
-        ${credit}
+        ${creditHtml(img)}
       </figure>`
 }
 const section = (title, items, render, attrs = '') =>
@@ -313,10 +329,13 @@ function richText(text) {
   const out = []
   let list = null
   for (const line of String(text || '').split('\n')) {
-    const item = /^\s*[-•]\s+(.*)$/.exec(line)
-    if (item) {
-      if (!list) out.push((list = []))
-      list.push(`<li>${bold(item[1])}</li>`)
+    const item = listItem(line)
+    if (item !== null) {
+      if (!list) {
+        list = []
+        out.push(list)
+      }
+      list.push(`<li>${bold(item)}</li>`)
     } else if (line.trim()) {
       list = null
       out.push(`<p>${bold(line.trim())}</p>`)
@@ -324,7 +343,13 @@ function richText(text) {
   }
   return out.map((b) => (Array.isArray(b) ? `<ul>${b.join('')}</ul>` : b)).join('\n        ')
 }
-const plain = (text) => String(text || '').replace(/\*\*/g, '').replace(/^\s*[-•]\s+/gm, '')
+// Texte brut (balise description) : sans gras ni puces.
+const plain = (text) =>
+  String(text || '')
+    .replaceAll('**', '')
+    .split('\n')
+    .map((line) => listItem(line) ?? line)
+    .join('\n')
 
 /* ---------- Page d'un événement ---------- */
 // Événements voisins par le lieu ou par le thème, les plus proches dans le temps.
@@ -335,6 +360,44 @@ function related(ctx, e, exclude) {
   place.forEach((x) => exclude.add(x.id))
   const theme = close(ctx.events.filter((x) => x.category === e.category)).slice(0, 4)
   return { commune, place: place.sort((a, b) => a.t - b.t), theme: theme.sort((a, b) => a.t - b.t) }
+}
+
+const metaRow = (label, html) => `<div><dt>${label}</dt><dd>${html}</dd></div>`
+const paragraphHtml = (p) => `<p>${esc(p)}</p>`
+// Lien vers l'événement précédent ou suivant (case vide s'il n'y en a pas).
+function pagerLink(e, rel) {
+  if (!e) return '<span></span>'
+  const text = `${esc(e.title)} (${esc(e.dateText)})`
+  const label = rel === 'prev' ? `← ${text}` : `${text} →`
+  return `<a href="../${encodeURIComponent(e.id)}/" rel="${rel}">${label}</a>`
+}
+
+// Données structurées d'une fiche : article sur l'événement, son lieu, ses personnages et ses sources.
+function eventLd(ctx, e, { path, description, modified, images, category, people, commune }) {
+  const { siteUrl } = ctx
+  const place = { '@type': 'Place', name: e.place, ...(e.coords && { geo: geoLd(e.coords) }) }
+  if (commune) place.containedInPlace = { '@id': siteUrl + communePath(commune.id) + '#lieu' }
+  const start = isoDate(e.date)
+  const end = isoDate(e.endDate)
+  return {
+    '@type': 'Article',
+    '@id': siteUrl + path + '#article',
+    headline: e.title.slice(0, 110),
+    description,
+    url: siteUrl + path,
+    mainEntityOfPage: siteUrl + path,
+    inLanguage: 'fr',
+    isPartOf: { '@id': siteUrl + '#website' },
+    author: ORG(siteUrl),
+    publisher: ORG(siteUrl),
+    ...(modified && { dateModified: modified }),
+    image: images.length ? images.map((i) => absolute(siteUrl, i.url)) : [siteUrl + OG_IMAGE],
+    articleSection: category,
+    temporalCoverage: e.dateText,
+    about: { '@type': 'Event', name: e.title, ...(start && { startDate: start }), ...(end && { endDate: end }), location: place },
+    ...(people.length && { mentions: people.map((p) => ({ '@type': 'Person', name: p.nom, url: siteUrl + personnagePath(p.id) })) }),
+    citation: (e.sources || []).map((s) => ({ '@type': 'CreativeWork', name: s.label, ...(s.url && { url: s.url }) })),
+  }
 }
 
 function eventPage(ctx, e, prev, next) {
@@ -349,41 +412,20 @@ function eventPage(ctx, e, prev, next) {
   const near = related(ctx, e, new Set([e.id, prev?.id, next?.id]))
   const tribu = ctx.tribuOfEvent(e)
   const people = ctx.personnages.filter((p) => p.eventId === e.id)
-  const place = { '@type': 'Place', name: e.place, ...(e.coords && { geo: geoLd(e.coords) }) }
-  if (near.commune) place.containedInPlace = { '@id': siteUrl + communePath(near.commune.id) + '#lieu' }
   const ld = graph(
     ctx,
-    {
-      '@type': 'Article',
-      '@id': siteUrl + path + '#article',
-      headline: e.title.slice(0, 110),
-      description,
-      url: siteUrl + path,
-      mainEntityOfPage: siteUrl + path,
-      inLanguage: 'fr',
-      isPartOf: { '@id': siteUrl + '#website' },
-      author: ORG(siteUrl),
-      publisher: ORG(siteUrl),
-      ...(modified && { dateModified: modified }),
-      image: images.length ? images.map((i) => absolute(siteUrl, i.url)) : [siteUrl + OG_IMAGE],
-      articleSection: category,
-      temporalCoverage: e.dateText,
-      about: {
-        '@type': 'Event',
-        name: e.title,
-        ...(isoDate(e.date) && { startDate: isoDate(e.date) }),
-        ...(isoDate(e.endDate) && { endDate: isoDate(e.endDate) }),
-        location: place,
-      },
-      ...(people.length && { mentions: people.map((p) => ({ '@type': 'Person', name: p.nom, url: siteUrl + personnagePath(p.id) })) }),
-      citation: (e.sources || []).map((s) => ({ '@type': 'CreativeWork', name: s.label, ...(s.url && { url: s.url }) })),
-    },
+    eventLd(ctx, e, { path, description, modified, images, category, people, commune: near.commune }),
     breadcrumbLd(siteUrl, crumbs),
   )
   const where = [
-    near.commune && `<div><dt>Commune</dt><dd><a href="${root}${communePath(near.commune.id)}">${esc(near.commune.nom)}</a></dd></div>`,
-    tribu && `<div><dt>Tribu</dt><dd><a href="${root}${tribuPath(tribu)}">${esc(tribu.nom)}</a></dd></div>`,
+    near.commune && metaRow('Commune', `<a href="${root}${communePath(near.commune.id)}">${esc(near.commune.nom)}</a>`),
+    tribu && metaRow('Tribu', `<a href="${root}${tribuPath(tribu)}">${esc(tribu.nom)}</a>`),
+    category && metaRow('Thème', esc(category)),
   ].filter(Boolean)
+  const peopleTitle = people.length > 1 ? 'Personnages' : 'Personnage'
+  const personItem = (p) => `<li><a href="${root}${personnagePath(p.id)}">${esc(p.nom)}</a></li>`
+  const placeTitle = near.commune ? `Autres événements à ${esc(near.commune.nom)}` : ''
+  const themeLabel = category ? ` (${esc(category.toLowerCase())})` : ''
   const body = `    <main>
       ${breadcrumbHtml(root, crumbs)}
       <article>
@@ -392,22 +434,21 @@ function eventPage(ctx, e, prev, next) {
           <div><dt>Date</dt><dd>${esc(e.dateText)}</dd></div>
           <div><dt>Lieu</dt><dd>${esc(e.place)}</dd></div>
           ${where.join('\n          ')}
-          ${category ? `<div><dt>Thème</dt><dd>${esc(category)}</dd></div>` : ''}
         </dl>
 ${images.map((img, i) => figure(ctx, root, img, img.alt || e.title, i === 0)).join('\n')}
-        ${paragraphs(e.description).map((p) => `<p>${esc(p)}</p>`).join('\n        ')}
+        ${paragraphs(e.description).map(paragraphHtml).join('\n        ')}
         <a class="cta" href="${root}#evenement=${encodeURIComponent(e.id)}">Voir « ${esc(e.title)} » sur la carte interactive</a>
-${section(people.length > 1 ? 'Personnages' : 'Personnage', people, (p) => `<li><a href="${root}${personnagePath(p.id)}">${esc(p.nom)}</a></li>`)}
+${section(peopleTitle, people, personItem)}
 ${section('Vidéos', e.videos, (v) => sourceItem(v, v.label || v.url))}
 ${section('Sources et pour aller plus loin', e.sources, (s) => sourceItem(s, s.label))}
       </article>
       <aside aria-label="Événements liés">
-${section(near.commune ? `Autres événements à ${esc(near.commune.nom)}` : '', near.place, (x) => eventItem(root, x))}
-${section(`Même thème${category ? ` (${esc(category.toLowerCase())})` : ''}, à la même époque`, near.theme, (x) => eventItem(root, x))}
+${section(placeTitle, near.place, (x) => eventItem(root, x))}
+${section(`Même thème${themeLabel}, à la même époque`, near.theme, (x) => eventItem(root, x))}
       </aside>
       <nav class="pager" aria-label="Événements voisins">
-        ${prev ? `<a href="../${encodeURIComponent(prev.id)}/" rel="prev">← ${esc(prev.title)} (${esc(prev.dateText)})</a>` : '<span></span>'}
-        ${next ? `<a href="../${encodeURIComponent(next.id)}/" rel="next">${esc(next.title)} (${esc(next.dateText)}) →</a>` : '<span></span>'}
+        ${pagerLink(prev, 'prev')}
+        ${pagerLink(next, 'next')}
       </nav>
     </main>`
   const image = images[0]?.url || OG_IMAGE
@@ -792,17 +833,15 @@ export function seoFiles(db, siteUrl) {
     ]
       .filter(Boolean)
       .join('\n')
-  files.push({
-    fileName: 'sitemap.xml',
-    source: `<?xml version="1.0" encoding="UTF-8"?>
+  const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
 ${[home, ...pages].map(entry).join('\n')}
 </urlset>
-`,
-  })
+`
   // Pour un site publié dans un sous-dossier (GitHub Pages), les moteurs ne lisent que le robots.txt
   // de la racine du domaine : ce fichier ne sert que si le site a son propre domaine.
-  files.push({ fileName: 'robots.txt', source: `User-agent: *\nAllow: /\nDisallow: /admin.html\n\nSitemap: ${siteUrl}sitemap.xml\n` })
+  const robots = `User-agent: *\nAllow: /\nDisallow: /admin.html\n\nSitemap: ${siteUrl}sitemap.xml\n`
+  files.push({ fileName: 'sitemap.xml', source: sitemap }, { fileName: 'robots.txt', source: robots })
   return files
 }
 

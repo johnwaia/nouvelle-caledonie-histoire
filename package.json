@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "check-data": "node --disable-warning=ExperimentalWarning scripts/check-data.mjs",
     "lieux": "node --disable-warning=ExperimentalWarning scripts/lieux.mjs",
-    "demandes": "npx wrangler@4 dev --config worker/wrangler.toml --port 8787",
+    "demandes": "npx wrangler@4.171.0 dev --config worker/wrangler.toml --port 8787 --var ALLOWED_ORIGINS:http://localhost:5173",
     "test-local": "node scripts/test-local.mjs",
     "admin": "node --disable-warning=ExperimentalWarning admin/server.mjs"
   },

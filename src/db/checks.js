@@ -1,6 +1,8 @@
 // Règles de validation des données, communes à `npm run check-data` et à l'administration.
 const DATE_RE = /^-?\d{1,4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$/
 const URL_RE = /^https?:\/\//
+const HTTPS_RE = /^https:\/\//
+const LOCAL_IMAGE_RE = /^images\//
 const ID_RE = /^[a-z0-9-]+$/
 const COLOR_RE = /^#[0-9a-f]{6}$/i
 
@@ -33,7 +35,21 @@ function checkLinks(list, name, { labelRequired = true, urlRequired = false } = 
   for (const l of list || []) {
     if (labelRequired && !l.label) r.error(`${name} : libellé obligatoire`)
     if ((urlRequired || l.url) && !URL_RE.test(l.url || '')) r.error(`${name} : lien invalide « ${l.url || ''} »`)
+    else if (l.url) warnHttp(l.url, name, r)
   }
+}
+// Lien en http:// : accepté (certains sites anciens n'ont pas https), mais signalé.
+function warnHttp(url, name, r) {
+  if (!HTTPS_RE.test(url)) r.warn(`${name} : lien non sécurisé « ${url} » (préférer https://)`)
+}
+// Image : fichier publié avec le site, ou lien https:// (en http://, le navigateur la bloquerait ou la signalerait
+// comme contenu non sécurisé). Sa page d'origine (lien du crédit) doit être un lien web.
+export function checkImage(img, name = 'image', r = report()) {
+  if (!img?.url) return r
+  if (!LOCAL_IMAGE_RE.test(img.url) && !HTTPS_RE.test(img.url)) r.error(`${name} : adresse « ${img.url} » invalide (fichier du site ou lien https://)`)
+  if (img.source && !URL_RE.test(img.source)) r.error(`${name} : page d'origine invalide « ${img.source} »`)
+  else if (img.source) warnHttp(img.source, `${name} (page d'origine)`, r)
+  return r
 }
 function checkColor(color, r) {
   if (!COLOR_RE.test(color || '')) r.error('couleur attendue au format #rrggbb')
@@ -51,9 +67,11 @@ export function checkEvent(e) {
   checkLinks(e.sources, 'source', {}, r)
   checkLinks(e.videos, 'vidéo', { labelRequired: false, urlRequired: true }, r)
   if (e.image && !e.image.credit) r.warn('image sans crédit')
+  checkImage(e.image, 'image', r)
   for (const p of e.photos || []) {
     if (!p.url) r.error('autre image : image obligatoire')
     else if (!p.credit) r.warn(`image ${p.url} sans crédit`)
+    checkImage(p, 'autre image', r)
   }
   return r
 }
@@ -73,6 +91,7 @@ export function checkCommune(c) {
   checkCoords(c.coords, r)
   checkLinks(c.sources, 'source', {}, r)
   if (c.wikipedia && !URL_RE.test(c.wikipedia)) r.error('lien Wikipédia invalide')
+  else if (c.wikipedia) warnHttp(c.wikipedia, 'lien Wikipédia', r)
   return r
 }
 export function checkZone(z) {

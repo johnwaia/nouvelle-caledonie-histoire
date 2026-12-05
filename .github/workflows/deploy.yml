@@ -1,4 +1,6 @@
 # Publie le site sur GitHub Pages à chaque push sur la branche main.
+# Actions épinglées par empreinte de commit (version en commentaire) : un tag déplacé ne change pas ce qui s'exécute.
+# Dependabot (.github/dependabot.yml) propose leurs mises à jour.
 # Activer une fois : dépôt GitHub → Settings → Pages → Source : « GitHub Actions ».
 name: Publier sur GitHub Pages
 
@@ -19,17 +21,19 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
       # --ignore-scripts : les paquets installés ne peuvent pas exécuter de scripts (sécurité)
       - run: npm ci --ignore-scripts
+      # Bloque la publication si une dépendance du site a une faille connue grave (outils de construction exclus)
+      - run: npm audit --omit=dev --audit-level=high
       - run: npm run build # vérifie les données puis construit dist/
         env:
           SITE_URL: https://ciroiko.com/ # adresse publique : sitemap, adresses canoniques, partage
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: dist
 
@@ -45,16 +49,16 @@ jobs:
     steps:
       # Trois essais : GitHub Pages peut être indisponible un court moment.
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
         continue-on-error: true
       - if: steps.deployment.outcome == 'failure'
         run: sleep 60
       - id: essai2
         if: steps.deployment.outcome == 'failure'
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
         continue-on-error: true
       - if: steps.essai2.outcome == 'failure'
         run: sleep 240
       - id: essai3
         if: steps.essai2.outcome == 'failure'
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5

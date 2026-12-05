@@ -32,18 +32,22 @@ const STATIC = {
 }
 for (const name of ['local', 'ui', 'dom', 'place', 'demandes']) STATIC[`/admin/${name}.js`] = [`${name}.js`, 'text/javascript']
 
+// Corps de la requête, refusé dès que MAX_UPLOAD est dépassé : la lecture s'arrête et la connexion est
+// fermée après la réponse 413 (le reste de l'envoi n'est ni lu ni gardé en mémoire).
+const tooLarge = () => new ApiError(413, 'Fichier trop lourd (8 Mo au maximum)')
 function readBody(req) {
   return new Promise((resolve, reject) => {
+    if (Number(req.headers['content-length']) > MAX_UPLOAD) return reject(tooLarge())
     const chunks = []
     let size = 0
     req.on('data', (c) => {
       size += c.length
-      if (size <= MAX_UPLOAD) chunks.push(c)
+      if (size <= MAX_UPLOAD) return chunks.push(c)
+      req.removeAllListeners('data')
+      req.pause()
+      reject(tooLarge())
     })
-    req.on('end', () => {
-      if (size > MAX_UPLOAD) reject(new ApiError(413, 'Fichier trop lourd (8 Mo au maximum)'))
-      else resolve(Buffer.concat(chunks))
-    })
+    req.on('end', () => resolve(Buffer.concat(chunks)))
     req.on('error', reject)
   })
 }
@@ -108,7 +112,8 @@ function sendImage(res, id) {
 
 createServer(async (req, res) => {
   const json = (status, body) => {
-    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
+    const close = status === 413 ? { Connection: 'close' } : {} // envoi trop lourd : la suite n'est pas lue
+    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...close })
     res.end(JSON.stringify(body))
   }
   try {

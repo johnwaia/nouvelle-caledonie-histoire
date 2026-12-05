@@ -3,8 +3,9 @@ main = "src/index.mjs"
 compatibility_date = "2026-01-01"
 
 [vars]
-# Sites autorisés à envoyer des demandes
-ALLOWED_ORIGINS = "https://ciroiko.com,https://www.ciroiko.com,https://johnwaia.github.io,http://localhost:5173"
+# Sites autorisés à envoyer des demandes (production seulement). En local, « npm run demandes » et
+# « npm run test-local » ajoutent leur propre adresse (--var ALLOWED_ORIGINS:…) sans toucher à cette liste.
+ALLOWED_ORIGINS = "https://ciroiko.com,https://www.ciroiko.com,https://johnwaia.github.io"
 # Seules les personnes pouvant écrire dans ce dépôt peuvent lire et traiter les demandes
 REPO = "johnwaia/nouvelle-caledonie-histoire"
 GITHUB_API = "https://api.github.com"

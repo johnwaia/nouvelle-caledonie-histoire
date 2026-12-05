@@ -1,6 +1,6 @@
 // Vérifie database/kanaky.sqlite avant publication : `npm run check-data`
 import { openDb, reader, DB_FILE, unsafeSvg } from '../database/db.mjs'
-import { checkCategory, checkCommune, checkEvent, checkPeriod, checkTribu, checkZone } from '../src/db/checks.js'
+import { checkCategory, checkCommune, checkEvent, checkImage, checkPeriod, checkTribu, checkZone } from '../src/db/checks.js'
 import { readAll } from '../src/db/read.js'
 
 const db = openDb(DB_FILE, { readOnly: true })
@@ -12,10 +12,16 @@ for (const row of db.prepare('PRAGMA foreign_key_check').all()) errors.push(`bas
 for (const { id } of db.prepare("SELECT id FROM images WHERE id NOT LIKE 'http%' AND id NOT IN (SELECT image_id FROM image_data)").all()) {
   errors.push(`image ${id} : contenu absent de la base`)
 }
-// Un SVG publié avec le site ne doit contenir ni script ni contenu externe (voir src/db/write.js).
+// Un SVG publié avec le site doit se limiter au sous-ensemble sûr du format (voir src/db/svg.js).
 for (const { image_id, data } of db.prepare("SELECT image_id, data FROM image_data WHERE image_id LIKE '%.svg'").all()) {
   const danger = unsafeSvg(data)
-  if (danger) errors.push(`image ${image_id} : SVG dangereux (« ${danger.trim()} »)`)
+  if (danger) errors.push(`image ${image_id} : SVG refusé (${danger})`)
+}
+// Toutes les images (y compris portraits et logos, hors fiches) : adresse et page d'origine.
+for (const { id, source } of db.prepare('SELECT id, source FROM images').all()) {
+  const r = checkImage({ url: id, source })
+  for (const m of r.errors) errors.push(`image ${id} : ${m}`)
+  for (const m of r.warnings) warnings.push(`image ${id} : ${m}`)
 }
 
 const data = readAll(reader(db))

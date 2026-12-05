@@ -14,7 +14,7 @@ const DB = resolve(DIR, 'kanaky.sqlite')
 const PORTS = { service: 8790, site: 5190, admin: 5191 }
 const SERVICE = `http://127.0.0.1:${PORTS.service}`
 const SITE = `http://localhost:${PORTS.site}`
-const WRANGLER = ['npx', '--yes', 'wrangler@4']
+const WRANGLER = ['npx', '--yes', 'wrangler@4.171.0'] // version exacte, comme dans package.json
 const D1 = ['--config', 'worker/wrangler.toml', '--persist-to', '.test-local/demandes']
 
 const isFree = (port) =>

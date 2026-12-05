@@ -630,9 +630,8 @@ button.personnage-portrait:focus-visible { outline: 2px solid var(--accent); out
 .personnage-enter-from, .personnage-leave-to { opacity: 0; transform: translateY(40px); }
 .has-months .personnage { bottom: 56px; }
 @media (max-width: 760px) {
-  .personnage-portrait img { height: calc(min(115px, 17vh) * var(--echelle, 1)); }
+  .personnage-portrait img { height: calc(min(115px, 17vh) * var(--echelle, 1)); max-width: 32vw; }
   .personnage figcaption { max-width: 130px; font-size: 0.72rem; margin-bottom: 8px; }
-  .personnage-portrait img { max-width: 32vw; }
   /* Fermé : le nom est posé en petit sur le bas du portrait, sans déborder sur la carte. */
   .personnage:not(.open) figcaption {
     position: absolute; left: 0; bottom: 0; margin: 0; padding: 0.12rem 0.4rem; width: max-content; max-width: 32vw;

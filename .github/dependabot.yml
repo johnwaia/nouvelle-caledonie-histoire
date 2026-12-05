@@ -1,0 +1,19 @@
+# Propositions de mises à jour (pull requests), une fois par semaine : à relire avant de fusionner.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # Vite et son extension Vue évoluent ensemble
+      outils:
+        patterns: ['vite', '@vitejs/*']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']

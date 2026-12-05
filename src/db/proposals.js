@@ -78,6 +78,7 @@ function cleanSourceEdits(edits) {
 
 const EVENT_REQUIRED = { title: 'Titre', date: 'Date', category: 'Catégorie', place: 'Texte du lieu', description: 'Description' }
 const isHttp = (url) => /^https?:\/\//.test(url)
+const isHttps = (url) => /^https:\/\//.test(url)
 const orUndefined = (v) => v || undefined
 
 // Image d'un nouvel événement : seulement un lien (un visiteur n'envoie pas de fichier).
@@ -85,7 +86,8 @@ function cleanImage(image) {
   const url = clean(image?.url, LIMITS.url)
   if (!url) return undefined
   const source = clean(image.source, LIMITS.url)
-  if (!isHttp(url)) throw new Error("Le lien de l'image doit commencer par https://")
+  // Image affichée dans la page : https obligatoire (sinon contenu non sécurisé, bloqué par le navigateur).
+  if (!isHttps(url)) throw new Error("Le lien de l'image doit commencer par https://")
   if (source && !isHttp(source)) throw new Error("La page d'origine de l'image doit commencer par https://")
   return { url, alt: orUndefined(clean(image.alt, LIMITS.label)), credit: orUndefined(clean(image.credit, LIMITS.label)), source: orUndefined(source) }
 }

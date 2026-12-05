@@ -16,6 +16,12 @@ function serviceWorker(bundle, images) {
 }
 
 const unix = (p) => p.replaceAll('\\', '/')
+// Type des pages de référencement servies en développement (sitemap.xml, robots.txt, pages HTML).
+const CONTENT_TYPES = { xml: 'application/xml', txt: 'text/plain' }
+function contentType(path) {
+  const extension = path.split('.').pop()
+  return Object.hasOwn(CONTENT_TYPES, extension) ? CONTENT_TYPES[extension] : 'text/html; charset=utf-8'
+}
 
 export default function kanakyDatabase({ siteUrl }) {
   return {
@@ -45,7 +51,7 @@ export default function kanakyDatabase({ siteUrl }) {
           const page = seoFile(db, siteUrl, SEO_PREFIXES.includes(path) ? path + '/' : path)
           db.close()
           if (!page) return next()
-          res.setHeader('Content-Type', path.endsWith('.xml') ? 'application/xml' : path.endsWith('.txt') ? 'text/plain' : 'text/html; charset=utf-8')
+          res.setHeader('Content-Type', contentType(path))
           res.end(page)
           return
         }
