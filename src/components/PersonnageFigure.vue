@@ -5,6 +5,7 @@
  * Un clic sur le portrait affiche sa biographie ; la fiche liée s'ouvre depuis celle-ci.
  */
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { personnagePath } from '../utils/pages.js'
 
 const props = defineProps({
   personnage: { type: Object, default: null }, // { id, nom, legende, image, credit, eventId }
@@ -80,6 +81,7 @@ onBeforeUnmount(() => {
           <button v-if="personnage.eventId" type="button" class="personnage-link" @click="emit('select', personnage.eventId)">
             Voir la fiche
           </button>
+          <a class="personnage-page" :href="personnagePath(personnage.id)">Sa page</a>
           <small v-if="personnage.credit">Image : {{ personnage.credit }}</small>
         </template>
       </figcaption>

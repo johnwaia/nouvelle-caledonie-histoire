@@ -1,9 +1,11 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import ProposeButton from './ProposeButton.vue'
+import { tribuHasPage, tribuPath } from '../utils/pages.js'
 
 const props = defineProps({
   tribu: { type: Object, required: true },
+  communeId: { type: String, default: null }, // page de la commune, où sont présentées les tribus sans page propre
 })
 const emit = defineEmits(['close'])
 
@@ -27,7 +29,7 @@ const hasInfos = computed(() => !!(props.tribu.origines || props.tribu.evenement
       <button ref="closeBtn" class="tribu-close" aria-label="Fermer" @click="emit('close')">×</button>
 
       <header class="tribu-head">
-        <img :src="CASE_IMG" alt="" />
+        <img :src="CASE_IMG" alt="" width="160" height="133" />
         <div>
           <p class="tribu-kicker">Tribu</p>
           <h2 id="tribu-title">{{ tribu.nom }}</h2>
@@ -68,6 +70,11 @@ const hasInfos = computed(() => !!(props.tribu.origines || props.tribu.evenement
           </li>
         </ul>
       </section>
+
+      <!-- Page lisible sans la carte (référencement) : la tribu, ou sa commune qui la présente -->
+      <p v-if="tribuPath(tribu, communeId)" class="ev-permalink">
+        <a :href="tribuPath(tribu, communeId)">{{ tribuHasPage(tribu) ? `Page de la tribu ${tribu.nom}` : `Page de la commune ${tribu.commune}` }}</a>
+      </p>
 
       <ProposeButton type="tribus" :item="tribu" :can-modify="hasInfos" />
     </dialog>

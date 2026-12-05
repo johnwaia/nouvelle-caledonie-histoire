@@ -11,6 +11,7 @@ npm install
 npm run dev         # site : http://localhost:5173
 npm run admin       # administration locale : http://127.0.0.1:5180
 npm run check-data  # vérifie la base
+npm run lieux       # commune et tribu rattachées à chaque événement (pages de référencement)
 npm run build       # vérifie la base puis produit le site statique dans dist/
 npm run preview     # prévisualise dist/
 npm run test-local  # service des demandes + site + administration sur une copie de la base

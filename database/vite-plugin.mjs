@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { DB_FILE, openDb, publicDatabase } from './db.mjs'
-import { seoFile, seoFiles } from './seo.mjs'
+import { SEO_PREFIXES, seoFile, seoFiles, siteCounts } from './seo.mjs'
 
 // Service worker (src/sw.js), complété par la liste des fichiers à garder hors ligne.
 function serviceWorker(bundle, images) {
@@ -21,6 +21,15 @@ export default function kanakyDatabase({ siteUrl }) {
   return {
     name: 'kanaky-database',
 
+    // Accueil : nombres d'événements, de tribus et de communes lus dans la base ({{NB_…}} dans index.html).
+    transformIndexHtml(html) {
+      if (!html.includes('{{NB_')) return html
+      const db = openDb(DB_FILE, { readOnly: true })
+      const n = siteCounts(db)
+      db.close()
+      return html.replaceAll('{{NB_EVENEMENTS}}', n.events).replaceAll('{{NB_TRIBUS}}', n.tribus).replaceAll('{{NB_COMMUNES}}', n.communes)
+    },
+
     // Serveur de développement : lecture directe dans la base, page rechargée si elle change.
     configureServer(server) {
       server.watcher.add(DB_FILE)
@@ -29,10 +38,11 @@ export default function kanakyDatabase({ siteUrl }) {
       })
       server.middlewares.use((req, res, next) => {
         const path = new URL(req.url, 'http://localhost').pathname.slice(1)
-        // Pages de référencement (fiches, chronologie, sitemap), produites à la demande.
-        if (path.startsWith('evenements/') || path === 'evenements' || path === 'sitemap.xml' || path === 'robots.txt') {
+        // Pages de référencement (fiches, chronologie, communes, tribus, personnages, sitemap), produites à la demande.
+        const prefix = path.split('/')[0]
+        if (SEO_PREFIXES.includes(prefix) || ['sitemap.xml', 'robots.txt', '404.html'].includes(path)) {
           const db = openDb(DB_FILE, { readOnly: true })
-          const page = seoFile(db, siteUrl, path === 'evenements' ? 'evenements/' : path)
+          const page = seoFile(db, siteUrl, SEO_PREFIXES.includes(path) ? path + '/' : path)
           db.close()
           if (!page) return next()
           res.setHeader('Content-Type', path.endsWith('.xml') ? 'application/xml' : path.endsWith('.txt') ? 'text/plain' : 'text/html; charset=utf-8')
@@ -68,7 +78,7 @@ export default function kanakyDatabase({ siteUrl }) {
         for (const { image_id, data } of images) {
           this.emitFile({ type: 'asset', fileName: image_id, source: data })
         }
-        // Référencement : une page HTML par événement, la chronologie, sitemap.xml et robots.txt.
+        // Référencement : pages HTML des événements, communes, tribus et personnages, sitemap.xml, robots.txt, 404.html.
         for (const file of seoFiles(db, siteUrl)) this.emitFile({ type: 'asset', ...file })
         db.close()
         this.emitFile({ type: 'asset', fileName: 'sw.js', source: serviceWorker(bundle, images.map((i) => i.image_id)) })

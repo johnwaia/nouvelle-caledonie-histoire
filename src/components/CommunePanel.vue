@@ -2,6 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import PhotoFigure from './PhotoFigure.vue'
 import ProposeButton from './ProposeButton.vue'
+import { communePath } from '../utils/pages.js'
 
 const props = defineProps({
   commune: { type: Object, required: true },
@@ -82,6 +83,9 @@ const resume = computed(() => paragraphs(props.commune.resume))
           </li>
         </ul>
       </section>
+
+      <!-- Page lisible sans la carte (référencement) -->
+      <p class="ev-permalink"><a :href="communePath(commune.id)">Page de la commune {{ commune.nom }}</a></p>
 
       <ProposeButton type="communes" :item="commune" />
     </dialog>

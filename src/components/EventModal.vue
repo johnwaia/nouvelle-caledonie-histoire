@@ -3,6 +3,7 @@ import { computed, ref, onMounted, watch } from 'vue'
 import CategoryIcon from './CategoryIcon.vue'
 import ProposeButton from './ProposeButton.vue'
 import { cssUrl } from '../utils/text.js'
+import { eventPath } from '../utils/pages.js'
 
 const props = defineProps({
   event: { type: Object, required: true },
@@ -88,7 +89,7 @@ watch(
         </section>
 
         <!-- Page de la fiche, lisible sans la carte : c'est elle que les moteurs de recherche indexent -->
-        <p class="ev-permalink"><a :href="`evenements/${encodeURIComponent(event.id)}/`">Page de la fiche « {{ event.title }} »</a></p>
+        <p class="ev-permalink"><a :href="eventPath(event.id)">Page de la fiche « {{ event.title }} »</a></p>
 
         <ProposeButton type="events" :item="event" />
       </div>

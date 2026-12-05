@@ -23,6 +23,9 @@ Toutes les informations et les images du site sont dans un seul fichier : **`dat
 | `tribus`, `tribu_evenements`, `tribu_sources` | tribus, leurs événements marquants et leurs sources |
 | `communes`, `commune_sources` | communes et leurs sources |
 | `aires`, `provinces` | zones de la carte (contour GeoJSON, couleur, description) |
+| `personnages` | personnages marquants : nom, biographie, années (et mois) d'affichage, portrait, fiche liée |
+
+`events`, `tribus` et `communes` ont une colonne `modifie_le` (AAAA-MM-JJ) : l'enregistrement (`saveEvent`, `saveTribu`, `saveCommune`, depuis l'administration ou un script) la met à la date du jour, **seulement si le contenu a changé** (sources, images et événements liés compris). Elle sert au référencement (`dateModified`, `<lastmod>` du sitemap).
 
 ## Règles pour un événement
 

@@ -296,6 +296,21 @@ watch([showTribus, showCommunes, showAires, showProvinces, focus], (list) => {
 
 /* ---------- Sélection & navigation ---------- */
 const selected = computed(() => events.value.find((e) => e.id === selectedId.value) || null)
+const communeIdOf = (tribu) => communes.value.find((c) => c.nom === tribu.commune)?.id || null
+
+// Titre de l'onglet : celui de la fiche ou du panneau ouvert, puis celui de l'accueil à la fermeture.
+const HOME_TITLE = document.title
+watch(
+  () => {
+    if (selected.value) return `${selected.value.title} (${selected.value.dateText}) · CI ROIKO`
+    if (selectedTribu.value) return `Tribu de ${selectedTribu.value.nom} (${selectedTribu.value.commune}) · CI ROIKO`
+    if (selectedCommune.value) return `${selectedCommune.value.nom} : histoire et tribus · CI ROIKO`
+    if (selectedAire.value) return `Aire coutumière ${selectedAire.value.nom} · CI ROIKO`
+    if (selectedProvince.value) return `${selectedProvince.value.nom} · CI ROIKO`
+    return HOME_TITLE
+  },
+  (title) => (document.title = title),
+)
 const selectedIndex = computed(() => events.value.findIndex((e) => e.id === selectedId.value))
 const select = (id) => {
   clearSelections()
@@ -405,7 +420,7 @@ onBeforeUnmount(() => {
           :disabled="!tribus.length"
           @click="toggleTribus"
         >
-          <img :src="caseIcon" alt="" />
+          <img :src="caseIcon" alt="" width="160" height="133" />
           <span class="long">{{ showTribus ? 'Masquer les tribus' : 'Afficher les tribus' }}</span>
           <span class="short">Tribus</span>
         </button>
@@ -542,6 +557,7 @@ onBeforeUnmount(() => {
       v-if="selectedTribu"
       :key="selectedTribu.id"
       :tribu="selectedTribu"
+      :commune-id="communeIdOf(selectedTribu)"
       @close="selectedTribuId = null"
     />
 

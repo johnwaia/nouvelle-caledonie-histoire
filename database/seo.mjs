@@ -2,23 +2,33 @@
  * Référencement : pages HTML statiques générées à la publication à partir de la base.
  *   evenements/<id>/   une page par événement (lisible sans JavaScript, indexable)
  *   evenements/        la chronologie complète, année par année
- *   sitemap.xml, robots.txt
- * La carte interactive (index.html) reste la page principale ; chaque fiche renvoie vers elle.
+ *   communes/<id>/     une page par commune : histoire, tribus, événements liés
+ *   communes/          la liste des communes, par province
+ *   tribus/<id>/       une page par tribu dont l'histoire est connue (les autres sont sur la page de leur commune)
+ *   personnages/<id>/  une page par personnage marquant ; personnages/ : leur liste
+ *   sitemap.xml, robots.txt, 404.html
+ * La carte interactive (index.html) reste la page principale ; chaque page renvoie vers elle.
  */
 import { readAll } from '../src/db/read.js'
 import { formatEventDate, parseDate, toDecimal } from '../src/utils/dates.js'
-import { reader } from './db.mjs'
+import { communePath, eventPath, personnagePath, tribuHasPage, tribuPath } from '../src/utils/pages.js'
+import { DB_FILE, openDb, reader } from './db.mjs'
+import { imageSize } from './image-size.mjs'
 
 export const SITE_NAME = 'CI ROIKO'
 export const SITE_TAGLINE = 'Une histoire en carte'
-export const SITE_DESCRIPTION =
-  "Carte interactive de l'histoire de la Nouvelle-Calédonie – Kanaky : plus de 200 événements, des premiers peuplements à aujourd'hui, avec les 347 tribus et les 33 communes."
+// Description du site : les nombres viennent de la base, ils restent donc justes quand elle grandit.
+export const siteDescription = ({ events, tribus, communes }) =>
+  `Carte interactive de l'histoire de la Nouvelle-Calédonie – Kanaky : ${events} événements, des premiers peuplements à aujourd'hui, avec les ${tribus} tribus et les ${communes} communes.`
 export const OG_IMAGE = 'images/og-ci-roiko.png'
+const LOGO = { path: 'favicon-512.png', size: 512 }
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 // JSON-LD placé dans une balise <script> : « </ » ne doit pas pouvoir la fermer.
 const jsonLd = (data) => `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`
 const paragraphs = (text) => String(text || '').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)
+const lines = (text) => String(text || '').split(/\n+/).map((p) => p.trim()).filter(Boolean)
+const byName = (a, b) => a.localeCompare(b, 'fr')
 
 // Résumé pour la balise description : premier paragraphe, coupé proprement vers 155 caractères.
 export function summary(text, max = 155) {
@@ -36,7 +46,55 @@ function isoDate(date) {
 }
 
 const isLink = (url) => /^https?:\/\//.test(url)
+const latest = (dates) => dates.filter(Boolean).sort().at(-1)
 
+/* ---------- Rattachement des événements aux communes ---------- */
+// La base ne relie pas un événement à une commune : on cherche le nom de la commune (ou un autre nom
+// usuel) dans le lieu de l'événement, sinon on prend la commune la plus proche de ses coordonnées.
+// Un lieu général (« Nouvelle-Calédonie », « Grande Terre », « lagons »…) n'est rattaché à aucune commune.
+const norm = (s) =>
+  String(s || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[-'’]/g, ' ')
+const ALIASES = {
+  'ile-des-pins': ['kunie'],
+  lifou: ['drehu', 'dehu'],
+  mare: ['nengone'],
+  ouvea: ['iaai'],
+  noumea: ['ducos', 'nouville'],
+}
+const wordRe = (name) => new RegExp(`(^|[^a-z0-9])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`, 'g')
+const MAX_KM = 30
+const GENERAL = /nouvelle caledonie|grande terre|lagons|iles loyaute$/
+
+function distanceKm([lat1, lon1], [lat2, lon2]) {
+  const rad = Math.PI / 180
+  const a = Math.sin(((lat2 - lat1) * rad) / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(((lon2 - lon1) * rad) / 2) ** 2
+  return 12742 * Math.asin(Math.sqrt(a))
+}
+
+export function communeOfEvent(e, communes) {
+  const place = norm(e.place)
+  let found = null
+  for (const c of communes) {
+    for (const name of [c.nom, ...(ALIASES[c.id] || [])]) {
+      // Première commune nommée : « Mont-Dore, près de Nouméa », « Région de Koné et Hienghène ».
+      const m = wordRe(norm(name)).exec(place)
+      if (m && (!found || m.index < found.at)) found = { commune: c, at: m.index, how: 'nom' }
+    }
+  }
+  if (found) return found
+  if (!e.coords || GENERAL.test(place)) return null
+  const near = communes
+    .filter((c) => c.coords)
+    .map((c) => ({ commune: c, km: distanceKm(e.coords, c.coords) }))
+    .sort((a, b) => a.km - b.km)[0]
+  return near && near.km <= MAX_KM ? { commune: near.commune, how: 'coordonnées', km: Math.round(near.km) } : null
+}
+
+/* ---------- Données ---------- */
 function siteData(db) {
   const data = readAll(reader(db))
   const events = data.events
@@ -44,7 +102,54 @@ function siteData(db) {
     .filter((e) => Number.isFinite(e.t))
     .sort((a, b) => a.t - b.t || a.position - b.position)
     .map((e) => ({ ...e, year: Math.floor(e.t) }))
-  return { events, categories: data.categories }
+  const counts = { events: events.length, tribus: data.tribus.length, communes: data.communes.length }
+  return { data, events, counts, description: siteDescription(counts) }
+}
+
+// Nombres affichés sur l'accueil (description, texte d'introduction).
+export function siteCounts(db) {
+  return siteData(db).counts
+}
+
+// Tout ce que les pages utilisent, relié : communes ↔ tribus ↔ événements ↔ personnages.
+function context(db, siteUrl) {
+  const { data, events, description } = siteData(db)
+  const modified = (table) => new Map(db.prepare(`SELECT id, modifie_le FROM ${table}`).all().map((r) => [r.id, r.modifie_le]))
+  const dates = { events: modified('events'), tribus: modified('tribus'), communes: modified('communes') }
+  const sizes = new Map(db.prepare('SELECT image_id, data FROM image_data').all().map((r) => [r.image_id, imageSize(r.data)]))
+
+  const communes = [...data.communes].sort((a, b) => byName(a.nom, b.nom))
+  const communeByName = new Map(communes.map((c) => [c.nom, c]))
+  const tribus = data.tribus.map((t) => ({ ...t, communeId: communeByName.get(t.commune)?.id }))
+  const placeOf = new Map(events.map((e) => [e.id, communeOfEvent(e, communes)]))
+  const eventsOf = new Map(communes.map((c) => [c.id, events.filter((e) => placeOf.get(e.id)?.commune.id === c.id)]))
+  const tribusOf = new Map(communes.map((c) => [c.id, tribus.filter((t) => t.communeId === c.id).sort((a, b) => byName(a.nom, b.nom))]))
+  // Tribu (ayant sa page) nommée dans le lieu de l'événement, dans la commune retenue.
+  const tribuOfEvent = (e) => {
+    const commune = placeOf.get(e.id)?.commune
+    if (!commune) return null
+    const place = norm(e.place)
+    return (tribusOf.get(commune.id) || []).find((t) => tribuHasPage(t) && norm(t.nom).length >= 2 && wordRe(norm(t.nom)).test(place)) || null
+  }
+  const personnages = [...data.personnages].sort((a, b) => a.debut - b.debut || (a.mois || 0) - (b.mois || 0) || byName(a.nom, b.nom))
+  return {
+    siteUrl,
+    description,
+    categories: data.categories,
+    events,
+    communes,
+    tribus,
+    personnages,
+    dates,
+    eventById: new Map(events.map((e) => [e.id, e])),
+    communeOf: (e) => placeOf.get(e.id)?.commune || null,
+    placeOf,
+    eventsOf: (id) => eventsOf.get(id) || [],
+    tribusOf: (id) => tribusOf.get(id) || [],
+    tribuOfEvent,
+    communeById: new Map(communes.map((c) => [c.id, c])),
+    size: (url) => (url && !isLink(url) ? sizes.get(url) : null),
+  }
 }
 
 /* ---------- Gabarit commun ---------- */
@@ -56,7 +161,8 @@ a { color: var(--primary); }
 .site-header { background: var(--primary); color: #fff; padding: 0.8rem 1.2rem; display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; align-items: baseline; justify-content: space-between; }
 .site-header a { color: #fff; text-decoration: none; }
 .brand { font-weight: 800; font-size: 1.2rem; }
-.site-header nav a { margin-left: 1rem; font-size: 0.95rem; opacity: 0.9; }
+.site-header nav { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; }
+.site-header nav a { font-size: 0.95rem; opacity: 0.9; }
 main { max-width: 760px; margin: 0 auto; padding: 1.2rem 1.2rem 3rem; }
 .breadcrumb { font-size: 0.85rem; color: var(--muted); margin: 0 0 1rem; }
 .breadcrumb ol { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.3rem; }
@@ -68,21 +174,41 @@ h2 { color: var(--primary); font-size: 1.25rem; margin: 2rem 0 0.6rem; }
 .meta dd { margin: 0; font-weight: 600; }
 figure { margin: 0 0 1.2rem; }
 figure .frame { height: 320px; background: #1f2a22; border-radius: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-figure img { max-width: 100%; max-height: 100%; object-fit: contain; }
+figure img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+figure.portrait .frame { background: var(--sand); }
 figcaption { font-size: 0.8rem; color: var(--muted); margin-top: 0.3rem; }
 .cta { display: inline-block; margin: 1rem 0; padding: 0.6rem 1.1rem; border-radius: 10px; background: var(--primary); color: #fff; text-decoration: none; font-weight: 600; }
 .pager { display: flex; justify-content: space-between; gap: 1rem; margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--line); font-size: 0.95rem; }
 .pager a { max-width: 48%; }
 .years { list-style: none; padding: 0; }
 .years li { margin: 0.35rem 0; }
-.years small { color: var(--muted); }
+.years small, .muted { color: var(--muted); }
+.columns { columns: 2 14rem; padding-left: 1.1rem; }
+.columns li { break-inside: avoid; margin: 0.15rem 0; }
 .site-footer { border-top: 1px solid var(--line); padding: 1.2rem; text-align: center; font-size: 0.85rem; color: var(--muted); }
 `
 
-function page({ siteUrl, path, title, description, image, type = 'website', body, ld }) {
+// Icônes et manifeste, les mêmes que sur l'accueil (index.html).
+const iconLinks = (root) => `<link rel="icon" href="${root}favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/png" sizes="96x96" href="${root}favicon-96.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="${root}favicon-192.png" />
+    <link rel="apple-touch-icon" href="${root}apple-touch-icon.png" />
+    <link rel="manifest" href="${root}site.webmanifest" />`
+
+const NAV = [
+  ['', 'Carte interactive'],
+  ['evenements/', 'Chronologie'],
+  ['communes/', 'Communes et tribus'],
+  ['personnages/', 'Personnages'],
+]
+
+// indexed = false : page hors index (404), sans adresse canonique ; root : préfixe des liens (absolu pour la 404,
+// servie à n'importe quelle adresse).
+function page({ siteUrl, path, title, description, image, type = 'website', body, ld, indexed = true, root }) {
   const url = siteUrl + path
-  const root = path.split('/').filter(Boolean).map(() => '../').join('') || './'
+  root ??= path.split('/').filter(Boolean).map(() => '../').join('') || './'
   const ogImage = isLink(image) ? image : siteUrl + image
+  const nav = NAV.map(([href, label]) => `<a href="${root}${href}">${label}</a>`)
   return `<!doctype html>
 <html lang="fr">
   <head>
@@ -91,34 +217,33 @@ function page({ siteUrl, path, title, description, image, type = 'website', body
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; script-src 'none'; base-uri 'none'; form-action 'none'" />
     <title>${esc(title)}</title>
     <meta name="description" content="${esc(description)}" />
-    <link rel="canonical" href="${esc(url)}" />
-    <link rel="icon" type="image/png" href="${root}images/case_kanak_icone.png" />
+    ${indexed ? `<link rel="canonical" href="${esc(url)}" />` : '<meta name="robots" content="noindex" />'}
+    ${iconLinks(root)}
     <meta name="theme-color" content="#1f4d2e" />
     <meta property="og:site_name" content="${SITE_NAME}" />
     <meta property="og:locale" content="fr_FR" />
     <meta property="og:type" content="${type}" />
     <meta property="og:title" content="${esc(title)}" />
     <meta property="og:description" content="${esc(description)}" />
-    <meta property="og:url" content="${esc(url)}" />
+    ${indexed ? `<meta property="og:url" content="${esc(url)}" />` : ''}
     <meta property="og:image" content="${esc(ogImage)}" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="${esc(title)}" />
     <meta name="twitter:description" content="${esc(description)}" />
     <meta name="twitter:image" content="${esc(ogImage)}" />
     <style>${STYLE.trim()}</style>
-    ${jsonLd(ld)}
+    ${ld ? jsonLd(ld) : ''}
   </head>
   <body>
     <header class="site-header">
       <a class="brand" href="${root}">${SITE_NAME}</a>
       <nav aria-label="Navigation principale">
-        <a href="${root}">Carte interactive</a>
-        <a href="${root}evenements/">Chronologie</a>
+        ${nav.join('\n        ')}
       </nav>
     </header>
 ${body}
     <footer class="site-footer">
-      <p>${SITE_NAME} · ${SITE_TAGLINE} – histoire de la Nouvelle-Calédonie – Kanaky. <a href="${root}evenements/">Chronologie complète</a> · <a href="${root}">Carte interactive</a></p>
+      <p>${SITE_NAME} · ${SITE_TAGLINE} – histoire de la Nouvelle-Calédonie – Kanaky. ${nav.join(' · ')}</p>
     </footer>
   </body>
 </html>
@@ -134,58 +259,131 @@ const breadcrumbHtml = (root, items) =>
     .map(([name, path], i) => (i === items.length - 1 ? `<li aria-current="page">${esc(name)}</li>` : `<li><a href="${root}${path}">${esc(name)}</a></li>`))
     .join('')}</ol></nav>`
 
-const websiteLd = (siteUrl) => ({ '@type': 'WebSite', '@id': siteUrl + '#website', url: siteUrl, name: SITE_NAME, description: SITE_DESCRIPTION, inLanguage: 'fr' })
+// Site et éditeur, référencés par leur @id dans toutes les pages.
+const organizationLd = (siteUrl) => ({
+  '@type': 'Organization',
+  '@id': siteUrl + '#organisation',
+  name: SITE_NAME,
+  url: siteUrl,
+  logo: { '@type': 'ImageObject', url: siteUrl + LOGO.path, width: LOGO.size, height: LOGO.size },
+})
+const ORG = (siteUrl) => ({ '@id': siteUrl + '#organisation' })
+const websiteLd = (siteUrl, description) => ({
+  '@type': 'WebSite',
+  '@id': siteUrl + '#website',
+  url: siteUrl,
+  name: SITE_NAME,
+  description,
+  inLanguage: 'fr',
+  publisher: ORG(siteUrl),
+})
+const graph = (ctx, ...items) => ({
+  '@context': 'https://schema.org',
+  '@graph': [websiteLd(ctx.siteUrl, ctx.description), organizationLd(ctx.siteUrl), ...items],
+})
+const geoLd = (coords) => coords && { '@type': 'GeoCoordinates', latitude: coords[0], longitude: coords[1] }
+const absolute = (siteUrl, url) => (isLink(url) ? url : siteUrl + encodeURI(url))
+const provinceName = (p) => (p === 'Îles Loyauté' ? 'Province des îles Loyauté' : `Province ${p}`)
+
+/* ---------- Éléments de page ---------- */
+// Image avec ses dimensions (place réservée avant le chargement) quand elle est publiée avec le site.
+function imgTag(ctx, root, img, alt, first) {
+  const size = ctx.size(img.url)
+  const src = isLink(img.url) ? img.url : root + img.url
+  const dims = size ? `width="${size.width}" height="${size.height}" ` : ''
+  return `<img src="${esc(src)}" alt="${esc(alt)}" ${dims}${first ? 'fetchpriority="high" ' : 'loading="lazy" '}decoding="async" />`
+}
+function figure(ctx, root, img, alt, first, className = '') {
+  const credit = img.credit
+    ? `<figcaption>${img.source ? `<a href="${esc(img.source)}" rel="noopener noreferrer">${esc(img.credit)}</a>` : esc(img.credit)}</figcaption>`
+    : ''
+  return `      <figure${className ? ` class="${className}"` : ''}>
+        <div class="frame">${imgTag(ctx, root, img, alt, first)}</div>
+        ${credit}
+      </figure>`
+}
+const section = (title, items, render, attrs = '') =>
+  items?.length ? `      <h2>${title}</h2>\n      <ul${attrs}>${items.map(render).join('')}</ul>` : ''
+const sourceItem = (l, label) => (l.url ? `<li><a href="${esc(l.url)}" rel="noopener noreferrer">${esc(label)}</a></li>` : `<li>${esc(label)}</li>`)
+const eventItem = (root, e) => `<li><a href="${root}${eventPath(e.id)}">${esc(e.title)}</a> <small class="muted">${esc(e.dateText)}</small></li>`
+
+// Texte des biographies : lignes « - … » en liste, **…** en gras (comme sur la carte).
+function richText(text) {
+  const bold = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+  const out = []
+  let list = null
+  for (const line of String(text || '').split('\n')) {
+    const item = /^\s*[-•]\s+(.*)$/.exec(line)
+    if (item) {
+      if (!list) out.push((list = []))
+      list.push(`<li>${bold(item[1])}</li>`)
+    } else if (line.trim()) {
+      list = null
+      out.push(`<p>${bold(line.trim())}</p>`)
+    }
+  }
+  return out.map((b) => (Array.isArray(b) ? `<ul>${b.join('')}</ul>` : b)).join('\n        ')
+}
+const plain = (text) => String(text || '').replace(/\*\*/g, '').replace(/^\s*[-•]\s+/gm, '')
 
 /* ---------- Page d'un événement ---------- */
-function eventPage(siteUrl, e, prev, next, categories) {
-  const path = `evenements/${e.id}/`
+// Événements voisins par le lieu ou par le thème, les plus proches dans le temps.
+function related(ctx, e, exclude) {
+  const close = (list) => list.filter((x) => !exclude.has(x.id)).sort((a, b) => Math.abs(a.t - e.t) - Math.abs(b.t - e.t))
+  const commune = ctx.communeOf(e)
+  const place = commune ? close(ctx.eventsOf(commune.id)).slice(0, 4) : []
+  place.forEach((x) => exclude.add(x.id))
+  const theme = close(ctx.events.filter((x) => x.category === e.category)).slice(0, 4)
+  return { commune, place: place.sort((a, b) => a.t - b.t), theme: theme.sort((a, b) => a.t - b.t) }
+}
+
+function eventPage(ctx, e, prev, next) {
+  const { siteUrl } = ctx
+  const path = eventPath(e.id)
   const root = '../../'
-  const src = (url) => (isLink(url) ? url : root + url)
   const images = [e.image, ...(e.photos || [])].filter((i) => i?.url)
-  const category = categories[e.category]?.label
+  const category = ctx.categories[e.category]?.label
   const description = summary(e.description)
+  const modified = ctx.dates.events.get(e.id)
   const crumbs = [['Accueil', ''], ['Chronologie', 'evenements/'], [e.title, path]]
-  const place = e.coords
-    ? { '@type': 'Place', name: e.place, geo: { '@type': 'GeoCoordinates', latitude: e.coords[0], longitude: e.coords[1] } }
-    : { '@type': 'Place', name: e.place }
-  const ld = {
-    '@context': 'https://schema.org',
-    '@graph': [
-      websiteLd(siteUrl),
-      {
-        '@type': 'Article',
-        '@id': siteUrl + path + '#article',
-        headline: e.title.slice(0, 110),
-        description,
-        url: siteUrl + path,
-        mainEntityOfPage: siteUrl + path,
-        inLanguage: 'fr',
-        isPartOf: { '@id': siteUrl + '#website' },
-        image: images.length ? images.map((i) => (isLink(i.url) ? i.url : siteUrl + i.url)) : [siteUrl + OG_IMAGE],
-        articleSection: category,
-        temporalCoverage: e.dateText,
-        about: {
-          '@type': 'Event',
-          name: e.title,
-          ...(isoDate(e.date) && { startDate: isoDate(e.date) }),
-          ...(isoDate(e.endDate) && { endDate: isoDate(e.endDate) }),
-          location: place,
-        },
-        citation: (e.sources || []).map((s) => ({ '@type': 'CreativeWork', name: s.label, ...(s.url && { url: s.url }) })),
+  const near = related(ctx, e, new Set([e.id, prev?.id, next?.id]))
+  const tribu = ctx.tribuOfEvent(e)
+  const people = ctx.personnages.filter((p) => p.eventId === e.id)
+  const place = { '@type': 'Place', name: e.place, ...(e.coords && { geo: geoLd(e.coords) }) }
+  if (near.commune) place.containedInPlace = { '@id': siteUrl + communePath(near.commune.id) + '#lieu' }
+  const ld = graph(
+    ctx,
+    {
+      '@type': 'Article',
+      '@id': siteUrl + path + '#article',
+      headline: e.title.slice(0, 110),
+      description,
+      url: siteUrl + path,
+      mainEntityOfPage: siteUrl + path,
+      inLanguage: 'fr',
+      isPartOf: { '@id': siteUrl + '#website' },
+      author: ORG(siteUrl),
+      publisher: ORG(siteUrl),
+      ...(modified && { dateModified: modified }),
+      image: images.length ? images.map((i) => absolute(siteUrl, i.url)) : [siteUrl + OG_IMAGE],
+      articleSection: category,
+      temporalCoverage: e.dateText,
+      about: {
+        '@type': 'Event',
+        name: e.title,
+        ...(isoDate(e.date) && { startDate: isoDate(e.date) }),
+        ...(isoDate(e.endDate) && { endDate: isoDate(e.endDate) }),
+        location: place,
       },
-      breadcrumbLd(siteUrl, crumbs),
-    ],
-  }
-  const figures = images
-    .map(
-      (img, i) => `      <figure>
-        <div class="frame"><img src="${esc(src(img.url))}" alt="${esc(img.alt || e.title)}" ${i ? 'loading="lazy" ' : 'fetchpriority="high" '}decoding="async" /></div>
-        ${img.credit ? `<figcaption>${img.source ? `<a href="${esc(img.source)}" rel="noopener noreferrer">${esc(img.credit)}</a>` : esc(img.credit)}</figcaption>` : ''}
-      </figure>`,
-    )
-    .join('\n')
-  const list = (title, items, render) => (items?.length ? `      <h2>${title}</h2>\n      <ul>${items.map(render).join('')}</ul>` : '')
-  const link = (l, label) => (l.url ? `<li><a href="${esc(l.url)}" rel="noopener noreferrer">${esc(label)}</a></li>` : `<li>${esc(label)}</li>`)
+      ...(people.length && { mentions: people.map((p) => ({ '@type': 'Person', name: p.nom, url: siteUrl + personnagePath(p.id) })) }),
+      citation: (e.sources || []).map((s) => ({ '@type': 'CreativeWork', name: s.label, ...(s.url && { url: s.url }) })),
+    },
+    breadcrumbLd(siteUrl, crumbs),
+  )
+  const where = [
+    near.commune && `<div><dt>Commune</dt><dd><a href="${root}${communePath(near.commune.id)}">${esc(near.commune.nom)}</a></dd></div>`,
+    tribu && `<div><dt>Tribu</dt><dd><a href="${root}${tribuPath(tribu)}">${esc(tribu.nom)}</a></dd></div>`,
+  ].filter(Boolean)
   const body = `    <main>
       ${breadcrumbHtml(root, crumbs)}
       <article>
@@ -193,28 +391,40 @@ function eventPage(siteUrl, e, prev, next, categories) {
         <dl class="meta">
           <div><dt>Date</dt><dd>${esc(e.dateText)}</dd></div>
           <div><dt>Lieu</dt><dd>${esc(e.place)}</dd></div>
+          ${where.join('\n          ')}
           ${category ? `<div><dt>Thème</dt><dd>${esc(category)}</dd></div>` : ''}
         </dl>
-${figures}
+${images.map((img, i) => figure(ctx, root, img, img.alt || e.title, i === 0)).join('\n')}
         ${paragraphs(e.description).map((p) => `<p>${esc(p)}</p>`).join('\n        ')}
         <a class="cta" href="${root}#evenement=${encodeURIComponent(e.id)}">Voir « ${esc(e.title)} » sur la carte interactive</a>
-${list('Vidéos', e.videos, (v) => link(v, v.label || v.url))}
-${list('Sources et pour aller plus loin', e.sources, (s) => link(s, s.label))}
+${section(people.length > 1 ? 'Personnages' : 'Personnage', people, (p) => `<li><a href="${root}${personnagePath(p.id)}">${esc(p.nom)}</a></li>`)}
+${section('Vidéos', e.videos, (v) => sourceItem(v, v.label || v.url))}
+${section('Sources et pour aller plus loin', e.sources, (s) => sourceItem(s, s.label))}
       </article>
+      <aside aria-label="Événements liés">
+${section(near.commune ? `Autres événements à ${esc(near.commune.nom)}` : '', near.place, (x) => eventItem(root, x))}
+${section(`Même thème${category ? ` (${esc(category.toLowerCase())})` : ''}, à la même époque`, near.theme, (x) => eventItem(root, x))}
+      </aside>
       <nav class="pager" aria-label="Événements voisins">
-        ${prev ? `<a href="../${prev.id}/" rel="prev">← ${esc(prev.title)} (${esc(prev.dateText)})</a>` : '<span></span>'}
-        ${next ? `<a href="../${next.id}/" rel="next">${esc(next.title)} (${esc(next.dateText)}) →</a>` : '<span></span>'}
+        ${prev ? `<a href="../${encodeURIComponent(prev.id)}/" rel="prev">← ${esc(prev.title)} (${esc(prev.dateText)})</a>` : '<span></span>'}
+        ${next ? `<a href="../${encodeURIComponent(next.id)}/" rel="next">${esc(next.title)} (${esc(next.dateText)}) →</a>` : '<span></span>'}
       </nav>
     </main>`
   const image = images[0]?.url || OG_IMAGE
   // Titre court dans les résultats de recherche (~65 caractères) : le nom du site saute si le titre est long.
   const full = `${e.title} (${e.dateText}) · ${SITE_NAME}`
   const title = full.length <= 65 ? full : `${e.title} (${e.dateText})`
-  return page({ siteUrl, path, title, description, image, type: 'article', body, ld })
+  return {
+    path,
+    lastmod: modified,
+    images: images.filter((i) => !isLink(i.url)).map((i) => i.url),
+    source: page({ siteUrl, path, title, description, image, type: 'article', body, ld }),
+  }
 }
 
 /* ---------- Chronologie ---------- */
-function chronologyPage(siteUrl, events) {
+function chronologyPage(ctx) {
+  const { siteUrl, events } = ctx
   const path = 'evenements/'
   const root = '../'
   const byYear = new Map()
@@ -223,33 +433,33 @@ function chronologyPage(siteUrl, events) {
   const title = `Chronologie de la Nouvelle-Calédonie – Kanaky, année par année · ${SITE_NAME}`
   const description = `Les ${events.length} événements de l'histoire de la Nouvelle-Calédonie – Kanaky, des premiers peuplements austronésiens aux accords de Matignon, de Nouméa et de Bougival.`
   const crumbs = [['Accueil', ''], ['Chronologie', path]]
-  const ld = {
-    '@context': 'https://schema.org',
-    '@graph': [
-      websiteLd(siteUrl),
-      {
-        '@type': 'CollectionPage',
-        '@id': siteUrl + path,
-        url: siteUrl + path,
-        name: 'Chronologie de la Nouvelle-Calédonie – Kanaky',
-        description,
-        inLanguage: 'fr',
-        isPartOf: { '@id': siteUrl + '#website' },
-        mainEntity: {
-          '@type': 'ItemList',
-          numberOfItems: events.length,
-          itemListElement: events.map((e, i) => ({ '@type': 'ListItem', position: i + 1, url: `${siteUrl}evenements/${e.id}/`, name: e.title })),
-        },
+  const lastmod = latest([...ctx.dates.events.values()])
+  const ld = graph(
+    ctx,
+    {
+      '@type': 'CollectionPage',
+      '@id': siteUrl + path,
+      url: siteUrl + path,
+      name: 'Chronologie de la Nouvelle-Calédonie – Kanaky',
+      description,
+      inLanguage: 'fr',
+      isPartOf: { '@id': siteUrl + '#website' },
+      publisher: ORG(siteUrl),
+      ...(lastmod && { dateModified: lastmod }),
+      mainEntity: {
+        '@type': 'ItemList',
+        numberOfItems: events.length,
+        itemListElement: events.map((e, i) => ({ '@type': 'ListItem', position: i + 1, url: siteUrl + eventPath(e.id), name: e.title })),
       },
-      breadcrumbLd(siteUrl, crumbs),
-    ],
-  }
+    },
+    breadcrumbLd(siteUrl, crumbs),
+  )
   const sections = [...byYear]
     .map(
       ([y, list]) => `      <section aria-labelledby="annee-${y}">
         <h2 id="annee-${y}">${yearTitle(y)}</h2>
         <ul class="years">${list
-          .map((e) => `<li><a href="${e.id}/">${esc(e.title)}</a> <small>${esc(e.dateText)} · ${esc(e.place)}</small></li>`)
+          .map((e) => `<li><a href="${encodeURIComponent(e.id)}/">${esc(e.title)}</a> <small>${esc(e.dateText)} · ${esc(e.place)}</small></li>`)
           .join('')}</ul>
       </section>`,
     )
@@ -257,23 +467,338 @@ function chronologyPage(siteUrl, events) {
   const body = `    <main>
       ${breadcrumbHtml(root, crumbs)}
       <h1>Chronologie de la Nouvelle-Calédonie – Kanaky</h1>
-      <p>${esc(SITE_DESCRIPTION)} Chaque événement a sa fiche, avec ses sources ; la <a href="${root}">carte interactive</a> les montre année par année.</p>
+      <p>${esc(ctx.description)} Chaque événement a sa fiche, avec ses sources ; la <a href="${root}">carte interactive</a> les montre année par année.</p>
+      <p>Voir aussi : <a href="${root}communes/">l'histoire des ${ctx.communes.length} communes et de leurs tribus</a> · <a href="${root}personnages/">les personnages marquants</a>.</p>
 ${sections}
     </main>`
-  return page({ siteUrl, path, title, description, image: OG_IMAGE, body, ld })
+  return { path, lastmod, source: page({ siteUrl, path, title, description, image: OG_IMAGE, body, ld }) }
+}
+
+/* ---------- Communes ---------- */
+// Ligne courte terminée par un point (« Époque précoloniale. ») : intertitre, comme sur la carte.
+const historyLine = (p) => (p.length < 70 && /^[^.]+\.$/.test(p) ? `<h3>${esc(p.slice(0, -1))}</h3>` : `<p>${esc(p)}</p>`)
+
+function communePage(ctx, c) {
+  const { siteUrl } = ctx
+  const path = communePath(c.id)
+  const root = '../../'
+  const tribus = ctx.tribusOf(c.id)
+  const events = ctx.eventsOf(c.id)
+  const histoire = c.histoireManuelle || c.histoire
+  const description = summary(lines(c.resume)[0] || `${c.nom}, commune de la ${provinceName(c.province).toLowerCase()} (Nouvelle-Calédonie – Kanaky).`)
+  const modified = latest([ctx.dates.communes.get(c.id), ...tribus.map((t) => ctx.dates.tribus.get(t.id))])
+  const crumbs = [['Accueil', ''], ['Communes et tribus', 'communes/'], [c.nom, path]]
+  const ld = graph(
+    ctx,
+    {
+      '@type': 'WebPage',
+      '@id': siteUrl + path,
+      url: siteUrl + path,
+      name: `${c.nom} : histoire, tribus et événements`,
+      description,
+      inLanguage: 'fr',
+      isPartOf: { '@id': siteUrl + '#website' },
+      publisher: ORG(siteUrl),
+      ...(modified && { dateModified: modified }),
+      about: { '@id': siteUrl + path + '#lieu' },
+    },
+    {
+      '@type': 'AdministrativeArea',
+      '@id': siteUrl + path + '#lieu',
+      name: c.nom,
+      description,
+      ...(c.coords && { geo: geoLd(c.coords) }),
+      ...(c.image && { image: absolute(siteUrl, c.image.url) }),
+      ...(c.wikipedia && { sameAs: c.wikipedia }),
+      containedInPlace: { '@type': 'AdministrativeArea', name: provinceName(c.province) },
+      containsPlace: tribus.map((t) => ({ '@type': 'Place', name: t.nom, url: siteUrl + tribuPath(t, c.id) })),
+    },
+    breadcrumbLd(siteUrl, crumbs),
+  )
+  const tribuItem = (t) => {
+    const local = t.nomLocal && t.nomLocal !== t.nom ? ` <span class="muted">(${esc(t.nomLocal)})</span>` : ''
+    const name = tribuHasPage(t) ? `<a href="${root}${tribuPath(t)}">${esc(t.nom)}</a>` : `<strong>${esc(t.nom)}</strong>`
+    return `<li id="${esc(t.id)}">${name}${local} · <a href="${root}#tribu=${encodeURIComponent(t.id)}">sur la carte</a></li>`
+  }
+  const body = `    <main>
+      ${breadcrumbHtml(root, crumbs)}
+      <article>
+        <h1>${esc(c.nom)}</h1>
+        <dl class="meta">
+          <div><dt>Province</dt><dd>${esc(provinceName(c.province))}</dd></div>
+          <div><dt>Aire coutumière</dt><dd>${esc(c.aire)}</dd></div>
+          <div><dt>Tribus</dt><dd>${tribus.length}</dd></div>
+          <div><dt>Événements</dt><dd>${events.length}</dd></div>
+        </dl>
+${c.image ? figure(ctx, root, c.image, c.image.alt || c.nom, true) : ''}
+        ${lines(c.resume).map((p) => `<p>${esc(p)}</p>`).join('\n        ')}
+        <a class="cta" href="${root}#commune=${encodeURIComponent(c.id)}">Voir ${esc(c.nom)} sur la carte interactive</a>
+${histoire ? `      <h2>Histoire</h2>\n        ${lines(histoire).map(historyLine).join('\n        ')}` : ''}
+${section(`Événements à ${esc(c.nom)}`, events, (e) => eventItem(root, e))}
+${section(`Les ${tribus.length} tribus de ${esc(c.nom)}`, tribus, tribuItem, ' class="columns"')}
+${section('Sources et pour aller plus loin', [...(c.wikipedia ? [{ label: `${c.nom} sur Wikipédia`, url: c.wikipedia }] : []), ...(c.sources || [])], (s) => sourceItem(s, s.label))}
+        ${c.wikipedia ? `<p class="muted"><small>Présentation et histoire extraites de l'article Wikipédia, sous licence <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" rel="noopener noreferrer license">CC BY-SA 4.0</a>.</small></p>` : ''}
+      </article>
+    </main>`
+  const title = `${c.nom} : histoire, tribus et événements · ${SITE_NAME}`
+  return {
+    path,
+    lastmod: modified,
+    images: c.image && !isLink(c.image.url) ? [c.image.url] : [],
+    source: page({ siteUrl, path, title, description, image: c.image?.url || OG_IMAGE, body, ld }),
+  }
+}
+
+function communesIndexPage(ctx) {
+  const { siteUrl, communes } = ctx
+  const path = 'communes/'
+  const root = '../'
+  const title = `Les ${communes.length} communes et les ${ctx.tribus.length} tribus de Nouvelle-Calédonie – Kanaky · ${SITE_NAME}`
+  const description = `Histoire des ${communes.length} communes de Nouvelle-Calédonie – Kanaky, par province : tribus, aires coutumières et événements historiques de chaque commune.`
+  const crumbs = [['Accueil', ''], ['Communes et tribus', path]]
+  const lastmod = latest([...ctx.dates.communes.values(), ...ctx.dates.tribus.values()])
+  const byProvince = new Map()
+  for (const c of communes) byProvince.set(c.province, [...(byProvince.get(c.province) || []), c])
+  const ld = graph(
+    ctx,
+    {
+      '@type': 'CollectionPage',
+      '@id': siteUrl + path,
+      url: siteUrl + path,
+      name: `Communes et tribus de Nouvelle-Calédonie – Kanaky`,
+      description,
+      inLanguage: 'fr',
+      isPartOf: { '@id': siteUrl + '#website' },
+      publisher: ORG(siteUrl),
+      ...(lastmod && { dateModified: lastmod }),
+      mainEntity: {
+        '@type': 'ItemList',
+        numberOfItems: communes.length,
+        itemListElement: communes.map((c, i) => ({ '@type': 'ListItem', position: i + 1, url: siteUrl + communePath(c.id), name: c.nom })),
+      },
+    },
+    breadcrumbLd(siteUrl, crumbs),
+  )
+  const withHistory = ctx.tribus.filter(tribuHasPage).sort((a, b) => byName(a.nom, b.nom))
+  const sections = [...byProvince]
+    .sort(([a], [b]) => byName(a, b))
+    .map(
+      ([province, list]) => `      <section aria-labelledby="province-${norm(province).replace(/\s+/g, '-')}">
+        <h2 id="province-${norm(province).replace(/\s+/g, '-')}">${esc(provinceName(province))}</h2>
+        <ul class="years">${list
+          .map(
+            (c) =>
+              `<li><a href="${encodeURIComponent(c.id)}/">${esc(c.nom)}</a> <small>aire ${esc(c.aire)} · ${ctx.tribusOf(c.id).length} tribus · ${ctx.eventsOf(c.id).length} événements</small></li>`,
+          )
+          .join('')}</ul>
+      </section>`,
+    )
+    .join('\n')
+  const body = `    <main>
+      ${breadcrumbHtml(root, crumbs)}
+      <h1>Communes et tribus de Nouvelle-Calédonie – Kanaky</h1>
+      <p>Les ${communes.length} communes du pays, avec leurs ${ctx.tribus.length} tribus et les événements historiques qui s'y sont déroulés. La <a href="${root}">carte interactive</a> les situe toutes.</p>
+${sections}
+${section("Tribus dont l'histoire est racontée", withHistory, (t) => `<li><a href="${root}${tribuPath(t)}">${esc(t.nom)}</a> <small class="muted">${esc(t.commune)}</small></li>`, ' class="columns"')}
+    </main>`
+  return { path, lastmod, source: page({ siteUrl, path, title, description, image: OG_IMAGE, body, ld }) }
+}
+
+/* ---------- Tribus (celles dont l'histoire est connue) ---------- */
+function tribuPage(ctx, t) {
+  const { siteUrl } = ctx
+  const commune = ctx.communeById.get(t.communeId)
+  const path = tribuPath(t)
+  const root = '../../'
+  const modified = ctx.dates.tribus.get(t.id)
+  const intro = `Tribu de ${t.nom}${t.nomLocal && t.nomLocal !== t.nom ? ` (${t.nomLocal})` : ''}, commune de ${t.commune}, aire coutumière ${t.aire}.`
+  const description = summary(t.origines ? `${intro} ${t.origines}` : intro)
+  const crumbs = [['Accueil', ''], ['Communes et tribus', 'communes/'], [t.commune, communePath(t.communeId)], [t.nom, path]]
+  const events = (commune ? ctx.eventsOf(commune.id) : []).filter((e) => ctx.tribuOfEvent(e)?.id === t.id)
+  const ld = graph(
+    ctx,
+    {
+      '@type': 'WebPage',
+      '@id': siteUrl + path,
+      url: siteUrl + path,
+      name: `Tribu de ${t.nom}`,
+      description,
+      inLanguage: 'fr',
+      isPartOf: { '@id': siteUrl + '#website' },
+      publisher: ORG(siteUrl),
+      ...(modified && { dateModified: modified }),
+      about: { '@id': siteUrl + path + '#lieu' },
+    },
+    {
+      '@type': 'Place',
+      '@id': siteUrl + path + '#lieu',
+      name: t.nom,
+      ...(t.nomLocal && t.nomLocal !== t.nom && { alternateName: t.nomLocal }),
+      description,
+      ...(t.coords && { geo: geoLd(t.coords) }),
+      containedInPlace: { '@id': siteUrl + communePath(t.communeId) + '#lieu' },
+    },
+    breadcrumbLd(siteUrl, crumbs),
+  )
+  const body = `    <main>
+      ${breadcrumbHtml(root, crumbs)}
+      <article>
+        <h1>Tribu de ${esc(t.nom)}</h1>
+        <dl class="meta">
+          ${t.nomLocal && t.nomLocal !== t.nom ? `<div><dt>Nom en langue</dt><dd>${esc(t.nomLocal)}</dd></div>` : ''}
+          <div><dt>Commune</dt><dd><a href="${root}${communePath(t.communeId)}">${esc(t.commune)}</a></dd></div>
+          <div><dt>Aire coutumière</dt><dd>${esc(t.aire)}</dd></div>
+          ${t.ile ? `<div><dt>Île</dt><dd>${esc(t.ile)}</dd></div>` : ''}
+        </dl>
+${t.origines ? `      <h2>Origines</h2>\n        ${lines(t.origines).map((p) => `<p>${esc(p)}</p>`).join('\n        ')}` : ''}
+${section('Histoire', t.evenements, (x) => `<li><strong>${esc(x.date)}</strong> : ${esc(x.texte)}</li>`)}
+        <a class="cta" href="${root}#tribu=${encodeURIComponent(t.id)}">Voir la tribu de ${esc(t.nom)} sur la carte interactive</a>
+${section('Événements liés', events, (e) => eventItem(root, e))}
+${section('Sources', t.sources, (s) => sourceItem(s, s.label))}
+        <p>Les autres tribus de la commune sont présentées sur la page <a href="${root}${communePath(t.communeId)}">${esc(t.commune)}</a>.</p>
+      </article>
+    </main>`
+  const title = `Tribu de ${t.nom} (${t.commune}) · ${SITE_NAME}`
+  return { path, lastmod: modified, source: page({ siteUrl, path, title, description, image: OG_IMAGE, body, ld }) }
+}
+
+/* ---------- Personnages ---------- */
+const period = (p) => (p.debut === p.fin ? String(p.debut) : `${p.debut}–${p.fin}`)
+
+function personnagePage(ctx, p) {
+  const { siteUrl } = ctx
+  const path = personnagePath(p.id)
+  const root = '../../'
+  const event = p.eventId && ctx.eventById.get(p.eventId)
+  const description = summary(plain(p.legende) || `${p.nom}, personnage marquant de l'histoire de la Nouvelle-Calédonie – Kanaky (${period(p)}).`)
+  const crumbs = [['Accueil', ''], ['Personnages', 'personnages/'], [p.nom, path]]
+  const ld = graph(
+    ctx,
+    {
+      '@type': 'ProfilePage',
+      '@id': siteUrl + path,
+      url: siteUrl + path,
+      name: p.nom,
+      description,
+      inLanguage: 'fr',
+      isPartOf: { '@id': siteUrl + '#website' },
+      publisher: ORG(siteUrl),
+      mainEntity: {
+        '@type': 'Person',
+        '@id': siteUrl + path + '#personne',
+        name: p.nom,
+        description,
+        image: absolute(siteUrl, p.image),
+        ...(event && { subjectOf: { '@id': siteUrl + eventPath(event.id) + '#article' } }),
+      },
+    },
+    breadcrumbLd(siteUrl, crumbs),
+  )
+  const body = `    <main>
+      ${breadcrumbHtml(root, crumbs)}
+      <article>
+        <h1>${esc(p.nom)}</h1>
+        <dl class="meta">
+          <div><dt>Sur la carte</dt><dd>${esc(period(p))}</dd></div>
+          ${event ? `<div><dt>Événement</dt><dd><a href="${root}${eventPath(event.id)}">${esc(event.title)}</a></dd></div>` : ''}
+        </dl>
+${figure(ctx, root, { url: p.image, credit: p.credit }, p.nom, true, 'portrait')}
+        ${richText(p.legende)}
+        <a class="cta" href="${root}${event ? `#evenement=${encodeURIComponent(event.id)}` : ''}">${event ? `Voir « ${esc(event.title)} » sur la carte interactive` : 'Ouvrir la carte interactive'}</a>
+      </article>
+    </main>`
+  const title = `${p.nom} (${period(p)}) · ${SITE_NAME}`
+  return {
+    path,
+    images: isLink(p.image) ? [] : [p.image],
+    source: page({ siteUrl, path, title, description, image: p.image || OG_IMAGE, type: 'profile', body, ld }),
+  }
+}
+
+function personnagesIndexPage(ctx) {
+  const { siteUrl, personnages } = ctx
+  const path = 'personnages/'
+  const root = '../'
+  const title = `Personnages marquants de l'histoire de la Nouvelle-Calédonie – Kanaky · ${SITE_NAME}`
+  const description = `${personnages.length} figures de l'histoire de la Nouvelle-Calédonie – Kanaky, de la colonisation à aujourd'hui : biographies et événements liés.`
+  const crumbs = [['Accueil', ''], ['Personnages', path]]
+  const ld = graph(
+    ctx,
+    {
+      '@type': 'CollectionPage',
+      '@id': siteUrl + path,
+      url: siteUrl + path,
+      name: "Personnages marquants de l'histoire de la Nouvelle-Calédonie – Kanaky",
+      description,
+      inLanguage: 'fr',
+      isPartOf: { '@id': siteUrl + '#website' },
+      publisher: ORG(siteUrl),
+      mainEntity: {
+        '@type': 'ItemList',
+        numberOfItems: personnages.length,
+        itemListElement: personnages.map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: siteUrl + personnagePath(p.id), name: p.nom })),
+      },
+    },
+    breadcrumbLd(siteUrl, crumbs),
+  )
+  const body = `    <main>
+      ${breadcrumbHtml(root, crumbs)}
+      <h1>Personnages marquants</h1>
+      <p>Sur la <a href="${root}">carte interactive</a>, chaque année a son personnage marquant. Voici leurs biographies, dans l'ordre chronologique.</p>
+      <ul class="years">${personnages
+        .map((p) => `<li><a href="${encodeURIComponent(p.id)}/">${esc(p.nom)}</a> <small>${esc(period(p))}</small></li>`)
+        .join('')}</ul>
+    </main>`
+  return { path, source: page({ siteUrl, path, title, description, image: OG_IMAGE, body, ld }) }
+}
+
+/* ---------- Page introuvable ---------- */
+// GitHub Pages sert 404.html pour toute adresse inconnue, à n'importe quelle profondeur : liens absolus.
+function notFoundPage(siteUrl) {
+  const body = `    <main>
+      <h1>Page introuvable</h1>
+      <p>Cette adresse ne correspond à aucune page du site. Elle a peut-être changé, ou contient une faute de frappe.</p>
+      <p><a class="cta" href="${esc(siteUrl)}">Ouvrir la carte interactive</a></p>
+      <p><a href="${esc(siteUrl)}evenements/">Parcourir la chronologie complète, année par année</a></p>
+    </main>`
+  const title = `Page introuvable · ${SITE_NAME}`
+  return page({ siteUrl, path: '404.html', title, description: title, image: OG_IMAGE, body, indexed: false, root: siteUrl })
 }
 
 /* ---------- Fichiers publiés ---------- */
 export function seoFiles(db, siteUrl) {
-  const { events, categories } = siteData(db)
-  const files = [{ fileName: 'evenements/index.html', source: chronologyPage(siteUrl, events) }]
-  events.forEach((e, i) => {
-    files.push({ fileName: `evenements/${e.id}/index.html`, source: eventPage(siteUrl, e, events[i - 1], events[i + 1], categories) })
-  })
-  const urls = ['', 'evenements/', ...events.map((e) => `evenements/${e.id}/`)]
+  const ctx = context(db, siteUrl)
+  const pages = [
+    chronologyPage(ctx),
+    ...ctx.events.map((e, i) => eventPage(ctx, e, ctx.events[i - 1], ctx.events[i + 1])),
+    communesIndexPage(ctx),
+    ...ctx.communes.map((c) => communePage(ctx, c)),
+    ...ctx.tribus.filter((t) => tribuHasPage(t) && t.communeId).map((t) => tribuPage(ctx, t)),
+    personnagesIndexPage(ctx),
+    ...ctx.personnages.map((p) => personnagePage(ctx, p)),
+  ]
+  const files = pages.map((p) => ({ fileName: decodeURIComponent(p.path) + 'index.html', source: p.source }))
+  files.push({ fileName: '404.html', source: notFoundPage(siteUrl) })
+
+  // Sitemap : date de dernière modification et images publiées avec le site.
+  const home = { path: '', lastmod: latest(pages.map((p) => p.lastmod)), images: [OG_IMAGE] }
+  const entry = ({ path, lastmod, images = [] }) =>
+    [
+      `  <url>`,
+      `    <loc>${esc(siteUrl + path)}</loc>`,
+      lastmod && `    <lastmod>${esc(lastmod)}</lastmod>`,
+      ...images.map((i) => `    <image:image><image:loc>${esc(siteUrl + encodeURI(i))}</image:loc></image:image>`),
+      `  </url>`,
+    ]
+      .filter(Boolean)
+      .join('\n')
   files.push({
     fileName: 'sitemap.xml',
-    source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${esc(siteUrl + u)}</loc></url>`).join('\n')}\n</urlset>\n`,
+    source: `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+${[home, ...pages].map(entry).join('\n')}
+</urlset>
+`,
   })
   // Pour un site publié dans un sous-dossier (GitHub Pages), les moteurs ne lisent que le robots.txt
   // de la racine du domaine : ce fichier ne sert que si le site a son propre domaine.
@@ -281,15 +806,28 @@ export function seoFiles(db, siteUrl) {
   return files
 }
 
-// Page demandée au serveur de développement (evenements/… uniquement).
+// Page demandée au serveur de développement (evenements/…, communes/…, tribus/…, personnages/…).
+export const SEO_PREFIXES = ['evenements', 'communes', 'tribus', 'personnages']
 export function seoFile(db, siteUrl, path) {
-  const wanted = path.endsWith('/') ? path + 'index.html' : path
+  const wanted = decodeURIComponent(path.endsWith('/') ? path + 'index.html' : path)
   return seoFiles(db, siteUrl).find((f) => f.fileName === wanted)?.source ?? null
+}
+
+// Liste des rattachements événement → commune, pour les relire : npm run lieux
+export function eventPlaces(db) {
+  const ctx = context(db, '')
+  return ctx.events.map((e) => {
+    const p = ctx.placeOf.get(e.id)
+    return { id: e.id, place: e.place, commune: p?.commune.nom || null, how: p?.how || null, km: p?.km, tribu: ctx.tribuOfEvent(e)?.nom || null }
+  })
 }
 
 // Balises de la page d'accueil (carte interactive).
 export function homeHead(siteUrl) {
   const title = `${SITE_NAME} · Histoire de la Nouvelle-Calédonie – Kanaky en carte`
+  const db = openDb(DB_FILE, { readOnly: true })
+  const description = siteData(db).description
+  db.close()
   return {
     title,
     tags: [
@@ -298,7 +836,7 @@ export function homeHead(siteUrl) {
       ['meta', { property: 'og:locale', content: 'fr_FR' }],
       ['meta', { property: 'og:type', content: 'website' }],
       ['meta', { property: 'og:title', content: title }],
-      ['meta', { property: 'og:description', content: SITE_DESCRIPTION }],
+      ['meta', { property: 'og:description', content: description }],
       ['meta', { property: 'og:url', content: siteUrl }],
       ['meta', { property: 'og:image', content: siteUrl + OG_IMAGE }],
       ['meta', { property: 'og:image:width', content: '1200' }],
@@ -306,13 +844,14 @@ export function homeHead(siteUrl) {
       ['meta', { property: 'og:image:alt', content: `${SITE_NAME} · ${SITE_TAGLINE}` }],
       ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
       ['meta', { name: 'twitter:title', content: title }],
-      ['meta', { name: 'twitter:description', content: SITE_DESCRIPTION }],
+      ['meta', { name: 'twitter:description', content: description }],
       ['meta', { name: 'twitter:image', content: siteUrl + OG_IMAGE }],
     ],
     ld: {
       '@context': 'https://schema.org',
       '@graph': [
-        { ...websiteLd(siteUrl), image: siteUrl + OG_IMAGE },
+        { ...websiteLd(siteUrl, description), image: siteUrl + OG_IMAGE },
+        organizationLd(siteUrl),
         {
           '@type': 'WebApplication',
           name: SITE_NAME,
@@ -321,6 +860,7 @@ export function homeHead(siteUrl) {
           operatingSystem: 'Tous (navigateur web)',
           inLanguage: 'fr',
           isAccessibleForFree: true,
+          publisher: ORG(siteUrl),
           offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
           about: { '@type': 'Place', name: 'Nouvelle-Calédonie', alternateName: 'Kanaky' },
         },

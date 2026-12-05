@@ -625,6 +625,7 @@ button.personnage-portrait:focus-visible { outline: 2px solid var(--accent); out
   background: #fff; color: var(--primary); font-size: 0.76rem; cursor: pointer;
 }
 .personnage-link:hover { border-color: var(--primary); }
+.personnage-page { justify-self: start; font-size: 0.76rem; color: var(--primary); }
 .personnage-enter-active, .personnage-leave-active { transition: opacity 0.45s, transform 0.45s; }
 .personnage-enter-from, .personnage-leave-to { opacity: 0; transform: translateY(40px); }
 .has-months .personnage { bottom: 56px; }

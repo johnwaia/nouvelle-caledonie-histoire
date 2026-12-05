@@ -1,0 +1,17 @@
+{
+  "name": "CI ROIKO · Histoire de la Nouvelle-Calédonie – Kanaky en carte",
+  "short_name": "CI ROIKO",
+  "description": "Carte interactive de l'histoire de la Nouvelle-Calédonie – Kanaky.",
+  "lang": "fr",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fbf9f4",
+  "theme_color": "#1f4d2e",
+  "icons": [
+    { "src": "favicon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "favicon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

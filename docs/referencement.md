@@ -8,23 +8,41 @@ Code : `database/seo.mjs`, appelé par `database/vite-plugin.mjs` (publication e
 
 | Adresse | Contenu |
 |---|---|
-| `evenements/<identifiant>/` | Une page par événement : titre, date, lieu, thème, images, texte, vidéos, sources, événements précédent et suivant, lien « Voir sur la carte interactive » |
+| `evenements/<identifiant>/` | Une page par événement : titre, date, lieu, commune et tribu liées, thème, images, texte, personnage lié, vidéos, sources, autres événements de la même commune et du même thème à la même époque, événements précédent et suivant, lien « Voir sur la carte interactive » |
 | `evenements/` | La chronologie complète, année par année, avec un lien vers chaque fiche |
-| `sitemap.xml` | La liste de toutes les pages, à déclarer dans Google Search Console |
+| `communes/<identifiant>/` | Une page par commune : province, aire coutumière, image, présentation et histoire (extraits de Wikipédia, licence CC BY-SA indiquée), événements, **toutes ses tribus** (chacune à l'ancre `#<identifiant>`), sources |
+| `communes/` | Les communes par province, et les tribus dont l'histoire est racontée |
+| `tribus/<identifiant>/` | Une page par tribu **dont l'histoire est connue** (origines ou événements) ; les autres n'ont pas de page propre (elle serait presque vide), elles sont présentées sur la page de leur commune |
+| `personnages/<identifiant>/`, `personnages/` | Une page par personnage marquant (portrait, biographie, événement lié) et leur liste |
+| `sitemap.xml` | Toutes ces pages, avec la date de dernière modification (`<lastmod>`) et les images publiées avec le site (`<image:image>`) |
 | `robots.txt` | Autorise tout sauf l'administration, et indique le sitemap |
+| `404.html` | Page « introuvable » servie par GitHub Pages pour toute adresse inconnue (liens absolus, `noindex`) |
+| `site.webmanifest` | Manifeste de l'application (nom, couleurs, icônes 192 et 512 px) : fichier fixe dans `public/` |
 
-Les URL sont lisibles : l'identifiant de l'événement, en minuscules avec des tirets (`evenements/ouvea-1988/`).
+Les URL sont lisibles : l'identifiant de l'élément, en minuscules avec des tirets (`evenements/ouvea-1988/`, `communes/mare/`). Les adresses sont partagées avec la carte par `src/utils/pages.js` : chaque fiche ou panneau de la carte a un lien vers sa page.
+
+## Commune d'un événement
+
+La base ne relie pas un événement à une commune : le générateur la déduit. Il cherche le nom d'une commune (ou un autre nom usuel : Kunié, Drehu, Nengone, Iaai, Ducos, Nouville) dans le lieu de l'événement, et retient la première nommée (« Mont-Dore, près de Nouméa » → Mont-Dore). Sans nom, il prend la commune la plus proche des coordonnées (30 km au plus), sauf pour un lieu général (« Nouvelle-Calédonie », « Grande Terre », « lagons »), rattaché à aucune commune. Une tribu ayant sa page est reliée si son nom figure dans le lieu.
+
+`npm run lieux` affiche ce rattachement pour chaque événement : à relire après l'ajout d'événements.
 
 ## Balises de chaque page
 
-- `<title>` d'environ 65 caractères au plus (titre et date de l'événement) ; le nom du site est ajouté quand il reste de la place.
-- `<meta name="description">` : premier paragraphe de la fiche, coupé vers 155 caractères.
+- Accueil : la description et le texte d'introduction de `index.html` contiennent `{{NB_EVENEMENTS}}`, `{{NB_TRIBUS}}` et `{{NB_COMMUNES}}`, remplacés par les nombres lus dans la base (serveur de développement et publication).
+- Icônes : toutes les pages (accueil, fiches, chronologie, 404) déclarent les mêmes favicons (`favicon.ico`, 96 et 192 px, `apple-touch-icon.png`) et le manifeste.
+- `<title>` d'environ 65 caractères au plus (titre et date de l'événement) ; le nom du site est ajouté quand il reste de la place. Sur la carte, le titre de l'onglet suit la fiche ou le panneau ouvert.
+- `<meta name="description">` : premier paragraphe du texte, coupé vers 155 caractères.
 - `<link rel="canonical">` : adresse absolue de la page.
-- Open Graph et Twitter Card : titre, description, image (la première image de la fiche, sinon `images/og-ci-roiko.png`, 1200 × 630).
-- Données structurées JSON-LD :
+- Open Graph et Twitter Card : titre, description, image (la première image de la page, sinon `images/og-ci-roiko.png`, 1200 × 630).
+- Images : `width` et `height` lus dans l'en-tête de chaque image de la base (`database/image-size.mjs`), pour réserver leur place avant le chargement.
+- Données structurées JSON-LD (éditeur commun : `Organization` « CI ROIKO », logo `favicon-512.png`) :
   - accueil : `WebSite` et `WebApplication` ;
-  - fiche : `Article`, dont le sujet (`about`) est un `Event` avec dates et lieu (coordonnées comprises), plus les sources en `citation` et un `BreadcrumbList` ;
-  - chronologie : `CollectionPage` avec la liste des fiches (`ItemList`).
+  - événement : `Article` (auteur et éditeur, `dateModified`), dont le sujet (`about`) est un `Event` avec dates et lieu (coordonnées, commune), plus les sources en `citation`, le personnage lié en `mentions` et un `BreadcrumbList` ;
+  - commune : `WebPage` dont le sujet est un `AdministrativeArea` (coordonnées, province, tribus, lien Wikipédia) ;
+  - tribu : `WebPage` et `Place` (nom en langue, coordonnées, commune) ;
+  - personnage : `ProfilePage` et `Person` ;
+  - chronologie, communes, personnages : `CollectionPage` avec la liste des pages (`ItemList`).
 - Structure : un seul `<h1>` par page, fil d'Ariane, `<header>`, `<nav>`, `<main>`, `<article>`, `<footer>`.
 
 ## Adresse du site

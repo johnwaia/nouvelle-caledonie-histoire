@@ -92,7 +92,30 @@ function useImage(db, image) {
 }
 
 /* ---------- Fiches (mêmes objets que src/db/read.js) ---------- */
-export function saveEvent(db, e) {
+/* ---------- Date de modification ---------- */
+// Événements, tribus et communes gardent la date de leur dernier changement (référencement : dateModified,
+// <lastmod>). Elle n'avance que si le contenu enregistré diffère vraiment de l'ancien.
+const CHILDREN = {
+  events: [['event_images', 'event_id'], ['event_sources', 'event_id'], ['event_videos', 'event_id']],
+  tribus: [['tribu_sources', 'tribu_id'], ['tribu_evenements', 'tribu_id']],
+  communes: [['commune_sources', 'commune_id']],
+}
+function snapshot(db, table, id) {
+  const row = db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(id)
+  if (!row) return null
+  const { modifie_le, position, ...content } = row
+  const children = CHILDREN[table].map(([t, key]) => db.prepare(`SELECT * FROM ${t} WHERE ${key} = ? ORDER BY position`).all(id))
+  return JSON.stringify([{ ...content }, children.map((rows) => rows.map((r) => ({ ...r })))])
+}
+function dated(table, save) {
+  return (db, item) => {
+    const before = snapshot(db, table, item.id)
+    save(db, item)
+    if (snapshot(db, table, item.id) !== before) db.prepare(`UPDATE ${table} SET modifie_le = date('now') WHERE id = ?`).run(item.id)
+  }
+}
+
+export const saveEvent = dated('events', (db, e) => {
   upsert(db, 'events', {
     id: e.id,
     title: e.title,
@@ -115,9 +138,9 @@ export function saveEvent(db, e) {
   replaceChildren(db, 'event_images', 'event_id', e.id, ['image_id', 'alt'], photos)
   replaceChildren(db, 'event_sources', 'event_id', e.id, ['label', 'url'], e.sources)
   replaceChildren(db, 'event_videos', 'event_id', e.id, ['label', 'url'], e.videos)
-}
+})
 
-export function saveTribu(db, t) {
+export const saveTribu = dated('tribus', (db, t) => {
   upsert(db, 'tribus', {
     id: t.id,
     nom: t.nom,
@@ -132,9 +155,9 @@ export function saveTribu(db, t) {
   })
   replaceChildren(db, 'tribu_sources', 'tribu_id', t.id, ['label', 'url'], t.sources)
   replaceChildren(db, 'tribu_evenements', 'tribu_id', t.id, ['date', 'texte'], t.evenements)
-}
+})
 
-export function saveCommune(db, c) {
+export const saveCommune = dated('communes', (db, c) => {
   upsert(db, 'communes', {
     id: c.id,
     nom: c.nom,
@@ -150,7 +173,7 @@ export function saveCommune(db, c) {
     image_alt: c.image?.alt,
   })
   replaceChildren(db, 'commune_sources', 'commune_id', c.id, ['label', 'url'], c.sources)
-}
+})
 
 // Aires et provinces : le contour existant est conservé s'il n'est pas fourni.
 function saveZone(db, table, z, row) {

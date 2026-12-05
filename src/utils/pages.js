@@ -1,0 +1,11 @@
+// Adresses des pages statiques publiées avec le site (database/seo.mjs), relatives à la racine du site.
+// Partagé par le générateur et la carte (liens « Page à partager »).
+export const eventPath = (id) => `evenements/${encodeURIComponent(id)}/`
+export const communePath = (id) => `communes/${encodeURIComponent(id)}/`
+export const personnagePath = (id) => `personnages/${encodeURIComponent(id)}/`
+
+// Une tribu n'a sa propre page que si elle a une histoire (origines ou événements) ; les autres sont
+// présentées sur la page de leur commune, à l'ancre portant leur identifiant.
+export const tribuHasPage = (t) => !!(t?.origines || t?.evenements?.length)
+export const tribuPath = (t, communeId) =>
+  tribuHasPage(t) ? `tribus/${encodeURIComponent(t.id)}/` : communeId ? `${communePath(communeId)}#${encodeURIComponent(t.id)}` : null

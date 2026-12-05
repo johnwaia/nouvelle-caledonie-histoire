@@ -47,6 +47,7 @@ CREATE TABLE events (
   image_alt   TEXT,
   au_sud      INTEGER NOT NULL DEFAULT 0 CHECK (au_sud IN (0, 1)),
   position    INTEGER NOT NULL, -- départage les événements de même date
+  modifie_le  TEXT, -- AAAA-MM-JJ, mis à jour à chaque changement (référencement : dateModified, lastmod)
   CHECK ((lat IS NULL) = (lon IS NULL))
 ) STRICT;
 
@@ -107,7 +108,8 @@ CREATE TABLE communes (
   histoire_manuelle TEXT, -- remplace « histoire » si elle est remplie
   wikipedia         TEXT,
   image_id          TEXT REFERENCES images(id),
-  image_alt         TEXT
+  image_alt         TEXT,
+  modifie_le        TEXT -- AAAA-MM-JJ, mis à jour à chaque changement
 ) STRICT;
 
 CREATE TABLE commune_sources (
@@ -128,7 +130,8 @@ CREATE TABLE tribus (
   lat          REAL NOT NULL,
   lon          REAL NOT NULL,
   origines     TEXT,
-  ajout_manuel INTEGER NOT NULL DEFAULT 0 CHECK (ajout_manuel IN (0, 1))
+  ajout_manuel INTEGER NOT NULL DEFAULT 0 CHECK (ajout_manuel IN (0, 1)),
+  modifie_le   TEXT -- AAAA-MM-JJ, mis à jour à chaque changement
 ) STRICT;
 CREATE INDEX tribus_commune ON tribus(commune_id);
 
