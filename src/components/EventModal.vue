@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, onMounted, watch } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import CategoryIcon from './CategoryIcon.vue'
 import ProposeButton from './ProposeButton.vue'
 import { cssUrl } from '../utils/text.js'
@@ -22,7 +22,11 @@ const gallery = computed(() => [props.event.image, ...(props.event.photos || [])
 const strip = ref(null)
 const current = ref(0)
 const onScroll = () => (current.value = Math.round(strip.value.scrollLeft / strip.value.clientWidth))
-const go = (step) => strip.value.scrollTo({ left: (current.value + step) * strip.value.clientWidth, behavior: 'smooth' })
+const show = (i) => strip.value?.scrollTo({ left: i * strip.value.clientWidth, behavior: 'smooth' })
+const go = (step) => {
+  show(current.value + step)
+  restartAuto()
+}
 watch(
   () => props.event.id,
   () => {
@@ -30,6 +34,25 @@ watch(
     if (strip.value) strip.value.scrollLeft = 0
   },
 )
+
+// Plusieurs images : elles défilent seules, en boucle. Le défilement s'arrête tant que la souris
+// est sur l'image, reprend son rythme après un geste (flèche, glissé), et n'a pas lieu si le système
+// demande de réduire les animations.
+const AUTO_MS = 5000
+let autoTimer = 0
+const hovered = ref(false)
+function autoStep() {
+  if (hovered.value || document.hidden) return
+  show((current.value + 1) % gallery.value.length)
+}
+function restartAuto() {
+  clearInterval(autoTimer)
+  autoTimer = 0
+  const reduce = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  if (gallery.value.length > 1 && !reduce) autoTimer = setInterval(autoStep, AUTO_MS)
+}
+onMounted(restartAuto)
+onBeforeUnmount(() => clearInterval(autoTimer))
 </script>
 
 <template>
@@ -39,8 +62,8 @@ watch(
       <button class="modal-close" aria-label="Fermer" title="Fermer (Échap)" @click="emit('close')">×</button>
 
       <figure v-if="gallery.length" class="modal-figure">
-        <div class="modal-gallery">
-          <div ref="strip" class="modal-strip" @scroll.passive="onScroll">
+        <div class="modal-gallery" @pointerenter="hovered = $event.pointerType === 'mouse'" @pointerleave="hovered = false">
+          <div ref="strip" class="modal-strip" @scroll.passive="onScroll" @pointerdown="restartAuto">
             <div v-for="(img, i) in gallery" :key="img.url" class="modal-frame" :style="{ '--img': cssUrl(img.url) }">
               <img :src="img.url" :alt="img.alt || event.title" :loading="i ? 'lazy' : undefined" />
             </div>

@@ -312,11 +312,20 @@ button { font: inherit; cursor: pointer; }
   padding: 0 0.9rem; border-right: 1px solid var(--line);
   font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);
 }
-.yc-pick select {
+.yc-pick { position: relative; }
+.yc-pick input {
   font: inherit; font-size: 1.05rem; font-weight: 700; text-transform: none; letter-spacing: 0; color: var(--primary);
-  padding: 0.35rem 0.5rem; border: 1px solid var(--line); border-radius: 8px; background: var(--sand); cursor: pointer;
+  width: 8.5rem; padding: 0.35rem 0.5rem; border: 1px solid var(--line); border-radius: 8px; background: var(--sand);
 }
-.yc-pick select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.yc-pick input::placeholder { color: var(--muted); font-weight: 600; }
+.yc-pick input:focus { outline: 2px solid var(--accent); outline-offset: 1px; background: #fff; }
+/* Année sans événement : on indique l'année la plus proche choisie à la place. */
+.yc-hint {
+  position: absolute; left: 0.5rem; bottom: calc(100% + 0.4rem); z-index: 1;
+  padding: 0.35rem 0.6rem; border-radius: 8px; background: var(--primary); color: #fff;
+  font-size: 0.8rem; font-weight: 600; text-transform: none; letter-spacing: 0; white-space: nowrap;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+}
 .yc-arrow {
   flex: none; width: 2.2rem; border: 0; background: none;
   font-size: 1.6rem; line-height: 1; color: var(--primary);
@@ -367,8 +376,10 @@ button { font: inherit; cursor: pointer; }
   display: grid; place-items: center; padding: 1rem;
   animation: fade 0.15s ease-out;
 }
+/* L'image reste en haut de la fiche : seul le texte défile en dessous. */
 .modal {
-  position: relative; width: min(600px, 100%); max-height: 90vh; overflow: auto;
+  position: relative; width: min(600px, 100%); max-height: 90vh; overflow: hidden;
+  display: flex; flex-direction: column;
   background: #fff; border-radius: 14px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
   animation: rise 0.2s ease-out;
 }
@@ -382,7 +393,7 @@ button { font: inherit; cursor: pointer; }
 }
 .modal-close:hover { background: #fff; transform: scale(1.08); }
 .modal-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.modal-figure { margin: 0; }
+.modal-figure { margin: 0; flex: none; }
 /* L'image est affichée en entier et centrée ; une copie floutée remplit les côtés. */
 .modal-frame {
   position: relative; overflow: hidden;
@@ -428,7 +439,9 @@ button { font: inherit; cursor: pointer; }
 /* Contenu de départ de index.html (avant le chargement de la carte, ou sans JavaScript) */
 .app-intro { max-width: 640px; margin: 2rem auto; padding: 0 1.2rem; line-height: 1.6; }
 .app-intro a { color: var(--primary); font-weight: 600; }
-.modal-body { padding: 1.3rem 1.4rem 1.2rem; }
+.modal-body { padding: 1.3rem 1.4rem 1.2rem; flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+/* Écran bas (téléphone à l'horizontale) : image réduite pour laisser de la place au texte. */
+@media (max-height: 560px) { .modal .modal-frame { height: 150px; } }
 .modal:focus { outline: none; }
 .modal-body h2 { margin: 0 2.4rem 0.7rem 0; font-size: 1.35rem; line-height: 1.25; color: var(--primary); }
 .modal-body p { line-height: 1.6; margin: 0 0 0.8rem; }
@@ -499,7 +512,7 @@ button { font: inherit; cursor: pointer; }
   .yc-item { min-width: 6.2rem; height: 3.8rem; }
   .yc-pick { padding: 0 0.5rem; }
   .yc-pick span { display: none; }
-  .yc-pick select { font-size: 0.95rem; padding: 0.3rem; }
+  .yc-pick input { font-size: 0.95rem; padding: 0.3rem; width: 5.6rem; }
   .yc-year { font-size: 1.5rem; }
   .yc-track > .yc-spacer { width: calc(50% - 3.1rem); }
   .header-actions { gap: 0.3rem; max-width: 70%; }

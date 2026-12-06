@@ -639,9 +639,13 @@ watch(
   },
 )
 
-// Zoom sur l'événement choisi (sans dézoomer si la carte est déjà plus proche).
-// Fiche fermée ou autre année : retour à la vue de tout l'archipel.
+// La carte ne zoome que pour un événement regroupé avec d'autres (même catégorie, même lieu) :
+// il faut s'approcher pour distinguer ses points. Un événement seul s'ouvre sans bouger la carte.
+// Fiche fermée (une fois le groupe parcouru) ou autre année : retour à la vue de tout l'archipel.
 const EVENT_ZOOM = 10
+const inGroup = (ev) =>
+  !ev.logo && props.events.some((e) => e.id !== ev.id && !e.logo && e.coords && groupKey(e) === groupKey(ev))
+let eventZoomed = false // la carte a zoomé pour un événement regroupé
 // Fiche fermée d'un événement groupé : la carte reste zoomée tant que les autres événements
 // du groupe n'ont pas été ouverts.
 const visited = new Set()
@@ -649,6 +653,7 @@ const groupDone = (ev) =>
   !!ev.logo || props.events.filter((e) => !e.logo && e.coords && groupKey(e) === groupKey(ev)).every((e) => visited.has(e.id))
 function resetView() {
   groupZoomed = false
+  eventZoomed = false
   visited.clear()
   map.flyToBounds(NC_BOUNDS, { duration: 0.8 })
 }
@@ -656,11 +661,13 @@ watch(
   () => [props.selectedEvent, props.year],
   ([ev, year], [prevEv, prevYear]) => {
     if (!map) return
-    if (ev?.coords) {
+    if (ev?.coords && inGroup(ev)) {
       visited.add(ev.id)
+      eventZoomed = true
       map.flyTo(ev.coords, Math.max(map.getZoom(), EVENT_ZOOM), { duration: 0.8 })
     } else if (year !== prevYear) resetView()
-    else if (!ev && prevEv && (!prevEv.coords || groupDone(prevEv))) resetView()
+    else if (ev && eventZoomed) resetView() // événement seul après un groupe : vue d'ensemble
+    else if (!ev && prevEv && (eventZoomed || groupZoomed) && (!prevEv.coords || groupDone(prevEv))) resetView()
   },
 )
 </script>

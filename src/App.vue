@@ -104,13 +104,13 @@ const yearEvents = computed(() => events.value.filter((e) => e.year === selected
 
 // Année chargée (au moins MONTHS_FROM événements, ou choisie dans MONTH_YEARS) : la carte montre un mois à la fois.
 const MONTHS_FROM = 10
-const MONTH_YEARS = new Set([1981, 1984])
+const MONTH_YEARS = new Set([1859, 1969, 1975, 1981, 1984, 1987, 1988, 1998, 2014, 2018, 2024])
 const MONTH_NAMES = ['janv.', 'févr.', 'mars', 'avril', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
 const months = computed(() => {
   if (yearEvents.value.length < MONTHS_FROM && !MONTH_YEARS.has(selectedYear.value)) return []
   return [...new Set(yearEvents.value.map((e) => e.month))]
     .sort((a, b) => (a || 13) - (b || 13))
-    .map((month) => ({ month, label: month ? MONTH_NAMES[month - 1] : 'Mois inconnu' }))
+    .map((month) => ({ month, label: month ? MONTH_NAMES[month - 1] : 'Autres' }))
 })
 // Mois choisi pour une année ; par défaut, le premier mois de l'année. null : pas de choix par mois.
 const monthChoice = ref({ year: null, month: null })

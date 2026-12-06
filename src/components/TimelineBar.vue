@@ -18,6 +18,47 @@ const dragging = ref(false)
 
 const index = computed(() => props.years.findIndex((y) => y.year === props.selectedYear))
 
+/* ---------- Saisie directe de l'année ---------- */
+// Champ texte avec la liste des années (datalist) : on tape une année ou on la choisit dans la liste.
+// Une année sans événement mène à l'année la plus proche qui en a.
+const draft = ref(null) // texte en cours de saisie ; null : le champ affiche l'année choisie
+const hint = ref('')
+let hintTimer = 0
+// « 1985 », « 1100 av. J.-C. » ou « -1100 » : année saisie, ou null si illisible.
+function parseYear(text) {
+  const m = /-?\d{1,4}/.exec(String(text))
+  if (!m) return null
+  const n = Number(m[0])
+  return /av/i.test(text) ? -Math.abs(n) : n
+}
+function goToTyped(text) {
+  const wanted = parseYear(text)
+  if (wanted === null || !props.years.length) return false
+  const best = props.years.reduce((a, y) => (Math.abs(y.year - wanted) < Math.abs(a.year - wanted) ? y : a), props.years[0])
+  clearTimeout(hintTimer)
+  hint.value = best.year === wanted ? '' : `Aucun événement en ${yearLabel(wanted)} : ${yearLabel(best.year)}`
+  if (hint.value) hintTimer = setTimeout(() => (hint.value = ''), 3500)
+  if (best.year !== props.selectedYear) emit('select-year', best.year)
+  return true
+}
+function onYearFocus() {
+  draft.value = '' // champ vide : la liste propose toutes les années
+}
+function onYearInput(e) {
+  draft.value = e.target.value
+  // Année choisie dans la liste (et non tapée) : on y va tout de suite.
+  const picked = !e.inputType || e.inputType === 'insertReplacementText'
+  if (picked && props.years.some((y) => yearLabel(y.year) === e.target.value)) submitYear(e)
+}
+function submitYear(e) {
+  if (draft.value && goToTyped(draft.value)) e.target.blur()
+  draft.value = null
+}
+function cancelYear(e) {
+  draft.value = null
+  e.target.blur()
+}
+
 /* ---------- Sélection ---------- */
 function selectAt(i) {
   const y = props.years[Math.max(0, Math.min(props.years.length - 1, i))]
@@ -139,10 +180,27 @@ onBeforeUnmount(() => {
   <section class="timeline" aria-label="Frise chronologique">
     <div class="yc">
       <label class="yc-pick">
-        <span>Choisir l'année</span>
-        <select :value="selectedYear" @change="emit('select-year', Number($event.target.value))">
-          <option v-for="y in years" :key="y.year" :value="y.year">{{ yearLabel(y.year) }}</option>
-        </select>
+        <span>Aller à l'année</span>
+        <input
+          type="text"
+          inputmode="numeric"
+          enterkeyhint="go"
+          autocomplete="off"
+          list="yc-years"
+          :value="draft ?? yearLabel(selectedYear)"
+          :placeholder="yearLabel(selectedYear)"
+          title="Tapez une année (ex. 1878) ou choisissez-la dans la liste"
+          @focus="onYearFocus"
+          @input="onYearInput"
+          @keydown.enter.prevent="submitYear"
+          @change="submitYear"
+          @keydown.esc.stop="cancelYear"
+          @blur="draft = null"
+        />
+        <datalist id="yc-years">
+          <option v-for="y in years" :key="y.year" :value="yearLabel(y.year)"></option>
+        </datalist>
+        <output v-if="hint" class="yc-hint" aria-live="polite">{{ hint }}</output>
       </label>
       <button class="yc-arrow" title="Année précédente (←)" aria-label="Année précédente" :disabled="index <= 0" @click="step(-1)">‹</button>
       <ol
