@@ -24,6 +24,7 @@ Toutes les informations et les images du site sont dans un seul fichier : **`dat
 | `communes`, `commune_sources` | communes et leurs sources |
 | `aires`, `provinces` | zones de la carte (contour GeoJSON, couleur, description) |
 | `personnages` | personnages marquants : nom, biographie (complète sur sa page, `resume` facultatif plus court pour la carte), années (et mois) d'affichage, portrait, fiche liée |
+| `fonctions`, `fonction_periodes`, `mandats` | fonctions politiques (boutons en haut à droite de la carte) : années d'existence du poste (fin vide : toujours actif) et titulaires (dates `AAAA`, `AAAA-MM` ou `AAAA-MM-JJ`, fin vide : toujours en fonction ; jusqu'en 2018, page de la chronologie d'Isabelle Leblic, 2018 ; ensuite, source et lien propres à chaque titulaire) |
 
 `events`, `tribus` et `communes` ont une colonne `modifie_le` (AAAA-MM-JJ) : l'enregistrement (`saveEvent`, `saveTribu`, `saveCommune`, depuis l'administration ou un script) la met à la date du jour, **seulement si le contenu a changé** (sources, images et événements liés compris). Elle sert au référencement (`dateModified`, `<lastmod>` du sitemap).
 

@@ -686,3 +686,37 @@ button.personnage-portrait:focus-visible { outline: 2px solid var(--accent); out
 @media (max-width: 760px) {
   .map-legend { top: 125px; max-height: calc(100% - 135px); }
 }
+
+/* Fonctions politiques de l'année : panneau ouvert par le bouton de l'en-tête */
+.fonction-icon { flex: none; width: 16px; height: 16px; fill: currentColor; }
+.fonctions {
+  position: absolute; right: 10px; top: 10px; z-index: 1001; width: min(340px, calc(100% - 70px));
+  max-height: calc(100% - 20px); overflow: auto; padding: 0.6rem 0.8rem 0.7rem;
+  border-radius: 10px; background: rgba(255, 255, 255, 0.97); box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+  font-size: 0.8rem; line-height: 1.35;
+}
+.fonctions header { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.45rem; }
+.fonctions h2 { margin: 0; font-size: 0.95rem; color: var(--primary); }
+.fonctions h2 span { font-weight: 400; color: var(--muted); }
+.fonctions-close { border: 0; background: none; font-size: 1.3rem; line-height: 1; color: var(--muted); cursor: pointer; }
+.fonctions-buttons { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.fonctions-buttons button {
+  padding: 0.25rem 0.65rem; border: 1px solid var(--line); border-radius: 999px; background: #fff;
+  color: var(--ink); font-size: 0.78rem; font-weight: 600; cursor: pointer;
+}
+.fonctions-buttons button:hover { border-color: var(--primary); }
+.fonctions-buttons button.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.fonctions-buttons button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fonctions-detail { margin-top: 0.6rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }
+.fonctions-detail h3 { margin: 0; font-size: 0.88rem; }
+.fonctions-desc { margin: 0.2rem 0 0; color: var(--muted); font-size: 0.75rem; }
+.fonctions-list { display: grid; gap: 0.45rem; margin: 0.5rem 0 0; padding: 0; list-style: none; }
+.fonctions-list li { display: grid; gap: 0.1rem; padding-left: 0.55rem; border-left: 3px solid var(--primary); }
+.fonctions-list small { color: var(--muted); font-size: 0.72rem; }
+.fonctions-list small a { color: var(--primary); }
+.fonctions-empty { margin: 0.5rem 0 0; font-style: italic; }
+.fonctions-source { margin: 0.55rem 0 0; padding-top: 0.4rem; border-top: 1px solid var(--line); font-size: 0.68rem; color: var(--muted); }
+.fonctions-source a { color: var(--primary); }
+@media (max-width: 760px) {
+  .fonctions { top: 125px; max-height: calc(100% - 135px); }
+}

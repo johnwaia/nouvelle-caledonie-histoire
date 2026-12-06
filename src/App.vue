@@ -12,6 +12,7 @@ import ProposeEventButton from './components/ProposeEventButton.vue'
 import QueueNotice from './components/QueueNotice.vue'
 import PersonnageFigure from './components/PersonnageFigure.vue'
 import MapLegend from './components/MapLegend.vue'
+import FonctionsBar from './components/FonctionsBar.vue'
 import { loadDatabase } from './db/client'
 import { parseDate, toDecimal, formatEventDate } from './utils/dates'
 
@@ -44,6 +45,7 @@ const provinces = ref(null) // GeoJSON des provinces
 const showProvinces = ref(false)
 const selectedProvinceId = ref(null)
 const personnages = ref([]) // portraits détourés affichés à côté de la carte selon l'année
+const fonctions = ref([]) // fonctions politiques et titulaires (chronologie d'Isabelle Leblic)
 const mapZoomed = ref(false) // carte agrandie : le personnage de l'année s'efface
 const showLegend = ref(false) // légende des points (seuls les événements restent alors sur la carte)
 
@@ -85,6 +87,7 @@ async function load() {
     aires.value = data.aires
     provinces.value = data.provinces
     personnages.value = (data.personnages || []).map((p) => ({ ...p, image: resolveUrl(p.image) }))
+    fonctions.value = data.fonctions || []
   } catch (e) {
     error.value = `Impossible de charger la base de données (${e.message}).`
   } finally {
@@ -289,6 +292,13 @@ function toggleLegend() {
     for (const z of [showTribus, showCommunes, showAires, showProvinces]) z.value = false
   }
   showLegend.value = next
+  if (next) showFonctions.value = false
+}
+// Fonctions politiques de l'année : panneau à la place de la légende.
+const showFonctions = ref(false)
+function toggleFonctions() {
+  showFonctions.value = !showFonctions.value
+  if (showFonctions.value) showLegend.value = false
 }
 watch([showTribus, showCommunes, showAires, showProvinces, focus], (list) => {
   if (list.some(Boolean)) showLegend.value = false
@@ -468,6 +478,19 @@ onBeforeUnmount(() => {
           <span class="long">Légendes</span>
           <span class="short">Légendes</span>
         </button>
+        <button
+          class="tribus-toggle"
+          :class="{ on: showFonctions }"
+          :aria-pressed="showFonctions"
+          :disabled="loading || !!error || !fonctions.length"
+          @click="toggleFonctions"
+        >
+          <svg class="fonction-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 2 2 7v2h20V7zM4 11v7h3v-7zm6.5 0v7h3v-7zM17 11v7h3v-7zM2 20v2h20v-2z" />
+          </svg>
+          <span class="long">Fonctions politiques</span>
+          <span class="short">Fonctions</span>
+        </button>
         <ProposeEventButton
           :categories="categories"
           :communes="communes"
@@ -529,6 +552,7 @@ onBeforeUnmount(() => {
       </div>
       <PersonnageFigure v-if="!loading && !error" :personnage="mapZoomed || placesShown ? null : personnage" @select="select" />
       <MapLegend v-if="showLegend" :categories="categories" @close="showLegend = false" />
+      <FonctionsBar v-if="showFonctions" :fonctions="fonctions" :year="selectedYear" @close="showFonctions = false" />
       <div class="app-notices">
         <output v-if="offline" class="queue-notice">
           <span class="notice-line">Site injoignable : voici la version enregistrée lors de votre dernière visite.</span>

@@ -1,0 +1,96 @@
+<script setup>
+/*
+ * Fonctions politiques (table « fonctions ») : panneau ouvert par le bouton « Fonctions politiques » de l'en-tête.
+ * Un bouton par poste existant l'année choisie ; un clic affiche le ou les titulaires de cette année :
+ * jusqu'en 2018 d'après la chronologie d'Isabelle Leblic, ensuite d'après la source indiquée pour chacun.
+ */
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { formatEventDate } from '../utils/dates'
+
+const props = defineProps({
+  fonctions: { type: Array, default: () => [] }, // { id, nom, description, periodes: [{ debut, fin }], mandats: [{ nom, precision, debut, fin, page, source, url }] }
+  year: { type: Number, default: null },
+})
+const emit = defineEmits(['close'])
+
+// Mandat sans fin : toujours en fonction aujourd'hui.
+const NOW = new Date().getFullYear()
+const SOURCE = 'Isabelle Leblic, « Chronologie de Kanaky Nouvelle-Calédonie (1774-2018) », Journal de la Société des Océanistes, n° 147, 2018'
+const SOURCE_URL = 'https://journals.openedition.org/jso/9574'
+
+const yearOf = (d) => Number.parseInt(d, 10)
+const exists = (f, y) => f.periodes.some((p) => p.debut <= y && (p.fin == null || y <= p.fin))
+const active = computed(() => (props.year == null ? [] : props.fonctions.filter((f) => exists(f, props.year))))
+
+const selectedId = ref(null)
+const selected = computed(() => active.value.find((f) => f.id === selectedId.value) || null)
+// Le poste disparaît avec l'année choisie : le détail se referme.
+watch(active, () => {
+  if (!selected.value) selectedId.value = null
+})
+const toggle = (id) => (selectedId.value = selectedId.value === id ? null : id)
+
+const holders = computed(() => {
+  const f = selected.value
+  const y = props.year
+  if (!f) return []
+  return f.mandats
+    .filter((m) => yearOf(m.debut) <= y && y <= (m.fin ? yearOf(m.fin) : NOW))
+    .sort((a, b) => a.debut.localeCompare(b.debut))
+})
+
+const period = (m) =>
+  m.fin
+    ? formatEventDate({ date: m.debut, endDate: m.fin === m.debut ? null : m.fin })
+    : `depuis ${formatEventDate({ date: m.debut })} (en fonction)`
+
+const closeOnEscape = (e) => e.key === 'Escape' && emit('close')
+onMounted(() => document.addEventListener('keydown', closeOnEscape))
+onBeforeUnmount(() => document.removeEventListener('keydown', closeOnEscape))
+</script>
+
+<template>
+  <aside class="fonctions" aria-label="Fonctions politiques de l'année">
+    <header>
+      <h2>Fonctions politiques <span>en {{ year }}</span></h2>
+      <button type="button" class="fonctions-close" aria-label="Fermer les fonctions politiques" @click="emit('close')">×</button>
+    </header>
+    <div v-if="active.length" class="fonctions-buttons">
+      <button
+        v-for="f in active"
+        :key="f.id"
+        type="button"
+        :class="{ on: selectedId === f.id }"
+        :aria-pressed="selectedId === f.id"
+        :title="f.description"
+        @click="toggle(f.id)"
+      >
+        {{ f.nom }}
+      </button>
+    </div>
+    <p v-else class="fonctions-empty">Aucune de ces fonctions n'existe encore cette année.</p>
+    <p v-if="active.length && !selected" class="fonctions-desc">Choisir une fonction pour voir qui l'occupait cette année.</p>
+
+    <section v-if="selected" class="fonctions-detail" aria-live="polite">
+      <h3>{{ selected.nom }}</h3>
+      <p v-if="selected.description" class="fonctions-desc">{{ selected.description }}</p>
+      <ul v-if="holders.length" class="fonctions-list">
+        <li v-for="(m, i) in holders" :key="i">
+          <strong>{{ m.nom }}</strong>
+          <span v-if="m.precision">{{ m.precision }}</span>
+          <small>
+            {{ period(m) }}
+            <template v-if="m.page"> · Leblic p. {{ m.page }}</template>
+            <template v-else-if="m.source">
+              · <a v-if="m.url" :href="m.url" target="_blank" rel="noopener">{{ m.source }}</a><template v-else>{{ m.source }}</template>
+            </template>
+          </small>
+        </li>
+      </ul>
+      <p v-else class="fonctions-empty">Les sources consultées ne nomment pas de titulaire pour cette année.</p>
+    </section>
+    <p class="fonctions-source">
+      Jusqu'en 2018 : <a :href="SOURCE_URL" target="_blank" rel="noopener">{{ SOURCE }}</a>. Ensuite : source indiquée pour chaque titulaire.
+    </p>
+  </aside>
+</template>

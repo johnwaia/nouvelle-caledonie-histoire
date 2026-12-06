@@ -117,3 +117,24 @@ export function checkPeriod(p) {
   if (isNum(p.to) && p.to <= p.from) r.error('année de fin antérieure au début')
   return r
 }
+// Fonction politique : années d'existence et titulaires datés.
+export function checkFonction(f) {
+  const r = report()
+  checkId(f, r)
+  checkRequired(f, ['nom'], r)
+  if (!f.periodes?.length) r.error('au moins une période d’existence du poste')
+  for (const p of f.periodes || []) {
+    if (!Number.isInteger(p.debut)) r.error('période : année de début obligatoire')
+    else if (p.fin != null && p.fin < p.debut) r.error(`période ${p.debut} : fin antérieure au début`)
+  }
+  for (const m of f.mandats || []) {
+    const name = `titulaire « ${m.nom || ''} »`
+    if (!m.nom?.trim()) r.error('titulaire : nom obligatoire')
+    if (!DATE_RE.test(m.debut || '')) r.error(`${name} : date de début invalide « ${m.debut || ''} »`)
+    if (m.fin && !DATE_RE.test(m.fin)) r.error(`${name} : date de fin invalide « ${m.fin} »`)
+    else if (m.fin && parseInt(m.fin) < parseInt(m.debut)) r.error(`${name} : fin antérieure au début`)
+    if (!m.page && !m.source) r.error(`${name} : page de la chronologie Leblic ou autre source obligatoire`)
+    if (m.url && !HTTPS_RE.test(m.url)) r.error(`${name} : lien invalide « ${m.url} »`)
+  }
+  return r
+}

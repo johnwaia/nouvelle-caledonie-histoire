@@ -165,3 +165,36 @@ CREATE TABLE personnages (
   event_id   TEXT REFERENCES events(id) ON DELETE SET NULL, -- fiche ouverte au clic
   CHECK (fin >= debut)
 ) STRICT;
+
+-- Fonctions politiques (boutons de la carte), d'après la chronologie d'Isabelle Leblic (2018).
+CREATE TABLE fonctions (
+  id          TEXT PRIMARY KEY,
+  nom         TEXT NOT NULL,
+  description TEXT,
+  position    INTEGER NOT NULL
+) STRICT;
+
+-- Années pendant lesquelles le poste existe (fin vide : toujours actif).
+CREATE TABLE fonction_periodes (
+  fonction_id TEXT NOT NULL REFERENCES fonctions(id) ON DELETE CASCADE,
+  debut       INTEGER NOT NULL,
+  fin         INTEGER,
+  PRIMARY KEY (fonction_id, debut),
+  CHECK (fin IS NULL OR fin >= debut)
+) STRICT;
+
+-- Titulaires : dates AAAA, AAAA-MM ou AAAA-MM-JJ ; fin vide : toujours en fonction.
+-- Jusqu'en 2018 : page de la chronologie Leblic ; après : source et lien propres au titulaire.
+CREATE TABLE mandats (
+  fonction_id TEXT NOT NULL REFERENCES fonctions(id) ON DELETE CASCADE,
+  position    INTEGER NOT NULL,
+  nom         TEXT NOT NULL,
+  precision   TEXT,
+  debut       TEXT NOT NULL,
+  fin         TEXT,
+  page        INTEGER, -- page de la chronologie Leblic
+  source      TEXT,    -- autre source (titulaires après 2018)
+  url         TEXT,
+  PRIMARY KEY (fonction_id, position),
+  CHECK (fin IS NULL OR fin >= substr(debut, 1, length(fin))) -- « 1999 » couvre « 1999-08-24 »
+) STRICT;

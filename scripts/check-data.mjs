@@ -1,6 +1,6 @@
 // Vérifie database/kanaky.sqlite avant publication : `npm run check-data`
 import { openDb, reader, DB_FILE, unsafeSvg } from '../database/db.mjs'
-import { checkCategory, checkCommune, checkEvent, checkImage, checkPeriod, checkTribu, checkZone } from '../src/db/checks.js'
+import { checkCategory, checkCommune, checkEvent, checkFonction, checkImage, checkPeriod, checkTribu, checkZone } from '../src/db/checks.js'
 import { readAll } from '../src/db/read.js'
 
 const db = openDb(DB_FILE, { readOnly: true })
@@ -45,6 +45,7 @@ check('tribu', data.tribus, checkTribu)
 check('commune', data.communes, checkCommune)
 check('aire', data.aires.features.map((f) => f.properties), checkZone)
 check('province', data.provinces.features.map((f) => f.properties), checkZone)
+check('fonction', data.fonctions, checkFonction)
 if (!data.events.length) errors.push('aucun événement')
 if (data.tribus.length !== tribuTotal) errors.push('des tribus ne sont rattachées à aucune commune ou aire')
 
@@ -56,5 +57,5 @@ if (errors.length) {
 }
 console.log(
   `✔ ${data.events.length} événements, ${categories.length} catégories, ${data.periods.length} périodes, ` +
-    `${data.tribus.length} tribus, ${data.communes.length} communes, ${images} images en base.`,
+    `${data.tribus.length} tribus, ${data.communes.length} communes, ${data.fonctions.length} fonctions politiques, ${images} images en base.`,
 )

@@ -158,6 +158,24 @@ function readPersonnages(all) {
   ).map((r) => compact({ id: r.id, nom: r.nom, legende: r.legende, resume: r.resume, debut: r.debut, fin: r.fin, mois: r.mois, echelle: r.echelle, image: r.image_id, credit: r.credit, eventId: r.event_id }))
 }
 
+// Fonctions politiques : années d'existence du poste et titulaires (tables absentes des anciennes bases).
+function readFonctions(all) {
+  if (!all("SELECT 1 FROM sqlite_master WHERE name = 'fonctions'").length) return []
+  const periodes = all('SELECT * FROM fonction_periodes ORDER BY debut')
+  const mandats = all('SELECT * FROM mandats ORDER BY position')
+  return all('SELECT * FROM fonctions ORDER BY position').map((f) =>
+    compact({
+      id: f.id,
+      nom: f.nom,
+      description: f.description,
+      periodes: periodes.filter((p) => p.fonction_id === f.id).map((p) => ({ debut: p.debut, fin: p.fin ?? null })),
+      mandats: mandats
+        .filter((m) => m.fonction_id === f.id)
+        .map((m) => compact({ nom: m.nom, precision: m.precision, debut: m.debut, fin: m.fin, page: m.page, source: m.source, url: m.url })),
+    }),
+  )
+}
+
 export const readAll = (all) => ({
   categories: readCategories(all),
   periods: readPeriods(all),
@@ -167,4 +185,5 @@ export const readAll = (all) => ({
   aires: readAires(all),
   provinces: readProvinces(all),
   personnages: readPersonnages(all),
+  fonctions: readFonctions(all),
 })
