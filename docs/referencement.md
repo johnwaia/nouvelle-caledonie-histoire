@@ -38,7 +38,7 @@ La base ne relie pas un événement à une commune : le générateur la déduit.
 - Images : `width` et `height` lus dans l'en-tête de chaque image de la base (`database/image-size.mjs`), pour réserver leur place avant le chargement.
 - Données structurées JSON-LD (éditeur commun : `Organization` « CI ROIKO », logo `favicon-512.png`) :
   - accueil : `WebSite` et `WebApplication` ;
-  - événement : `Article` (auteur et éditeur, `dateModified`), dont le sujet (`about`) est un `Event` avec dates et lieu (coordonnées, commune), plus les sources en `citation`, le personnage lié en `mentions` et un `BreadcrumbList` ;
+  - événement : `Article` (auteur et éditeur, `dateModified`), avec la période en `temporalCoverage` (date ou intervalle ISO 8601, sinon texte comme « vers 1100 av. J.-C. ») et le lieu en `contentLocation` (coordonnées, commune), plus les sources en `citation`, le personnage lié en `mentions` et un `BreadcrumbList`. Pas de type `Event` : Google le réserve aux événements à venir (concerts, spectacles) et réclame alors date, adresse, billetterie (`offers`) et statut, ce qui signalait des erreurs dans la Search Console ;
   - commune : `WebPage` dont le sujet est un `AdministrativeArea` (coordonnées, province, tribus, lien Wikipédia) ;
   - tribu : `WebPage` et `Place` (nom en langue, coordonnées, commune) ;
   - personnage : `ProfilePage` et `Person` ;

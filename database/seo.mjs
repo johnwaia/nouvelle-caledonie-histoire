@@ -373,12 +373,16 @@ function pagerLink(e, rel) {
 }
 
 // Données structurées d'une fiche : article sur l'événement, son lieu, ses personnages et ses sources.
+// Pas de type schema.org « Event » : Google le réserve aux événements à venir (concerts, spectacles…)
+// et y exige date, adresse, billetterie, statut… La période est donnée par temporalCoverage
+// (date ou intervalle ISO 8601, sinon texte) et le lieu par contentLocation.
 function eventLd(ctx, e, { path, description, modified, images, category, people, commune }) {
   const { siteUrl } = ctx
   const place = { '@type': 'Place', name: e.place, ...(e.coords && { geo: geoLd(e.coords) }) }
   if (commune) place.containedInPlace = { '@id': siteUrl + communePath(commune.id) + '#lieu' }
   const start = isoDate(e.date)
   const end = isoDate(e.endDate)
+  const period = start && (end ? `${start}/${end}` : start)
   return {
     '@type': 'Article',
     '@id': siteUrl + path + '#article',
@@ -393,8 +397,8 @@ function eventLd(ctx, e, { path, description, modified, images, category, people
     ...(modified && { dateModified: modified }),
     image: images.length ? images.map((i) => absolute(siteUrl, i.url)) : [siteUrl + OG_IMAGE],
     articleSection: category,
-    temporalCoverage: e.dateText,
-    about: { '@type': 'Event', name: e.title, ...(start && { startDate: start }), ...(end && { endDate: end }), location: place },
+    temporalCoverage: period || e.dateText,
+    contentLocation: place,
     ...(people.length && { mentions: people.map((p) => ({ '@type': 'Person', name: p.nom, url: siteUrl + personnagePath(p.id) })) }),
     citation: (e.sources || []).map((s) => ({ '@type': 'CreativeWork', name: s.label, ...(s.url && { url: s.url }) })),
   }
