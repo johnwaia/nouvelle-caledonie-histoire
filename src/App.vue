@@ -483,6 +483,7 @@ onBeforeUnmount(() => {
           :class="{ on: showFonctions }"
           :aria-pressed="showFonctions"
           :disabled="loading || !!error || !fonctions.length"
+          data-fonctions-toggle
           @click="toggleFonctions"
         >
           <svg class="fonction-icon" viewBox="0 0 24 24" aria-hidden="true">

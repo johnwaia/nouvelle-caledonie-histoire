@@ -714,6 +714,9 @@ button.personnage-portrait:focus-visible { outline: 2px solid var(--accent); out
 .fonctions-list li { display: grid; gap: 0.1rem; padding-left: 0.55rem; border-left: 3px solid var(--primary); }
 .fonctions-list small { color: var(--muted); font-size: 0.72rem; }
 .fonctions-list small a { color: var(--primary); }
+/* Nom lié à sa page Wikipédia */
+.wiki-name { color: inherit; text-decoration: underline; text-decoration-color: rgba(29, 74, 42, 0.45); text-underline-offset: 2px; }
+.wiki-name:hover { color: var(--primary); text-decoration-color: currentColor; }
 .fonctions-empty { margin: 0.5rem 0 0; font-style: italic; }
 .fonctions-source { margin: 0.55rem 0 0; padding-top: 0.4rem; border-top: 1px solid var(--line); font-size: 0.68rem; color: var(--muted); }
 .fonctions-source a { color: var(--primary); }

@@ -66,7 +66,10 @@ onBeforeUnmount(() => {
         <img :src="personnage.image" :alt="personnage.nom" :style="{ '--echelle': personnage.echelle || 1 }" />
       </button>
       <figcaption>
-        <strong>{{ personnage.nom }}</strong>
+        <strong>
+          <a v-if="personnage.wikipedia" class="wiki-name" :href="personnage.wikipedia" target="_blank" rel="noopener" title="Page Wikipédia">{{ personnage.nom }}</a>
+          <template v-else>{{ personnage.nom }}</template>
+        </strong>
         <template v-if="open">
           <div v-if="blocks.length" class="personnage-bio">
             <template v-for="(b, i) in blocks" :key="i">

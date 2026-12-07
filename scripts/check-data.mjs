@@ -1,6 +1,6 @@
 // Vérifie database/kanaky.sqlite avant publication : `npm run check-data`
 import { openDb, reader, DB_FILE, unsafeSvg } from '../database/db.mjs'
-import { checkCategory, checkCommune, checkEvent, checkFonction, checkImage, checkPeriod, checkTribu, checkZone } from '../src/db/checks.js'
+import { checkCategory, checkCommune, checkEvent, checkFonction, checkImage, checkPeriod, checkPersonnage, checkTribu, checkZone } from '../src/db/checks.js'
 import { readAll } from '../src/db/read.js'
 
 const db = openDb(DB_FILE, { readOnly: true })
@@ -46,6 +46,7 @@ check('commune', data.communes, checkCommune)
 check('aire', data.aires.features.map((f) => f.properties), checkZone)
 check('province', data.provinces.features.map((f) => f.properties), checkZone)
 check('fonction', data.fonctions, checkFonction)
+check('personnage', data.personnages, checkPersonnage)
 if (!data.events.length) errors.push('aucun événement')
 if (data.tribus.length !== tribuTotal) errors.push('des tribus ne sont rattachées à aucune commune ou aire')
 

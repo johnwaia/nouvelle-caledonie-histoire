@@ -163,6 +163,7 @@ CREATE TABLE personnages (
   echelle    REAL CHECK (echelle > 0 AND echelle <= 1), -- taille réduite (portrait en gros plan)
   image_id   TEXT NOT NULL REFERENCES images(id),
   event_id   TEXT REFERENCES events(id) ON DELETE SET NULL, -- fiche ouverte au clic
+  wikipedia  TEXT, -- page Wikipédia de la personne (lien sur son nom)
   CHECK (fin >= debut)
 ) STRICT;
 
@@ -195,6 +196,7 @@ CREATE TABLE mandats (
   page        INTEGER, -- page de la chronologie Leblic
   source      TEXT,    -- autre source (titulaires après 2018)
   url         TEXT,
+  wikipedia   TEXT,    -- page Wikipédia de la personne (lien sur son nom)
   PRIMARY KEY (fonction_id, position),
   CHECK (fin IS NULL OR fin >= substr(debut, 1, length(fin))) -- « 1999 » couvre « 1999-08-24 »
 ) STRICT;

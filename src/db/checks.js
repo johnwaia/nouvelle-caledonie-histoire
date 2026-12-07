@@ -5,6 +5,7 @@ const HTTPS_RE = /^https:\/\//
 const LOCAL_IMAGE_RE = /^images\//
 const ID_RE = /^[a-z0-9-]+$/
 const COLOR_RE = /^#[0-9a-f]{6}$/i
+const WIKIPEDIA_RE = /^https:\/\/fr\.wikipedia\.org\/wiki\/[^\s]+$/
 
 const toNum = (d) => {
   const [y, m = '1', j = '1'] = String(d).replace(/^-/, 'N').split('-')
@@ -135,6 +136,13 @@ export function checkFonction(f) {
     else if (m.fin && parseInt(m.fin) < parseInt(m.debut)) r.error(`${name} : fin antérieure au début`)
     if (!m.page && !m.source) r.error(`${name} : page de la chronologie Leblic ou autre source obligatoire`)
     if (m.url && !HTTPS_RE.test(m.url)) r.error(`${name} : lien invalide « ${m.url} »`)
+    if (m.wikipedia && !WIKIPEDIA_RE.test(m.wikipedia)) r.error(`${name} : lien Wikipédia invalide « ${m.wikipedia} »`)
   }
+  return r
+}
+// Personnage : lien Wikipédia facultatif (page de la personne).
+export function checkPersonnage(p) {
+  const r = report()
+  if (p.wikipedia && !WIKIPEDIA_RE.test(p.wikipedia)) r.error(`lien Wikipédia invalide « ${p.wikipedia} »`)
   return r
 }

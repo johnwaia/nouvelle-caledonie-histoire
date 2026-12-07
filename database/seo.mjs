@@ -734,6 +734,7 @@ function personnagePage(ctx, p) {
         name: p.nom,
         description,
         image: absolute(siteUrl, p.image),
+        ...(p.wikipedia && { sameAs: [p.wikipedia] }),
         ...(event && { subjectOf: { '@id': siteUrl + eventPath(event.id) + '#article' } }),
       },
     },
@@ -746,6 +747,7 @@ function personnagePage(ctx, p) {
         <dl class="meta">
           <div><dt>Sur la carte</dt><dd>${esc(period(p))}</dd></div>
           ${event ? `<div><dt>Événement</dt><dd><a href="${root}${eventPath(event.id)}">${esc(event.title)}</a></dd></div>` : ''}
+          ${p.wikipedia ? `<div><dt>Wikipédia</dt><dd><a href="${esc(p.wikipedia)}" rel="noopener noreferrer">${esc(p.nom)}</a></dd></div>` : ''}
         </dl>
 ${figure(ctx, root, { url: p.image, credit: p.credit }, p.nom, true, 'portrait')}
         ${richText(p.legende)}
@@ -824,6 +826,10 @@ export function seoFiles(db, siteUrl) {
   ]
   const files = pages.map((p) => ({ fileName: decodeURIComponent(p.path) + 'index.html', source: p.source }))
   files.push({ fileName: '404.html', source: notFoundPage(siteUrl) })
+  const paths = new Set(pages.map((p) => p.path))
+  for (const [from, to] of Object.entries(MOVED)) {
+    if (paths.has(to) && !paths.has(from)) files.push({ fileName: from + 'index.html', source: movedPage(siteUrl, to) })
+  }
 
   // Sitemap : date de dernière modification et images publiées avec le site.
   const home = { path: '', lastmod: latest(pages.map((p) => p.lastmod)), images: [OG_IMAGE] }
@@ -847,6 +853,28 @@ ${[home, ...pages].map(entry).join('\n')}
   const robots = `User-agent: *\nAllow: /\nDisallow: /admin.html\n\nSitemap: ${siteUrl}sitemap.xml\n`
   files.push({ fileName: 'sitemap.xml', source: sitemap }, { fileName: 'robots.txt', source: robots })
   return files
+}
+
+// Anciennes adresses de pages renommées : page de redirection (GitHub Pages ne permet pas de redirection serveur).
+// Ancienne adresse → nouvelle ; ajoutée seulement si la nouvelle page existe et que l'ancienne n'existe plus.
+const MOVED = {
+  'evenements/palais-justice-1995/': 'evenements/palais-justice-1985/',
+}
+function movedPage(siteUrl, to) {
+  const url = esc(siteUrl + to)
+  return `<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Page déplacée</title>
+    <link rel="canonical" href="${url}" />
+    <meta http-equiv="refresh" content="0; url=${url}" />
+  </head>
+  <body>
+    <p>Cette page a changé d'adresse : <a href="${url}">${url}</a>.</p>
+  </body>
+</html>
+`
 }
 
 // Page demandée au serveur de développement (evenements/…, communes/…, tribus/…, personnages/…).

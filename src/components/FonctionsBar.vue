@@ -44,13 +44,24 @@ const period = (m) =>
     ? formatEventDate({ date: m.debut, endDate: m.fin === m.debut ? null : m.fin })
     : `depuis ${formatEventDate({ date: m.debut })} (en fonction)`
 
+// Fermeture : touche Échap, ou clic n'importe où hors du panneau (le bouton de l'en-tête gère lui-même son clic).
+const panel = ref(null)
 const closeOnEscape = (e) => e.key === 'Escape' && emit('close')
-onMounted(() => document.addEventListener('keydown', closeOnEscape))
-onBeforeUnmount(() => document.removeEventListener('keydown', closeOnEscape))
+const closeOutside = (e) => {
+  if (!panel.value?.contains(e.target) && !e.target.closest?.('[data-fonctions-toggle]')) emit('close')
+}
+onMounted(() => {
+  document.addEventListener('keydown', closeOnEscape)
+  document.addEventListener('pointerdown', closeOutside, true)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', closeOnEscape)
+  document.removeEventListener('pointerdown', closeOutside, true)
+})
 </script>
 
 <template>
-  <aside class="fonctions" aria-label="Fonctions politiques de l'année">
+  <aside ref="panel" class="fonctions" aria-label="Fonctions politiques de l'année">
     <header>
       <h2>Fonctions politiques <span>en {{ year }}</span></h2>
       <button type="button" class="fonctions-close" aria-label="Fermer les fonctions politiques" @click="emit('close')">×</button>
@@ -76,7 +87,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', closeOnEscape))
       <p v-if="selected.description" class="fonctions-desc">{{ selected.description }}</p>
       <ul v-if="holders.length" class="fonctions-list">
         <li v-for="(m, i) in holders" :key="i">
-          <strong>{{ m.nom }}</strong>
+          <strong>
+            <a v-if="m.wikipedia" class="wiki-name" :href="m.wikipedia" target="_blank" rel="noopener" title="Page Wikipédia">{{ m.nom }}</a>
+            <template v-else>{{ m.nom }}</template>
+          </strong>
           <span v-if="m.precision">{{ m.precision }}</span>
           <small>
             {{ period(m) }}
