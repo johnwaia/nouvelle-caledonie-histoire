@@ -9,7 +9,7 @@ Une image est soit :
 
 Formats acceptés : JPEG, PNG, WebP, AVIF, GIF, SVG. 8 Mo au maximum par fichier.
 
-Les fichiers d'origine déposés dans `public/images/` pour être ajoutés ne doivent pas être committés : une fois l'image stockée dans la base, ils peuvent être supprimés. Seules les icônes du site restent dans `public/images/` (`case_kanak_icone.png`, `case_kanak_tribu.png`, `og-ci-roiko.png`, logos des provinces). L'image d'origine de la case (`assets-sources/case_kanak.png`) n'est pas publiée : elle sert à refaire les icônes.
+Les fichiers d'origine déposés dans `public/images/` pour être ajoutés ne doivent pas être committés : une fois l'image stockée dans la base, ils peuvent être supprimés. Seules les icônes du site restent dans `public/images/` (`case_kanak_icone.png`, `case_kanak_tribu.png`, `og-ci-roiko.png`, logos des provinces). La vidéo de fond de l'en-tête est dans `public/videos/entete-lagon.mp4` (Pexels, vidéo 6003441, licence Pexels : utilisation libre, sans attribution obligatoire) ; elle n'est pas chargée si le visiteur a demandé moins d'animations ou le mode économie de données. L'image d'origine de la case (`assets-sources/case_kanak.png`) n'est pas publiée : elle sert à refaire les icônes.
 
 ## Images d'un événement
 

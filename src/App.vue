@@ -29,6 +29,13 @@ const logos = ref([]) // logos illustrés déjà utilisés, proposés pour un no
 
 const selectedYear = ref(null)
 const caseIcon = import.meta.env.BASE_URL + 'images/case_kanak_icone.png'
+// Vidéo de fond de l'en-tête (Pexels, vidéo 6003441, licence libre) : pas chargée si l'on a demandé
+// moins d'animations ou le mode économie de données ; le dégradé vert reste alors seul.
+const headerVideo = import.meta.env.BASE_URL + 'videos/entete-lagon.mp4'
+const showHeaderVideo =
+  typeof window !== 'undefined' &&
+  !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches &&
+  !navigator.connection?.saveData
 const selectedId = ref(null)
 const tribus = ref([])
 const selectedTribuId = ref(null)
@@ -419,6 +426,9 @@ onBeforeUnmount(() => {
 <template>
   <div class="app">
     <header class="app-header">
+      <div class="header-bg" aria-hidden="true">
+        <video v-if="showHeaderVideo" :src="headerVideo" autoplay muted loop playsinline preload="auto" disablepictureinpicture></video>
+      </div>
       <div class="brand">
         <h1>CI ROIKO</h1>
         <p>Une histoire en carte, des premiers peuplements à aujourd'hui</p>

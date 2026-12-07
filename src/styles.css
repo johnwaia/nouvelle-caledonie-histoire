@@ -6,6 +6,8 @@
   --muted: #5c6b5f;
   --line: #ddd5c6;
   --accent: #e07a2f;
+  --sea: #d1d0d5; /* mer de la carte */
+  --wave: 26px; /* hauteur des vagues de l'en-tête et de la frise */
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
   color: var(--ink);
 }
@@ -20,7 +22,7 @@ button { font: inherit; cursor: pointer; }
   grid-template-rows: auto 1fr auto;
   grid-template-columns: minmax(0, 1fr);
   height: 100vh;
-  background: var(--sand);
+  background: var(--sea); /* visible dans le creux des vagues de l'en-tête et de la frise */
 }
 /* Hauteur réelle de l'écran sur mobile (barre d'adresse comprise) quand le navigateur la connaît */
 @supports (height: 100dvh) {
@@ -32,11 +34,36 @@ button { font: inherit; cursor: pointer; }
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.55rem 1.1rem;
-  background: linear-gradient(90deg, var(--primary), var(--primary-2));
+  padding: 0.55rem 1.1rem calc(0.55rem + var(--wave) - 8px);
   color: #fff;
+  position: relative;
+  isolation: isolate;
   z-index: 1100;
 }
+/* Vidéo de fond sous un voile vert foncé : textes et boutons restent lisibles. */
+/* Bas de l'en-tête en vagues : une vague pleine (fond + vidéo) et, dans ses creux, une vague plus claire décalée. */
+.header-bg, .app-header::before {
+  -webkit-mask-repeat: no-repeat, repeat-x; mask-repeat: no-repeat, repeat-x;
+  -webkit-mask-position: top, bottom left; mask-position: top, bottom left;
+}
+.header-bg {
+  position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  background: linear-gradient(90deg, var(--primary), var(--primary-2));
+  -webkit-mask-image: linear-gradient(#000, #000), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 26' preserveAspectRatio='none'%3E%3Cpath d='M0 13Q90 37 180 13T360 13V0H0Z'/%3E%3C/svg%3E"); mask-image: linear-gradient(#000, #000), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 26' preserveAspectRatio='none'%3E%3Cpath d='M0 13Q90 37 180 13T360 13V0H0Z'/%3E%3C/svg%3E");
+  -webkit-mask-size: 100% calc(100% - var(--wave) + 1px), 360px var(--wave); mask-size: 100% calc(100% - var(--wave) + 1px), 360px var(--wave);
+}
+.app-header::before {
+  content: ''; position: absolute; inset: 0; z-index: -2; pointer-events: none;
+  background: var(--primary-2); opacity: 0.55;
+  -webkit-mask-image: linear-gradient(#000, #000), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 560 26' preserveAspectRatio='none'%3E%3Cpath d='M0 15Q140 -7 280 15T560 15V0H0Z'/%3E%3C/svg%3E"); mask-image: linear-gradient(#000, #000), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 560 26' preserveAspectRatio='none'%3E%3Cpath d='M0 15Q140 -7 280 15T560 15V0H0Z'/%3E%3C/svg%3E");
+  -webkit-mask-size: 100% calc(100% - var(--wave) + 1px), 560px var(--wave); mask-size: 100% calc(100% - var(--wave) + 1px), 560px var(--wave);
+}
+.header-bg video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.header-bg::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgba(29, 74, 42, 0.86), rgba(29, 74, 42, 0.72) 45%, rgba(29, 74, 42, 0.8));
+}
+.app-header .brand p { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
 .brand h1 { margin: 0; font-size: 1.2rem; letter-spacing: 0.02em; }
 .brand p { margin: 0; font-size: 0.82rem; opacity: 0.8; }
 .header-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.5rem; }
@@ -61,7 +88,7 @@ button { font: inherit; cursor: pointer; }
 
 /* ---------- Carte ---------- */
 .map-wrap, .map { position: absolute; inset: 0; }
-.map { background: #d1d0d5; }
+.map { background: var(--sea); }
 
 .map-panel {
   position: absolute;
@@ -299,11 +326,27 @@ button { font: inherit; cursor: pointer; }
 
 /* ---------- Frise ---------- */
 .timeline {
-  background: #fff;
-  border-top: 1px solid var(--line);
-  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
+  position: relative;
+  isolation: isolate;
+  padding-top: calc(var(--wave) - 10px);
   z-index: 1050;
   min-width: 0;
+}
+/* Haut de la frise en vagues : vague blanche pleine et, dans ses creux, une vague sable décalée. */
+.timeline::before, .timeline::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  -webkit-mask-repeat: no-repeat, repeat-x; mask-repeat: no-repeat, repeat-x;
+  -webkit-mask-position: bottom, top left; mask-position: bottom, top left;
+}
+.timeline::before {
+  z-index: -1; background: #fff;
+  -webkit-mask-image: linear-gradient(#000, #000), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 26' preserveAspectRatio='none'%3E%3Cpath d='M0 13Q90 -11 180 13T360 13V26H0Z'/%3E%3C/svg%3E"); mask-image: linear-gradient(#000, #000), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 26' preserveAspectRatio='none'%3E%3Cpath d='M0 13Q90 -11 180 13T360 13V26H0Z'/%3E%3C/svg%3E");
+  -webkit-mask-size: 100% calc(100% - var(--wave) + 1px), 360px var(--wave); mask-size: 100% calc(100% - var(--wave) + 1px), 360px var(--wave);
+}
+.timeline::after {
+  z-index: -2; background: var(--sand);
+  -webkit-mask-image: linear-gradient(#000, #000), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 560 26' preserveAspectRatio='none'%3E%3Cpath d='M0 11Q140 33 280 11T560 11V26H0Z'/%3E%3C/svg%3E"); mask-image: linear-gradient(#000, #000), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 560 26' preserveAspectRatio='none'%3E%3Cpath d='M0 11Q140 33 280 11T560 11V26H0Z'/%3E%3C/svg%3E");
+  -webkit-mask-size: 100% calc(100% - var(--wave) + 1px), 560px var(--wave); mask-size: 100% calc(100% - var(--wave) + 1px), 560px var(--wave);
 }
 /* Carrousel des années */
 .yc { display: flex; align-items: stretch; }
@@ -504,7 +547,7 @@ button { font: inherit; cursor: pointer; }
 /* ---------- Mobile ---------- */
 @media (max-width: 760px) {
   .brand p { display: none; }
-  .app-header { padding: 0.45rem 0.8rem; }
+  .app-header { padding: 0.45rem 0.8rem calc(0.45rem + var(--wave) - 8px); }
   .brand { flex: none; }
   .map-offmap { max-width: 170px; }
   .modal-frame { height: 220px; }
