@@ -107,7 +107,7 @@ const yearEvents = computed(() => events.value.filter((e) => e.year === selected
 
 // Année chargée (au moins MONTHS_FROM événements, ou choisie dans MONTH_YEARS) : la carte montre un mois à la fois.
 const MONTHS_FROM = 10
-const MONTH_YEARS = new Set([1859, 1969, 1975, 1981, 1984, 1987, 1988, 1998, 2014, 2018, 2024])
+const MONTH_YEARS = new Set([1859, 1969, 1975, 1981, 1984, 1987, 1988, 1998, 2004, 2014, 2018, 2024])
 const MONTH_NAMES = ['janv.', 'févr.', 'mars', 'avril', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
 const months = computed(() => {
   if (yearEvents.value.length < MONTHS_FROM && !MONTH_YEARS.has(selectedYear.value)) return []
@@ -126,9 +126,10 @@ const selectedMonth = computed(() => {
 // que pendant ce mois-là ; les autres restent affichés toute l'année.
 const personnage = computed(() => {
   const list = personnages.value.filter((p) => p.debut <= selectedYear.value && selectedYear.value <= p.fin)
+  if (!months.value.length) return list[0] || null
+  // « Autres » (mois inconnu) : seulement un personnage sans mois.
   const month = selectedMonth.value
-  if (!month) return list[0] || null
-  return list.find((p) => p.mois === month) || list.find((p) => !p.mois) || null
+  return (month && list.find((p) => p.mois === month)) || list.find((p) => !p.mois) || null
 })
 const chooseMonth = (month) => (monthChoice.value = { year: selectedYear.value, month })
 // Autre année : le choix est oublié (sauf s'il vient d'être fait pour l'événement ouvert).

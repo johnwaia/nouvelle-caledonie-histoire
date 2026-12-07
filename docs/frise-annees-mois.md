@@ -32,6 +32,6 @@ Certaines années sont très chargées. Pour ne pas surcharger la carte, elles o
 ### Quelles années ont des mois ?
 
 - automatiquement, toute année qui compte **au moins 10 événements** (aujourd'hui : 1985) ;
-- en plus, les années listées dans `MONTH_YEARS` (`src/App.vue`) : aujourd'hui **1981 et 1984**.
+- en plus, les années listées dans `MONTH_YEARS` (`src/App.vue`) : aujourd'hui **1859, 1969, 1975, 1981, 1984, 1987, 1988, 1998, 2004, 2014, 2018 et 2024**.
 
 Pour ajouter une année, ajouter son numéro dans `MONTH_YEARS`. Pour changer le seuil automatique, modifier `MONTHS_FROM`.

@@ -150,6 +150,7 @@ function context(db, siteUrl) {
     communes,
     tribus,
     personnages,
+    fonctions: data.fonctions || [],
     dates,
     eventById: new Map(events.map((e) => [e.id, e])),
     communeOf: (e) => placeOf.get(e.id)?.commune || null,
@@ -717,6 +718,13 @@ function personnagePage(ctx, p) {
   const event = p.eventId && ctx.eventById.get(p.eventId)
   const description = summary(plain(p.legende) || `${p.nom}, personnage marquant de l'histoire de la Nouvelle-Calédonie – Kanaky (${period(p)}).`)
   const crumbs = [['Accueil', ''], ['Personnages', 'personnages/'], [p.nom, path]]
+  // Tout ce que le site sait de la personne : fonctions occupées et événements où elle est nommée.
+  const nameRe = new RegExp(wordRe(norm(p.nom)).source) // sans « g » : test() sans état
+  const sameName = (m) => (p.wikipedia && m.wikipedia ? m.wikipedia === p.wikipedia : norm(m.nom) === norm(p.nom))
+  const roles = ctx.fonctions.flatMap((f) => f.mandats.filter(sameName).map((m) => ({ fonction: f.nom, ...m })))
+  const mentions = ctx.events.filter((e) => e.id === p.eventId || nameRe.test(norm(`${e.title} ${e.description}`)))
+  const roleItem = (m) =>
+    `<li>${esc(m.fonction)}${m.precision ? ` (${esc(m.precision)})` : ''} <small class="muted">${esc(formatEventDate({ date: m.debut, endDate: m.fin || null }))}${m.fin ? '' : ' · en fonction'}</small></li>`
   const ld = graph(
     ctx,
     {
@@ -751,6 +759,8 @@ function personnagePage(ctx, p) {
         </dl>
 ${figure(ctx, root, { url: p.image, credit: p.credit }, p.nom, true, 'portrait')}
         ${richText(p.legende)}
+${section('Fonctions occupées', roles, roleItem)}
+${section('Événements liés', mentions, (e) => eventItem(root, e))}
         <a class="cta" href="${root}${event ? `#evenement=${encodeURIComponent(event.id)}` : ''}">${event ? `Voir « ${esc(event.title)} » sur la carte interactive` : 'Ouvrir la carte interactive'}</a>
       </article>
     </main>`

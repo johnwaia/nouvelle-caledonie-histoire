@@ -86,7 +86,7 @@ onBeforeUnmount(() => {
           <button v-if="personnage.eventId" type="button" class="personnage-link" @click="emit('select', personnage.eventId)">
             Voir la fiche
           </button>
-          <a class="personnage-page" :href="personnagePath(personnage.id)">Sa page</a>
+          <a class="personnage-page" :href="personnagePath(personnage.id)">Sa biographie complète</a>
           <small v-if="personnage.credit">Image : {{ personnage.credit }}</small>
         </template>
       </figcaption>
