@@ -646,16 +646,17 @@ button.personnage-portrait:focus-visible { outline: 2px solid var(--accent); out
 .has-months .personnage { bottom: 56px; }
 @media (max-width: 760px) {
   .personnage-portrait img { height: calc(min(115px, 17vh) * var(--echelle, 1)); max-width: 32vw; }
-  .personnage { top: auto; }
+  /* Colonne : la bulle ouverte se place au-dessus du portrait, entre le panneau de recherche et lui, et défile au-delà. */
+  .personnage { top: 100px; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 6px; }
+  .personnage-portrait { flex-shrink: 0; }
   .personnage figcaption { max-width: 130px; max-height: none; font-size: 0.72rem; margin-bottom: 8px; }
-  .personnage-bio { max-height: min(55vh, 440px); }
   /* Fermé : le nom est posé en petit sur le bas du portrait, sans déborder sur la carte. */
   .personnage:not(.open) figcaption {
     position: absolute; left: 0; bottom: 0; margin: 0; padding: 0.12rem 0.4rem; width: max-content; max-width: 32vw;
     border-radius: 6px; pointer-events: none;
   }
   .personnage:not(.open) figcaption strong { font-size: 0.68rem; line-height: 1.2; }
-  .personnage.open figcaption { position: absolute; left: 0; bottom: calc(100% + 6px); max-width: calc(100vw - 64px); width: max-content; }
+  .personnage.open figcaption { order: -1; flex: 0 1 auto; min-height: 0; margin: 0; max-height: 100%; max-width: calc(100vw - 64px); width: max-content; }
 }
 @media (prefers-reduced-motion: reduce) {
   .personnage-enter-active, .personnage-leave-active { transition: opacity 0.2s; }
