@@ -122,7 +122,7 @@ async function submit() {
 <template>
   <div v-if="API" class="propose">
     <div class="propose-btns">
-      <button type="button" class="propose-btn" @click="open('ajout')">Ajouter</button>
+      <button type="button" class="propose-btn btn-add" @click="open('ajout')">Ajouter</button>
       <button
         type="button"
         class="propose-btn"

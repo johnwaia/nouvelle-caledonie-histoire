@@ -6,7 +6,7 @@ Code : `src/App.vue` (boutons) et `src/components/MapView.vue` (affichage).
 
 ## Tribus
 
-- Bouton **« Afficher les tribus »** : les 347 tribus apparaissent, chacune sous la forme d'une petite case.
+- Bouton **« Afficher sur la carte »**, case **Tribus** : les 352 tribus apparaissent, chacune sous la forme d'une petite case.
 - Les cases sont **sous les points d'événements**.
 - Survol : nom de la tribu, commune et aire coutumière. Clic : fiche de la tribu (voir [fiches.md](fiches.md)).
 - **Noms des tribus** : à partir du zoom 11, le nom de chaque tribu s'affiche sous sa case (réglage `TRIBU_NAMES_ZOOM` dans `MapView.vue`). Au survol, le nom apparaît aussi à tous les niveaux de zoom.
@@ -15,7 +15,7 @@ Code : `src/App.vue` (boutons) et `src/components/MapView.vue` (affichage).
 
 ## Communes
 
-- Bouton **« Afficher les communes »** : les 33 communes apparaissent avec leur nom.
+- Bouton **« Afficher sur la carte »**, case **Communes** : les 33 communes apparaissent avec leur nom.
 - Clic : fiche de la commune, avec la liste de ses tribus.
 
 ## Tribus ou communes, pas les deux
@@ -24,8 +24,8 @@ On affiche **soit les tribus, soit les communes**. Activer l'un des deux boutons
 
 ## Aires coutumières et provinces
 
-- **« Afficher les aires coutumières »** : les 8 aires coutumières sont coloriées sur la carte, avec leur nom.
-- **« Afficher les provinces »** : les 3 provinces (Nord, Sud, Îles Loyauté) sont coloriées.
+- **« Afficher sur la carte »**, case **Aires coutumières** : les 8 aires coutumières sont coloriées sur la carte, avec leur nom.
+- **« Afficher sur la carte »**, case **Provinces** : les 3 provinces (Nord, Sud, Îles Loyauté) sont coloriées.
 - Clic sur une zone : fiche de l'aire ou de la province.
 - Aires et provinces **ne s'affichent pas en même temps** : activer l'une désactive l'autre.
 

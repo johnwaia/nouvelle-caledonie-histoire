@@ -47,8 +47,16 @@ function readPhotos(all) {
   return groupBy(rows, 'event_id')
 }
 
+// Étapes d'un chemin (une base publiée avant leur ajout n'a pas la table).
+function readChemins(all) {
+  if (!all("SELECT 1 FROM sqlite_master WHERE name = 'event_chemins'").length) return () => []
+  const rows = all('SELECT * FROM event_chemins ORDER BY event_id, position').map((r) => ({ event_id: r.event_id, nom: r.nom, coords: [r.lat, r.lon] }))
+  return groupBy(rows, 'event_id')
+}
+
 function readEvents(all) {
   const photos = readPhotos(all)
+  const chemins = readChemins(all)
   const sources = groupBy(all('SELECT * FROM event_sources ORDER BY event_id, position'), 'event_id')
   const videos = groupBy(all('SELECT * FROM event_videos ORDER BY event_id, position'), 'event_id')
   const rows = all(
@@ -70,6 +78,7 @@ function readEvents(all) {
       photos: photos(r.id),
       auSud: r.au_sud ? true : null,
       videos: videos(r.id),
+      chemin: chemins(r.id),
     }),
     coords: coordsOf(r),
     sources: sources(r.id),
@@ -176,6 +185,12 @@ function readFonctions(all) {
   )
 }
 
+// Population aux recensements (table absente des anciennes bases).
+function readRecensements(all) {
+  if (!all("SELECT 1 FROM sqlite_master WHERE name = 'recensements'").length) return []
+  return all('SELECT * FROM recensements ORDER BY annee').map((r) => compact({ annee: r.annee, population: r.population, kanak: r.kanak, note: r.note, source: r.source, url: r.url }))
+}
+
 export const readAll = (all) => ({
   categories: readCategories(all),
   periods: readPeriods(all),
@@ -186,4 +201,5 @@ export const readAll = (all) => ({
   provinces: readProvinces(all),
   personnages: readPersonnages(all),
   fonctions: readFonctions(all),
+  recensements: readRecensements(all),
 })

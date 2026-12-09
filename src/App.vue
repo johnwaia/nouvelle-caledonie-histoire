@@ -13,6 +13,8 @@ import QueueNotice from './components/QueueNotice.vue'
 import PersonnageFigure from './components/PersonnageFigure.vue'
 import MapLegend from './components/MapLegend.vue'
 import FonctionsBar from './components/FonctionsBar.vue'
+import PopulationBar from './components/PopulationBar.vue'
+import MapLayersMenu from './components/MapLayersMenu.vue'
 import { loadDatabase } from './db/client'
 import { parseDate, toDecimal, formatEventDate } from './utils/dates'
 
@@ -53,6 +55,7 @@ const showProvinces = ref(false)
 const selectedProvinceId = ref(null)
 const personnages = ref([]) // portraits détourés affichés à côté de la carte selon l'année
 const fonctions = ref([]) // fonctions politiques et titulaires (chronologie d'Isabelle Leblic)
+const recensements = ref([]) // population aux recensements (ISEE, INSEE)
 const mapZoomed = ref(false) // carte agrandie : le personnage de l'année s'efface
 const showLegend = ref(false) // légende des points (seuls les événements restent alors sur la carte)
 
@@ -95,6 +98,7 @@ async function load() {
     provinces.value = data.provinces
     personnages.value = (data.personnages || []).map((p) => ({ ...p, image: resolveUrl(p.image) }))
     fonctions.value = data.fonctions || []
+    recensements.value = data.recensements || []
   } catch (e) {
     error.value = `Impossible de charger la base de données (${e.message}).`
   } finally {
@@ -300,14 +304,29 @@ function toggleLegend() {
     for (const z of [showTribus, showCommunes, showAires, showProvinces]) z.value = false
   }
   showLegend.value = next
-  if (next) showFonctions.value = false
+  if (next) showFonctions.value = showPopulation.value = false
 }
 // Fonctions politiques de l'année : panneau à la place de la légende.
 const showFonctions = ref(false)
 function toggleFonctions() {
   showFonctions.value = !showFonctions.value
-  if (showFonctions.value) showLegend.value = false
+  if (showFonctions.value) showLegend.value = showPopulation.value = false
 }
+// Population de l'année (dernier recensement) : même place que la légende et les fonctions.
+const showPopulation = ref(false)
+function togglePopulation() {
+  showPopulation.value = !showPopulation.value
+  if (showPopulation.value) showLegend.value = showFonctions.value = false
+}
+// Calques de la carte, regroupés sous un seul bouton « Afficher sur la carte ».
+const mapLayers = computed(() => [
+  { key: 'tribus', label: 'Tribus', icon: 'case', on: showTribus.value, disabled: !tribus.value.length },
+  { key: 'communes', label: 'Communes', icon: 'commune', on: showCommunes.value, disabled: !communes.value.length },
+  { key: 'aires', label: 'Aires coutumières', icon: 'aire', on: showAires.value, disabled: !aires.value },
+  { key: 'provinces', label: 'Provinces', icon: 'province', on: showProvinces.value, disabled: !provinces.value },
+])
+const LAYER_TOGGLES = { tribus: toggleTribus, communes: toggleCommunes, aires: toggleAires, provinces: toggleProvinces }
+const toggleLayer = (key) => LAYER_TOGGLES[key]?.()
 watch([showTribus, showCommunes, showAires, showProvinces, focus], (list) => {
   if (list.some(Boolean)) showLegend.value = false
 })
@@ -425,59 +444,21 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="app">
+    <!-- Liens d'évitement (RGAA 12.7) : visibles seulement quand ils reçoivent le focus du clavier -->
+    <nav class="skip-links" aria-label="Accès rapide">
+      <a href="#carte">Aller à la carte</a>
+      <a href="#frise">Aller à la frise chronologique</a>
+    </nav>
     <header class="app-header">
       <div class="header-bg" aria-hidden="true">
         <video v-if="showHeaderVideo" :src="headerVideo" autoplay muted loop playsinline preload="auto" disablepictureinpicture></video>
       </div>
       <div class="brand">
-        <h1>CI ROIKO</h1>
+        <h1><span class="brand-nom" tabindex="0">CI ROIKO<em class="brand-sens"> toujours vivant</em></span></h1>
         <p>Une histoire en carte, des premiers peuplements à aujourd'hui</p>
       </div>
       <div class="header-actions">
-        <button
-          class="tribus-toggle"
-          :class="{ on: showTribus }"
-          :aria-pressed="showTribus"
-          :disabled="!tribus.length"
-          @click="toggleTribus"
-        >
-          <img :src="caseIcon" alt="" width="160" height="133" />
-          <span class="long">{{ showTribus ? 'Masquer les tribus' : 'Afficher les tribus' }}</span>
-          <span class="short">Tribus</span>
-        </button>
-        <button
-          class="tribus-toggle"
-          :class="{ on: showCommunes }"
-          :aria-pressed="showCommunes"
-          :disabled="!communes.length"
-          @click="toggleCommunes"
-        >
-          <span class="commune-dot" aria-hidden="true"></span>
-          <span class="long">{{ showCommunes ? 'Masquer les communes' : 'Afficher les communes' }}</span>
-          <span class="short">Communes</span>
-        </button>
-        <button
-          class="tribus-toggle"
-          :class="{ on: showAires }"
-          :aria-pressed="showAires"
-          :disabled="!aires"
-          @click="toggleAires"
-        >
-          <span class="aire-dot" aria-hidden="true"></span>
-          <span class="long">{{ showAires ? 'Masquer les aires' : 'Afficher les aires coutumières' }}</span>
-          <span class="short">Aires</span>
-        </button>
-        <button
-          class="tribus-toggle"
-          :class="{ on: showProvinces }"
-          :aria-pressed="showProvinces"
-          :disabled="!provinces"
-          @click="toggleProvinces"
-        >
-          <span class="province-dot" aria-hidden="true"></span>
-          <span class="long">{{ showProvinces ? 'Masquer les provinces' : 'Afficher les provinces' }}</span>
-          <span class="short">Provinces</span>
-        </button>
+        <MapLayersMenu :items="mapLayers" :case-icon="caseIcon" @toggle="toggleLayer" />
         <button
           class="tribus-toggle"
           :class="{ on: showLegend }"
@@ -503,6 +484,20 @@ onBeforeUnmount(() => {
           <span class="long">Fonctions politiques</span>
           <span class="short">Fonctions</span>
         </button>
+        <button
+          class="tribus-toggle"
+          :class="{ on: showPopulation }"
+          :aria-pressed="showPopulation"
+          :disabled="loading || !!error || !recensements.length"
+          data-population-toggle
+          @click="togglePopulation"
+        >
+          <svg class="fonction-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm7.5 0a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM1 21v-1.5C1 16.5 5.5 14 9 14s8 2.5 8 5.5V21zm17.5 0v-1.5c0-1.8-.8-3.3-2-4.5 3 .3 6.5 2 6.5 4.5V21z" />
+          </svg>
+          <span class="long">Population</span>
+          <span class="short">Population</span>
+        </button>
         <ProposeEventButton
           :categories="categories"
           :communes="communes"
@@ -513,7 +508,7 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <main class="app-map" :class="{ 'has-months': months.length && !placesShown }">
+    <main id="carte" tabindex="-1" class="app-map" :class="{ 'has-months': months.length && !placesShown }">
       <MapView
         :events="mapEvents"
         :categories="categories"
@@ -565,6 +560,7 @@ onBeforeUnmount(() => {
       <PersonnageFigure v-if="!loading && !error" :personnage="mapZoomed || placesShown ? null : personnage" @select="select" />
       <MapLegend v-if="showLegend" :categories="categories" @close="showLegend = false" />
       <FonctionsBar v-if="showFonctions" :fonctions="fonctions" :year="selectedYear" @close="showFonctions = false" />
+      <PopulationBar v-if="showPopulation" :recensements="recensements" :year="selectedYear" @close="showPopulation = false" />
       <div class="app-notices">
         <output v-if="offline" class="queue-notice">
           <span class="notice-line">Site injoignable : voici la version enregistrée lors de votre dernière visite.</span>

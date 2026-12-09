@@ -16,6 +16,8 @@ Toutes les informations et les images du site sont dans un seul fichier : **`dat
 | `event_images` | images supplémentaires d'un événement, dans l'ordre |
 | `event_sources` | sources d'un événement |
 | `event_videos` | vidéos d'un événement |
+| `event_chemins` | étapes d'un chemin tracé sur la carte (nom, lat, lon, dans l'ordre), ex. le chemin du pardon de juillet 2004 ; à remplir dans la base (le formulaire d'administration ne les modifie pas) |
+| `recensements` | population aux recensements (année, population totale, population kanak, note, source, lien) : recensements coloniaux arrondis de 1887 à 1951 (Malignac, ORSTOM 1957), puis INSEE-ISEE depuis 1956 ; panneau « Population » de la carte |
 | `categories` | catégories (nom, couleur, ordre) |
 | `periods` | grandes périodes historiques |
 | `images` | toutes les images : identifiant, crédit, page d'origine |

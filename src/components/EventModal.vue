@@ -89,6 +89,7 @@ onBeforeUnmount(() => clearInterval(autoTimer))
         <dl class="meta">
           <div><dt>Date</dt><dd class="cap">{{ event.dateText }}</dd></div>
           <div><dt>Lieu</dt><dd>{{ event.place }}</dd></div>
+          <div v-if="event.chemin?.length"><dt>Chemin (tracé sur la carte)</dt><dd>{{ event.chemin.map((s) => s.nom).join(' → ') }}</dd></div>
         </dl>
         <p v-for="(para, i) in paragraphs" :key="i">{{ para }}</p>
 

@@ -76,6 +76,16 @@ CREATE TABLE event_videos (
   PRIMARY KEY (event_id, position)
 ) STRICT;
 
+-- Chemin d'un événement : étapes reliées sur la carte, dans l'ordre (ex. le chemin du pardon de 2004)
+CREATE TABLE event_chemins (
+  event_id TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  nom      TEXT NOT NULL,
+  lat      REAL NOT NULL,
+  lon      REAL NOT NULL,
+  PRIMARY KEY (event_id, position)
+) STRICT;
+
 CREATE TABLE aires (
   id          TEXT PRIMARY KEY,
   nom         TEXT NOT NULL UNIQUE,
@@ -199,4 +209,14 @@ CREATE TABLE mandats (
   wikipedia   TEXT,    -- page Wikipédia de la personne (lien sur son nom)
   PRIMARY KEY (fonction_id, position),
   CHECK (fin IS NULL OR fin >= substr(debut, 1, length(fin))) -- « 1999 » couvre « 1999-08-24 »
+) STRICT;
+
+-- Population aux recensements : coloniaux (1887-1951, Malignac 1957) puis INSEE-ISEE (depuis 1956) ; panneau « Population » de la carte
+CREATE TABLE recensements (
+  annee      INTEGER PRIMARY KEY,
+  population INTEGER NOT NULL, -- population municipale (habitants recensés)
+  source     TEXT NOT NULL,
+  url        TEXT,
+  kanak      INTEGER,          -- communauté kanak ; vide si la question n'a pas été posée (2004) ou pas encore publiée
+  note       TEXT              -- précision affichée (ex. recensement colonial, chiffres arrondis)
 ) STRICT;

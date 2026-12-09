@@ -2,7 +2,8 @@
 body { margin: 0; height: 100vh; display: flex; flex-direction: column; font: 15px/1.45 system-ui, sans-serif; color: #1f2a24; background: #f4f1ea; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; padding: 0.4rem 0.8rem; border: 1px solid #c9c2b4; border-radius: 8px; background: #fff; }
-button.primary { background: #1f4d2e; border-color: #1f4d2e; color: #fff; }
+button.primary { background: #3d8150; border-color: #3d8150; color: #fff; }
+button.primary:hover { background: #fff; color: #1f4d2e; }
 button.danger { color: #b91c1c; border-color: #e3b4b4; }
 :focus-visible { outline: 2px solid #b7791f; outline-offset: 1px; }
 header { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: center; padding: 0.6rem 1rem; background: #1f4d2e; color: #fff; }

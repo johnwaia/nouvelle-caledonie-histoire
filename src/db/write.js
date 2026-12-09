@@ -93,7 +93,7 @@ function useImage(db, image) {
 // Événements, tribus et communes gardent la date de leur dernier changement (référencement : dateModified,
 // <lastmod>). Elle n'avance que si le contenu enregistré diffère vraiment de l'ancien.
 const CHILDREN = {
-  events: [['event_images', 'event_id'], ['event_sources', 'event_id'], ['event_videos', 'event_id']],
+  events: [['event_images', 'event_id'], ['event_sources', 'event_id'], ['event_videos', 'event_id'], ['event_chemins', 'event_id']],
   tribus: [['tribu_sources', 'tribu_id'], ['tribu_evenements', 'tribu_id']],
   communes: [['commune_sources', 'commune_id']],
 }
@@ -135,6 +135,11 @@ export const saveEvent = dated('events', (db, e) => {
   replaceChildren(db, 'event_images', 'event_id', e.id, ['image_id', 'alt'], photos)
   replaceChildren(db, 'event_sources', 'event_id', e.id, ['label', 'url'], e.sources)
   replaceChildren(db, 'event_videos', 'event_id', e.id, ['label', 'url'], e.videos)
+  // Chemin : remplacé seulement s'il est fourni (le formulaire d'administration ne le modifie pas).
+  if (Array.isArray(e.chemin)) {
+    const etapes = e.chemin.map((s) => ({ nom: s.nom, lat: s.coords?.[0], lon: s.coords?.[1] }))
+    replaceChildren(db, 'event_chemins', 'event_id', e.id, ['nom', 'lat', 'lon'], etapes)
+  }
 })
 
 export const saveTribu = dated('tribus', (db, t) => {

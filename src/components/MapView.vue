@@ -84,6 +84,10 @@ const GreenLandLayer = L.GridLayer.extend({
   },
 })
 
+// Leaflet ne donne l'option « alt » qu'aux icônes en image : les marqueurs en HTML (divIcon), rendus
+// focalisables (role="button"), reçoivent ce texte comme nom accessible (RGAA 7.1, 11.9).
+const named = (marker) => marker.on('add', () => marker.getElement()?.setAttribute('aria-label', marker.options.alt))
+
 /* Icône de tribu : une case, petite image avec son ombre déjà dessinée (un filtre CSS sur
  * chacune des 347 cases ralentissait beaucoup la carte sur mobile). */
 const CASE_IMG = import.meta.env.BASE_URL + 'images/case_kanak_tribu.png'
@@ -108,7 +112,8 @@ const CREDITS =
   ' · Tribus : Gouvernement de la Nouvelle-Calédonie / D.I.T.T.T.' +
   ' · <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>' +
   ' · <a href="evenements/">Chronologie</a>' +
-  ' · <a href="admin.html">Administration</a>'
+  ' · <a href="admin.html">Administration</a>' +
+  ' · <a href="accessibilite/">Accessibilité : non conforme</a>'
 function addCreditsControl() {
   const Credits = L.Control.extend({
     options: { position: 'bottomleft' },
@@ -173,9 +178,16 @@ onMounted(() => {
   communesLayer = L.layerGroup().addTo(map)
   syncCommunes()
 
+  // Chemins d'événements : sous les tribus, les communes et les points d'événements.
+  map.createPane('chemins').style.zIndex = 570
+  map.getPane('chemins').style.pointerEvents = 'none'
+  map.createPane('chemins-labels').style.zIndex = 575 // étiquettes des étapes au-dessus des traits
+  map.getPane('chemins-labels').style.pointerEvents = 'none'
+
   map.fitBounds(NC_BOUNDS)
   layer = L.layerGroup().addTo(map)
   render()
+  syncChemins()
   // Zoom arrière : les groupes ouverts se referment.
   let zoomBefore = map.getZoom()
   map.on('zoomstart', () => (zoomBefore = map.getZoom()))
@@ -209,6 +221,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  cancelAnimationFrame(cheminFrame)
   resizeObserver?.disconnect()
   map?.remove()
 })
@@ -478,13 +491,87 @@ function render() {
       { direction: 'top', offset: [dx, dy - (foot ? size * 0.85 : 14)], className: 'pin-tooltip' },
     )
     marker.on('click', () => (it.e.events ? setOpenGroup(it.e.id, it.e.coords) : emit('select', it.e.id)))
-    marker.addTo(layer)
+    named(marker).addTo(layer)
     nextIds.add(it.e.id)
   })
   prevIds = nextIds
 }
 
 watch(() => [props.events, props.selectedEvent, props.categories, props.year], render)
+
+/* ---------- Chemins ---------- */
+// Événement à plusieurs étapes (ex. le chemin du pardon de juillet 2004) : étapes numérotées, reliées
+// par un trait en pointillé de la couleur de sa catégorie. La fiche de l'événement les cite aussi en texte.
+// Le trait se dessine depuis la première étape jusqu'à la dernière, une seule fois et en moins de 5 secondes
+// (pas de bouton d'arrêt nécessaire, RGAA 13.8) ; tracé d'emblée si l'on a demandé moins d'animations.
+const CHEMIN_MS = 4200
+let cheminsLayer = null
+let cheminsSignature = ''
+let cheminFrame = 0
+function syncChemins() {
+  if (!map) return
+  const list = props.events.filter((e) => e.chemin?.length > 1)
+  const signature = list.map((e) => e.id).join('|')
+  if (signature === cheminsSignature) return
+  cheminsSignature = signature
+  cancelAnimationFrame(cheminFrame)
+  cheminsLayer?.remove()
+  cheminsLayer = null
+  if (!list.length) return
+  cheminsLayer = L.layerGroup().addTo(map)
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const draws = list.map((e) => drawChemin(e, cheminsLayer))
+  if (reduced) return draws.forEach((draw) => draw(1))
+  const start = performance.now()
+  const frame = (now) => {
+    const t = Math.min(1, (now - start) / CHEMIN_MS)
+    const eased = t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2 // départ et arrivée en douceur
+    draws.forEach((draw) => draw(eased))
+    if (t < 1) cheminFrame = requestAnimationFrame(frame)
+  }
+  draws.forEach((draw) => draw(0))
+  cheminFrame = requestAnimationFrame(frame)
+}
+// Prépare le tracé d'un chemin ; la fonction rendue le dessine jusqu'à la fraction p (0 à 1) de sa longueur.
+function drawChemin(e, group) {
+  const color = props.categories[e.category]?.color || '#555'
+  const points = e.chemin.map((s) => L.latLng(s.coords))
+  const style = { pane: 'chemins', interactive: false, lineCap: 'round', lineJoin: 'round' }
+  const under = L.polyline([], { ...style, color: '#fff', weight: 7, opacity: 0.85 }).addTo(group)
+  const line = L.polyline([], { ...style, color, weight: 4, dashArray: '10 9' }).addTo(group)
+  const head = L.circleMarker(points[0], { pane: 'chemins', interactive: false, radius: 7, color, weight: 3, fillColor: '#fff', fillOpacity: 1 })
+  const stops = e.chemin.map((s, i) => {
+    // Étiquette du côté opposé à l'étape voisine (précédente, ou suivante pour la première) : deux étapes
+    // proches ne se recouvrent pas.
+    const east = s.coords[1] > points[i ? i - 1 : 1].lng
+    return L.circleMarker(s.coords, { pane: 'chemins', interactive: false, radius: 6, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1 })
+      .bindTooltip(`${i + 1}. ${esc(s.nom)}`, { permanent: true, direction: east ? 'right' : 'left', offset: [east ? 6 : -6, 0], className: 'chemin-label', pane: 'chemins-labels' })
+  })
+  // Longueur cumulée à chaque étape (degrés : suffisant à cette échelle)
+  const at = [0]
+  for (let i = 1; i < points.length; i++) at.push(at[i - 1] + Math.hypot(points[i].lat - points[i - 1].lat, points[i].lng - points[i - 1].lng))
+  const total = at[at.length - 1]
+  return (p) => {
+    const d = p * total
+    const shown = [points[0]]
+    let i = 1
+    for (; i < points.length && at[i] <= d; i++) shown.push(points[i])
+    if (i < points.length) {
+      const k = (d - at[i - 1]) / (at[i] - at[i - 1] || 1)
+      const a = points[i - 1]
+      const b = points[i]
+      shown.push(L.latLng(a.lat + (b.lat - a.lat) * k, a.lng + (b.lng - a.lng) * k))
+    }
+    under.setLatLngs(shown)
+    line.setLatLngs(shown)
+    stops.forEach((stop, j) => j < i && !group.hasLayer(stop) && stop.addTo(group))
+    if (p < 1) {
+      head.setLatLng(shown[shown.length - 1])
+      if (!group.hasLayer(head)) head.addTo(group)
+    } else head.remove()
+  }
+}
+watch(() => [props.events, props.categories], syncChemins)
 // Le décalage en pixels change de sens géographique avec le zoom : on replace les points.
 function replacePins() {
   lastSignature = ''
@@ -577,7 +664,7 @@ function syncTribus() {
       className: 'pin-tooltip',
     })
     marker.on('click', () => emit('select-tribu', id))
-    marker.addTo(tribusLayer)
+    named(marker).addTo(tribusLayer)
     tribuMarkers.set(id, marker)
   }
   highlightTribu()
@@ -612,7 +699,7 @@ function syncCommunes() {
       alt: `Commune de ${c.nom}`,
     })
     marker.on('click', () => emit('select-commune', id))
-    marker.addTo(communesLayer)
+    named(marker).addTo(communesLayer)
     communeMarkers.set(id, marker)
   }
   highlightCommune()

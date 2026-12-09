@@ -67,6 +67,11 @@ export function checkEvent(e) {
   if (!e.sources?.length) r.warn('aucune source')
   checkLinks(e.sources, 'source', {}, r)
   checkLinks(e.videos, 'vidéo', { labelRequired: false, urlRequired: true }, r)
+  if (e.chemin?.length === 1) r.error('chemin : au moins deux étapes')
+  for (const s of e.chemin || []) {
+    if (!s.nom) r.error('chemin : étape sans nom')
+    checkCoords(s.coords, r)
+  }
   if (e.image && !e.image.credit) r.warn('image sans crédit')
   checkImage(e.image, 'image', r)
   for (const p of e.photos || []) {

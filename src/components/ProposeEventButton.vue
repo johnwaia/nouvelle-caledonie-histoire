@@ -206,7 +206,7 @@ async function submit() {
             <input v-model="link.url" type="url" maxlength="1000" placeholder="https://…" :aria-label="`${legend} ${i + 1} : lien`" />
             <button type="button" :aria-label="`${legend} : retirer la ligne ${i + 1}`" @click="form.event[key].splice(i, 1)">×</button>
           </div>
-          <button v-if="form.event[key].length < 20" type="button" @click="form.event[key].push(emptyLink())">Ajouter une ligne</button>
+          <button v-if="form.event[key].length < 20" type="button" class="btn-add" @click="form.event[key].push(emptyLink())">Ajouter une ligne</button>
         </fieldset>
 
         <label>Message à l'administration <small>(facultatif)</small><textarea v-model="form.comment" rows="2" maxlength="2000"></textarea></label>

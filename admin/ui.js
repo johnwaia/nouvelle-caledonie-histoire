@@ -247,7 +247,7 @@ const FIELDS = {
       box.append(line)
     }
     for (const row of value || []) addRow(row)
-    const add = el('button', { type: 'button', textContent: 'Ajouter une ligne', onclick: () => addRow() })
+    const add = el('button', { type: 'button', className: 'primary', textContent: 'Ajouter une ligne', onclick: () => addRow() })
     return {
       node: el('fieldset', {}, el('legend', { textContent: label }), box, add),
       get: () =>

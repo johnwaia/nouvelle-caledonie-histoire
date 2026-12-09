@@ -177,7 +177,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="timeline" aria-label="Frise chronologique">
+  <section id="frise" class="timeline" aria-label="Frise chronologique" tabindex="-1">
     <div class="yc">
       <label class="yc-pick">
         <span>Aller à l'année</span>

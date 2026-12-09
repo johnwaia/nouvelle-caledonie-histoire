@@ -169,11 +169,34 @@ const STYLE = `
 * { box-sizing: border-box; }
 body { margin: 0; font: 17px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: #fbf9f4; }
 a { color: var(--primary); }
-.site-header { background: var(--primary); color: #fff; padding: 0.8rem 1.2rem; display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; align-items: baseline; justify-content: space-between; }
+/* En-tête : même dessin que la carte interactive (dégradé vert, bas en vagues), sans la vidéo. */
+.skip { position: absolute; left: 0.5rem; top: -4rem; z-index: 10; padding: 0.5rem 0.9rem; border-radius: 8px; background: #fff; color: var(--primary); font-weight: 700; }
+.skip:focus { top: 0.5rem; }
+main:focus { outline: none; }
+.site-header { --wave: 26px; position: relative; isolation: isolate; color: #fff; padding: 0.55rem 1.1rem calc(0.55rem + var(--wave) - 8px); display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; }
+.site-header::before, .site-header::after { content: ''; position: absolute; inset: 0; pointer-events: none; -webkit-mask-repeat: no-repeat, repeat-x; mask-repeat: no-repeat, repeat-x; -webkit-mask-position: top, bottom left; mask-position: top, bottom left; }
+.site-header::after { z-index: -1; background: linear-gradient(90deg, rgba(29, 74, 42, 0.86), rgba(29, 74, 42, 0.72) 45%, rgba(29, 74, 42, 0.8)), linear-gradient(90deg, #1d4a2a, #2f6b3c); -webkit-mask-image: linear-gradient(#000, #000), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 26' preserveAspectRatio='none'%3E%3Cpath d='M0 13Q90 37 180 13T360 13V0H0Z'/%3E%3C/svg%3E"); mask-image: linear-gradient(#000, #000), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 26' preserveAspectRatio='none'%3E%3Cpath d='M0 13Q90 37 180 13T360 13V0H0Z'/%3E%3C/svg%3E"); -webkit-mask-size: 100% calc(100% - var(--wave) + 1px), 360px var(--wave); mask-size: 100% calc(100% - var(--wave) + 1px), 360px var(--wave); }
+.site-header::before { z-index: -2; background: #2f6b3c; opacity: 0.55; -webkit-mask-image: linear-gradient(#000, #000), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 560 26' preserveAspectRatio='none'%3E%3Cpath d='M0 15Q140 -7 280 15T560 15V0H0Z'/%3E%3C/svg%3E"); mask-image: linear-gradient(#000, #000), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 560 26' preserveAspectRatio='none'%3E%3Cpath d='M0 15Q140 -7 280 15T560 15V0H0Z'/%3E%3C/svg%3E"); -webkit-mask-size: 100% calc(100% - var(--wave) + 1px), 560px var(--wave); mask-size: 100% calc(100% - var(--wave) + 1px), 560px var(--wave); }
 .site-header a { color: #fff; text-decoration: none; }
-.brand { font-weight: 800; font-size: 1.2rem; }
-.site-header nav { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; }
-.site-header nav a { font-size: 0.95rem; opacity: 0.9; }
+.brand { display: flex; flex-direction: column; line-height: 1.3; }
+.brand strong { font-size: 1.2rem; letter-spacing: 0.02em; }
+.brand-nom { position: relative; align-self: flex-start; cursor: help; }
+.brand .brand-sens { position: absolute; left: 0; top: calc(100% + 6px); z-index: 1200; white-space: nowrap; padding: 0.25rem 0.6rem; border-radius: 6px; background: #fff; color: #1d4a2a; font-size: 0.8rem; font-weight: 600; font-style: italic; letter-spacing: 0; text-shadow: none; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25); opacity: 0; transform: translateY(-4px); pointer-events: none; transition: opacity 0.15s, transform 0.15s; }
+.brand:hover .brand-sens, .brand:focus-visible .brand-sens { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .brand .brand-sens { transition: none; } }
+.brand span { font-size: 0.82rem; opacity: 0.8; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
+.site-header nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
+.site-header nav a { display: inline-flex; align-items: center; padding: 0.35rem 0.8rem; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.75); background: #3d8150; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); font-size: 0.85rem; font-weight: 600; line-height: 1.3; white-space: nowrap; }
+.site-header nav a:hover { background: #fff; color: #1d4a2a; border-color: #fff; }
+.site-header nav a[aria-current]:hover { background: #3d8150; color: #fff; border-color: rgba(255, 255, 255, 0.75); }
+.site-header nav a[aria-current] { background: #fff; color: #1d4a2a; border-color: #fff; }
+.site-header a:focus-visible, .skip:focus-visible { outline: 2px solid #e07a2f; outline-offset: 2px; }
+@media (max-width: 760px) {
+  .site-header { padding: 0.45rem 0.8rem calc(0.45rem + var(--wave) - 8px); }
+  .brand span { display: none; }
+  .site-header nav { gap: 0.3rem; }
+  .site-header nav a { font-size: 0.75rem; padding: 0.2rem 0.6rem; }
+}
 main { max-width: 760px; margin: 0 auto; padding: 1.2rem 1.2rem 3rem; }
 .breadcrumb { font-size: 0.85rem; color: var(--muted); margin: 0 0 1rem; }
 .breadcrumb ol { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.3rem; }
@@ -200,7 +223,8 @@ figcaption { font-size: 0.8rem; color: var(--muted); margin-top: 0.3rem; }
 `
 
 // Icônes et manifeste, les mêmes que sur l'accueil (index.html).
-const iconLinks = (root) => `<link rel="icon" href="${root}favicon.ico" sizes="48x48" />
+const iconLinks = (root) => `<link rel="icon" href="${root}favicon.ico" sizes="16x16 32x32 48x48 96x96" />
+    <link rel="icon" type="image/png" sizes="48x48" href="${root}favicon-48.png" />
     <link rel="icon" type="image/png" sizes="96x96" href="${root}favicon-96.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="${root}favicon-192.png" />
     <link rel="apple-touch-icon" href="${root}apple-touch-icon.png" />
@@ -219,7 +243,9 @@ function page({ siteUrl, path, title, description, image, type = 'website', body
   const url = siteUrl + path
   root ??= path.split('/').filter(Boolean).map(() => '../').join('') || './'
   const ogImage = isLink(image) ? image : siteUrl + image
-  const nav = NAV.map(([href, label]) => `<a href="${root}${href}">${label}</a>`)
+  // Rubrique de la page courante : signalée par aria-current (et le bouton blanc de l'en-tête).
+  const nav = NAV.map(([href, label]) => `<a href="${root}${href}"${href && path.startsWith(href) ? ' aria-current="true"' : ''}>${label}</a>`)
+  const footerNav = NAV.map(([href, label]) => `<a href="${root}${href}">${label}</a>`)
   return `<!doctype html>
 <html lang="fr">
   <head>
@@ -247,15 +273,17 @@ function page({ siteUrl, path, title, description, image, type = 'website', body
     ${ld ? jsonLd(ld) : ''}
   </head>
   <body>
+    <a class="skip" href="#contenu">Aller au contenu</a>
     <header class="site-header">
-      <a class="brand" href="${root}">${SITE_NAME}</a>
+      <a class="brand" href="${root}"><strong class="brand-nom">${SITE_NAME}<em class="brand-sens"> toujours vivant</em></strong><span>Une histoire en carte, des premiers peuplements à aujourd'hui</span></a>
       <nav aria-label="Navigation principale">
         ${nav.join('\n        ')}
       </nav>
     </header>
-${body}
+${body.replace('<main>', '<main id="contenu" tabindex="-1">')}
     <footer class="site-footer">
-      <p>${SITE_NAME} · ${SITE_TAGLINE} – histoire de la Nouvelle-Calédonie – Kanaky. ${nav.join(' · ')}</p>
+      <p>${SITE_NAME} · ${SITE_TAGLINE} – histoire de la Nouvelle-Calédonie – Kanaky. ${footerNav.join(' · ')}</p>
+      <p><a href="${root}accessibilite/">Accessibilité : non conforme</a></p>
     </footer>
   </body>
 </html>
@@ -426,6 +454,7 @@ function eventPage(ctx, e, prev, next) {
     near.commune && metaRow('Commune', `<a href="${root}${communePath(near.commune.id)}">${esc(near.commune.nom)}</a>`),
     tribu && metaRow('Tribu', `<a href="${root}${tribuPath(tribu)}">${esc(tribu.nom)}</a>`),
     category && metaRow('Thème', esc(category)),
+    e.chemin?.length > 1 && metaRow('Chemin', e.chemin.map((x) => esc(x.nom)).join(' → ')),
   ].filter(Boolean)
   const peopleTitle = people.length > 1 ? 'Personnages' : 'Personnage'
   const personItem = (p) => `<li><a href="${root}${personnagePath(p.id)}">${esc(p.nom)}</a></li>`
@@ -809,6 +838,68 @@ function personnagesIndexPage(ctx) {
   return { path, source: page({ siteUrl, path, title, description, image: OG_IMAGE, body, ld }) }
 }
 
+/* ---------- Déclaration d'accessibilité (RGAA 4.1.2) ---------- */
+const REPO_ISSUES = 'https://github.com/johnwaia/nouvelle-caledonie-histoire/issues'
+function accessibilityPage(ctx) {
+  const { siteUrl } = ctx
+  const path = 'accessibilite/'
+  const root = '../'
+  const title = `Déclaration d'accessibilité · ${SITE_NAME}`
+  const description = `Déclaration d'accessibilité de ${SITE_NAME} au regard du RGAA 4.1.2 : état de conformité, mesures prises, contenus non accessibles et voies de recours.`
+  const crumbs = [['Accueil', ''], ['Accessibilité', path]]
+  const ld = graph(
+    ctx,
+    { '@type': 'WebPage', '@id': siteUrl + path, url: siteUrl + path, name: "Déclaration d'accessibilité", description, inLanguage: 'fr', isPartOf: { '@id': siteUrl + '#website' } },
+    breadcrumbLd(siteUrl, crumbs),
+  )
+  const body = `    <main>
+      ${breadcrumbHtml(root, crumbs)}
+      <h1>Déclaration d'accessibilité</h1>
+      <p>${SITE_NAME} s'engage à rendre son site accessible à toutes et à tous, conformément au référentiel général d'amélioration de l'accessibilité (RGAA), version 4.1.2.</p>
+      <p>Cette déclaration s'applique au site ${esc(siteUrl)} : la carte interactive et les pages de la chronologie, des communes, des tribus et des personnages.</p>
+
+      <h2>État de conformité</h2>
+      <p>Le site est <strong>non conforme</strong> au RGAA 4.1.2 : il n'a pas encore fait l'objet d'un audit complet de conformité. Les améliorations listées ci-dessous ont été vérifiées, sans évaluation de l'ensemble des 106 critères.</p>
+
+      <h2>Mesures prises</h2>
+      <ul>
+        <li>Langue de chaque page déclarée (français) et titre de page explicite.</li>
+        <li>Lien d'évitement « Aller au contenu » en tête des pages, visible dès qu'il reçoit le focus du clavier.</li>
+        <li>Zones de la page structurées : en-tête, navigation principale, fil d'Ariane, contenu principal, pied de page.</li>
+        <li>Navigation complète au clavier : boutons de l'en-tête, frise des années et des mois, points de la carte (tribus, communes, événements), fiches et formulaires ; focus toujours visible.</li>
+        <li>Points de la carte nommés pour les lecteurs d'écran (titre de l'événement, nom de la tribu ou de la commune).</li>
+        <li>Informations de la carte disponibles aussi en texte : fiche de chaque événement (lieu, date, chemin parcouru), et pages de la chronologie, des communes, des tribus et des personnages.</li>
+        <li>Images décoratives ignorées des lecteurs d'écran ; images d'illustration accompagnées d'un texte de remplacement et de leur crédit.</li>
+        <li>Vidéo décorative de l'en-tête : sans son ; elle n'est pas lancée si le système demande de réduire les animations ou si l'économiseur de données est actif.</li>
+        <li>Animations désactivées lorsque le système demande de réduire les animations.</li>
+        <li>Champs de formulaire associés à leur étiquette ; boutons à bascule annoncés comme enfoncés ou non.</li>
+      </ul>
+
+      <h2>Contenus non accessibles</h2>
+      <ul>
+        <li>Fond de carte : les tuiles fournies par Esri sont des images sans texte de remplacement ; les noms de lieux qu'elles affichent sont repris dans les pages des communes et des tribus.</li>
+        <li>Aires coutumières et provinces : leur tracé n'est disponible que sur la carte.</li>
+        <li>Vidéo de l'en-tête de la carte : elle tourne en boucle sans bouton pour l'arrêter (critère 13.8) ; la réduction des animations du système la désactive.</li>
+        <li>Certaines images et vidéos proviennent d'autres sites (Wikimedia Commons, YouTube…) : leur accessibilité dépend de ces sites.</li>
+      </ul>
+
+      <h2>Établissement de cette déclaration</h2>
+      <p>Déclaration établie le 9 décembre 2026, après vérification par l'équipe du site (navigateur Chrome, navigation au clavier seul, mouvements réduits).</p>
+
+      <h2>Retour d'information et contact</h2>
+      <p>Si vous ne parvenez pas à accéder à un contenu ou à un service, signalez-le pour être orienté vers une alternative accessible ou obtenir le contenu sous une autre forme : <a href="${REPO_ISSUES}">ouvrir un signalement</a>, ou utilisez le bouton « Proposer un événement » de la carte interactive.</p>
+
+      <h2>Voies de recours</h2>
+      <p>Si vous constatez un défaut d'accessibilité qui vous empêche d'accéder à un contenu ou à un service, que vous l'avez signalé et que vous n'avez pas obtenu de réponse satisfaisante, vous pouvez :</p>
+      <ul>
+        <li>écrire un message au <a href="https://formulaire.defenseurdesdroits.fr/">Défenseur des droits</a> ;</li>
+        <li>contacter <a href="https://www.defenseurdesdroits.fr/carte-des-delegues">le délégué du Défenseur des droits</a> de votre région ;</li>
+        <li>envoyer un courrier (gratuit, sans timbre) : Défenseur des droits, Libre réponse 71120, 75342 Paris CEDEX 07.</li>
+      </ul>
+    </main>`
+  return { path, source: page({ siteUrl, path, title, description, image: OG_IMAGE, body, ld }) }
+}
+
 /* ---------- Page introuvable ---------- */
 // GitHub Pages sert 404.html pour toute adresse inconnue, à n'importe quelle profondeur : liens absolus.
 function notFoundPage(siteUrl) {
@@ -833,6 +924,7 @@ export function seoFiles(db, siteUrl) {
     ...ctx.tribus.filter((t) => tribuHasPage(t) && t.communeId).map((t) => tribuPage(ctx, t)),
     personnagesIndexPage(ctx),
     ...ctx.personnages.map((p) => personnagePage(ctx, p)),
+    accessibilityPage(ctx),
   ]
   const files = pages.map((p) => ({ fileName: decodeURIComponent(p.path) + 'index.html', source: p.source }))
   files.push({ fileName: '404.html', source: notFoundPage(siteUrl) })
@@ -888,7 +980,7 @@ function movedPage(siteUrl, to) {
 }
 
 // Page demandée au serveur de développement (evenements/…, communes/…, tribus/…, personnages/…).
-export const SEO_PREFIXES = ['evenements', 'communes', 'tribus', 'personnages']
+export const SEO_PREFIXES = ['evenements', 'communes', 'tribus', 'personnages', 'accessibilite']
 export function seoFile(db, siteUrl, path) {
   const wanted = decodeURIComponent(path.endsWith('/') ? path + 'index.html' : path)
   return seoFiles(db, siteUrl).find((f) => f.fileName === wanted)?.source ?? null
