@@ -6,8 +6,14 @@
  */
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
-const props = defineProps({ items: { type: Array, required: true }, caseIcon: { type: String, default: '' } })
-const emit = defineEmits(['toggle'])
+const props = defineProps({
+  items: { type: Array, required: true },
+  caseIcon: { type: String, default: '' },
+  // Animations continues (vidéo, pulsation des points, logos animés, défilement des images), RGAA 13.8
+  motion: { type: Boolean, default: true },
+  motionLocked: { type: Boolean, default: false }, // le système demande déjà moins d'animations
+})
+const emit = defineEmits(['toggle', 'toggle-motion'])
 
 const open = ref(false)
 const root = ref(null)
@@ -70,6 +76,25 @@ async function closeAndFocus() {
         </li>
       </ul>
       <p class="calques-hint">Tribus ou communes, aires ou provinces : une seule des deux à la fois.</p>
+      <p class="calques-title calques-title-2">Mouvements</p>
+      <ul>
+        <li>
+          <button
+            class="calques-item"
+            :class="{ on: motion }"
+            :aria-pressed="motion"
+            :disabled="motionLocked"
+            aria-describedby="calques-motion-hint"
+            @click="emit('toggle-motion')"
+          >
+            <span class="calques-check" aria-hidden="true"></span>
+            Animations
+          </button>
+        </li>
+      </ul>
+      <p id="calques-motion-hint" class="calques-hint">
+        {{ motionLocked ? 'Arrêtées par le réglage « réduire les animations » de votre appareil.' : 'Vidéo de l’en-tête, points qui pulsent, drapeaux au vent, défilement des images.' }}
+      </p>
     </div>
   </div>
 </template>

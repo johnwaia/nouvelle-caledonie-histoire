@@ -182,7 +182,8 @@ main:focus { outline: none; }
 .brand strong { font-size: 1.2rem; letter-spacing: 0.02em; }
 .brand-nom { position: relative; align-self: flex-start; cursor: help; }
 .brand .brand-sens { position: absolute; left: 0; top: calc(100% + 6px); z-index: 1200; white-space: nowrap; padding: 0.25rem 0.6rem; border-radius: 6px; background: #fff; color: #1d4a2a; font-size: 0.8rem; font-weight: 600; font-style: italic; letter-spacing: 0; text-shadow: none; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25); opacity: 0; transform: translateY(-4px); pointer-events: none; transition: opacity 0.15s, transform 0.15s; }
-.brand:hover .brand-sens, .brand:focus-visible .brand-sens { opacity: 1; transform: none; }
+.brand:hover .brand-sens, .brand:focus-visible .brand-sens { opacity: 1; transform: none; pointer-events: auto; }
+.brand .brand-sens::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 8px; }
 @media (prefers-reduced-motion: reduce) { .brand .brand-sens { transition: none; } }
 .brand span { font-size: 0.82rem; opacity: 0.8; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
 .site-header nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
@@ -235,6 +236,7 @@ const NAV = [
   ['evenements/', 'Chronologie'],
   ['communes/', 'Communes et tribus'],
   ['personnages/', 'Personnages'],
+  ['accessibilite/', 'Accessibilité'],
 ]
 
 // indexed = false : page hors index (404), sans adresse canonique ; root : préfixe des liens (absolu pour la 404,
@@ -243,9 +245,11 @@ function page({ siteUrl, path, title, description, image, type = 'website', body
   const url = siteUrl + path
   root ??= path.split('/').filter(Boolean).map(() => '../').join('') || './'
   const ogImage = isLink(image) ? image : siteUrl + image
-  // Rubrique de la page courante : signalée par aria-current (et le bouton blanc de l'en-tête).
-  const nav = NAV.map(([href, label]) => `<a href="${root}${href}"${href && path.startsWith(href) ? ' aria-current="true"' : ''}>${label}</a>`)
-  const footerNav = NAV.map(([href, label]) => `<a href="${root}${href}">${label}</a>`)
+  // Rubrique de la page courante (et bouton blanc de l'en-tête) : aria-current="page" sur la page
+  // d'accueil de la rubrique elle-même, aria-current="true" sur ses sous-pages (commune, personnage…).
+  const current = (href) => (href === path ? ' aria-current="page"' : href && path.startsWith(href) ? ' aria-current="true"' : '')
+  const nav = NAV.map(([href, label]) => `<a href="${root}${href}"${current(href)}>${label}</a>`)
+  const footerNav = NAV.filter(([href]) => href !== 'accessibilite/').map(([href, label]) => `<a href="${root}${href}">${label}</a>`)
   return `<!doctype html>
 <html lang="fr">
   <head>
@@ -866,21 +870,31 @@ function accessibilityPage(ctx) {
         <li>Langue de chaque page déclarée (français) et titre de page explicite.</li>
         <li>Lien d'évitement « Aller au contenu » en tête des pages, visible dès qu'il reçoit le focus du clavier.</li>
         <li>Zones de la page structurées : en-tête, navigation principale, fil d'Ariane, contenu principal, pied de page.</li>
-        <li>Navigation complète au clavier : boutons de l'en-tête, frise des années et des mois, points de la carte (tribus, communes, événements), fiches et formulaires ; focus toujours visible.</li>
-        <li>Points de la carte nommés pour les lecteurs d'écran (titre de l'événement, nom de la tribu ou de la commune).</li>
+        <li>Même navigation principale sur la carte interactive et sur les pages statiques (Chronologie, Communes et tribus, Personnages, Accessibilité), avec la rubrique courante signalée.</li>
+        <li>Navigation complète au clavier : boutons de l'en-tête, frise des années et des mois, points de la carte (tribus, communes, événements), noms des aires coutumières et des provinces, fiches et formulaires ; focus toujours visible. Entrée ou Espace ouvre la fiche d'un point de la carte.</li>
+        <li>Parcours au clavier raccourci : un lien « Passer les points de la carte » évite les marqueurs ; la frise ne présente qu'une année dans l'ordre de tabulation, les flèches gauche et droite (Début, Fin) passant d'une année à l'autre.</li>
+        <li>Points de la carte nommés pour les lecteurs d'écran (titre de l'événement, nom de la tribu ou de la commune) ; leurs infobulles restent affichées au survol de l'infobulle elle-même et se ferment avec Échap.</li>
+        <li>Fiches (événement, tribu, commune, aire coutumière, province) se comportant comme de vraies boîtes de dialogue : le reste de la page est inactivé, la tabulation reste dans la fiche, Échap la ferme et le focus revient sur l'élément qui l'avait ouverte.</li>
+        <li>Recherche construite comme une liste de suggestions accessible (combobox) : nombre de résultats annoncé, flèches haut et bas pour parcourir, Entrée pour choisir, Échap pour fermer ; champ doté d'une étiquette.</li>
+        <li>Changement d'année annoncé aux lecteurs d'écran (année et nombre d'événements sur la carte) ; dans la galerie d'une fiche, le numéro de l'image n'est annoncé qu'après une action de l'utilisateur, et chaque image a son propre texte de remplacement.</li>
+        <li>Bouton « Animations » (menu « Afficher sur la carte », rubrique « Mouvements ») pour arrêter et relancer la vidéo de l'en-tête, les pulsations des points et les logos animés ; ce choix est mémorisé. Le défilement automatique de la galerie a son propre bouton pause et s'arrête dès que le focus du clavier ou la souris s'y trouve.</li>
         <li>Informations de la carte disponibles aussi en texte : fiche de chaque événement (lieu, date, chemin parcouru), et pages de la chronologie, des communes, des tribus et des personnages.</li>
         <li>Images décoratives ignorées des lecteurs d'écran ; images d'illustration accompagnées d'un texte de remplacement et de leur crédit.</li>
-        <li>Vidéo décorative de l'en-tête : sans son ; elle n'est pas lancée si le système demande de réduire les animations ou si l'économiseur de données est actif.</li>
+        <li>Vidéo décorative de l'en-tête : sans son ; elle peut être mise en pause avec le bouton « Animations », et n'est pas lancée si le système demande de réduire les animations ou si l'économiseur de données est actif.</li>
         <li>Animations désactivées lorsque le système demande de réduire les animations.</li>
-        <li>Champs de formulaire associés à leur étiquette ; boutons à bascule annoncés comme enfoncés ou non.</li>
+        <li>Traduction de « CI ROIKO » (« toujours vivant ») affichée au survol ou au focus du clavier ; sur la carte interactive, elle se ferme avec Échap et reste affichée tant que la souris la survole.</li>
+        <li>Formulaires de proposition : champs associés à leur étiquette, champs obligatoires signalés par un astérisque expliqué en tête de formulaire, erreurs indiquées sous chaque champ concerné (et reliées à lui pour les lecteurs d'écran) avec un récapitulatif, focus placé sur le premier champ en erreur ; champ « Votre nom ou contact » avec saisie automatique du nom.</li>
+        <li>Liens ouvrant un nouvel onglet signalés comme tels ; liens vers Wikipédia nommés d'après la personne concernée.</li>
+        <li>Contrastes des années de la frise renforcés ; boutons à bascule annoncés comme enfoncés ou non.</li>
       </ul>
 
       <h2>Contenus non accessibles</h2>
       <ul>
         <li>Fond de carte : les tuiles fournies par Esri sont des images sans texte de remplacement ; les noms de lieux qu'elles affichent sont repris dans les pages des communes et des tribus.</li>
         <li>Aires coutumières et provinces : leur tracé n'est disponible que sur la carte.</li>
-        <li>Vidéo de l'en-tête de la carte : elle tourne en boucle sans bouton pour l'arrêter (critère 13.8) ; la réduction des animations du système la désactive.</li>
         <li>Certaines images et vidéos proviennent d'autres sites (Wikimedia Commons, YouTube…) : leur accessibilité dépend de ces sites.</li>
+        <li>Recensements coloniaux de 1887 à 1951 (panneau « Population ») : leur source est un document PDF tiers, numérisé (J. Malignac, ORSTOM, 1957, consulté via l'Internet Archive), qui n'est pas accessible ; les chiffres utilisés sont repris en texte dans le panneau.</li>
+        <li>Pages statiques (chronologie, communes, personnages…) : publiées sans JavaScript, la traduction de « CI ROIKO » affichée au survol ou au focus du lien ne peut pas y être fermée avec Échap (elle disparaît dès que le pointeur ou le focus quitte le lien).</li>
       </ul>
 
       <h2>Établissement de cette déclaration</h2>

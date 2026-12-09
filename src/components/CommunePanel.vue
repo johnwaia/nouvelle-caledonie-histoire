@@ -7,8 +7,11 @@ import { communePath } from '../utils/pages.js'
 const props = defineProps({
   commune: { type: Object, required: true },
   tribus: { type: Array, default: () => [] },
+  // Fiches de l'aire et de la province de la commune, quand elles existent : ouvertes par un bouton (RGAA 7.3)
+  aireId: { type: String, default: null },
+  provinceId: { type: String, default: null },
 })
-const emit = defineEmits(['close', 'select-tribu'])
+const emit = defineEmits(['close', 'select-tribu', 'select-aire', 'select-province'])
 
 const closeBtn = ref(null)
 onMounted(() => closeBtn.value?.focus())
@@ -41,8 +44,20 @@ const resume = computed(() => paragraphs(props.commune.resume))
       </header>
 
       <dl class="meta">
-        <div><dt>Province</dt><dd>{{ commune.province }}</dd></div>
-        <div><dt>Aire coutumière</dt><dd>{{ commune.aire }}</dd></div>
+        <div>
+          <dt>Province</dt>
+          <dd>
+            <button v-if="provinceId" type="button" class="meta-link" :aria-label="`Province ${commune.province} : ouvrir la fiche`" @click="emit('select-province', provinceId)">{{ commune.province }}</button>
+            <template v-else>{{ commune.province }}</template>
+          </dd>
+        </div>
+        <div>
+          <dt>Aire coutumière</dt>
+          <dd>
+            <button v-if="aireId" type="button" class="meta-link" :aria-label="`Aire coutumière ${commune.aire} : ouvrir la fiche`" @click="emit('select-aire', aireId)">{{ commune.aire }}</button>
+            <template v-else>{{ commune.aire }}</template>
+          </dd>
+        </div>
         <div v-if="tribus.length"><dt>Tribus</dt><dd>{{ tribus.length }}</dd></div>
       </dl>
 
@@ -73,12 +88,12 @@ const resume = computed(() => paragraphs(props.commune.resume))
         <h3>Sources et pour aller plus loin</h3>
         <ul>
           <li v-if="commune.wikipedia">
-            <a :href="commune.wikipedia" target="_blank" rel="noopener noreferrer">{{ commune.nom }} (Wikipédia)</a>
+            <a :href="commune.wikipedia" target="_blank" rel="noopener noreferrer">{{ commune.nom }} (Wikipédia)<span class="visually-hidden"> (nouvel onglet)</span></a>
             — extraits sous licence
-            <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>
+            <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0<span class="visually-hidden"> (nouvel onglet)</span></a>
           </li>
           <li v-for="(s, i) in commune.sources || []" :key="i">
-            <a v-if="s.url" :href="s.url" target="_blank" rel="noopener noreferrer">{{ s.label }}</a>
+            <a v-if="s.url" :href="s.url" target="_blank" rel="noopener noreferrer">{{ s.label }}<span class="visually-hidden"> (nouvel onglet)</span></a>
             <span v-else>{{ s.label }}</span>
           </li>
         </ul>

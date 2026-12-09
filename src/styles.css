@@ -76,13 +76,28 @@ button { font: inherit; cursor: pointer; }
 .app-header .brand p { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
 .brand h1 { margin: 0; font-size: 1.2rem; letter-spacing: 0.02em; }
 /* Traduction de « ci roiko » : bulle au survol (ou au focus) du nom, lue par les lecteurs d'écran */
-.brand-nom { position: relative; cursor: help; border-radius: 4px; }
-.brand-nom:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.brand-nom { position: relative; display: inline-block; }
+.brand-btn { all: unset; cursor: help; border-radius: 4px; font: inherit; letter-spacing: inherit; color: inherit; }
+.brand-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .brand-sens { position: absolute; left: 0; top: calc(100% + 6px); z-index: 1200; white-space: nowrap; padding: 0.25rem 0.6rem; border-radius: 6px; background: #fff; color: #1d4a2a; font-size: 0.8rem; font-weight: 600; font-style: italic; letter-spacing: 0; text-shadow: none; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25); opacity: 0; transform: translateY(-4px); pointer-events: none; transition: opacity 0.15s, transform 0.15s; }
-.brand-nom:hover .brand-sens, .brand-nom:focus .brand-sens { opacity: 1; transform: none; }
+.brand-nom.show .brand-sens { opacity: 1; transform: none; pointer-events: auto; cursor: default; }
+/* Pont invisible entre le nom et la bulle : la souris peut passer de l'un à l'autre sans la fermer */
+.brand-sens::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 8px; }
+/* Fichier sans application (index.html avant chargement) : bulle au survol seulement */
+.brand-nom:not(:has(.brand-btn)):hover .brand-sens { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { .brand-sens { transition: none; } }
 .brand p { margin: 0; font-size: 0.82rem; opacity: 0.8; }
 .header-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.5rem; }
+/* Rubriques du site, comme sur les pages statiques (RGAA 12.3) */
+.site-nav { display: flex; flex-wrap: wrap; gap: 0.1rem 0.9rem; margin-top: 0.25rem; font-size: 0.82rem; font-weight: 600; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
+.site-nav a { color: #fff; text-decoration: none; border-bottom: 2px solid transparent; padding: 0.1rem 0; }
+.site-nav a:hover { border-bottom-color: rgba(255, 255, 255, 0.75); }
+.site-nav a[aria-current] { border-bottom-color: #fff; }
+.site-nav a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 2px; }
+/* Lien « Passer les points de la carte » : visible seulement au focus du clavier */
+.skip-points:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip-points:focus { position: absolute; left: 0.5rem; top: 0.5rem; z-index: 1300; padding: 0.4rem 0.8rem; border-radius: 6px; background: #fff; color: var(--primary); font-weight: 600; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); outline: 2px solid var(--accent); outline-offset: 2px; }
+#apres-points:focus { outline: none; }
 .tribus-toggle {
   display: inline-flex; align-items: center; gap: 0.45rem;
   padding: 0.35rem 0.8rem 0.35rem 0.5rem; border-radius: 999px;
@@ -130,6 +145,7 @@ button { font: inherit; cursor: pointer; }
   border-color: #3d8150; background: #3d8150 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E") center / 14px no-repeat;
 }
 .calques-hint { margin: 0.5rem 0.4rem 0.1rem; font-size: 0.74rem; color: var(--muted); line-height: 1.35; }
+.calques-title-2 { margin-top: 0.8rem; padding-top: 0.6rem; border-top: 1px solid var(--line); }
 
 .app-map { position: relative; min-height: 0; }
 .app-status {
@@ -230,7 +246,9 @@ button { font: inherit; cursor: pointer; }
 @keyframes pin-out { to { opacity: 0; } }
 @keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
 @keyframes pulse { 0% { transform: scale(0.6); opacity: 0.8; } 100% { transform: scale(1.6); opacity: 0; } }
-.pin-tooltip { font-size: 0.8rem; }
+/* Réglage « Animations » arrêté (classe posée sur <html>, RGAA 13.8) : plus de pulsation */
+.motion-off .pin::after { animation: none; }
+.pin-tooltip { font-size: 0.8rem; pointer-events: auto; }
 .pin-tooltip span { color: var(--muted); }
 /* Étapes d'un chemin (ex. chemin du pardon, juillet 2004) */
 .leaflet-tooltip.chemin-label { padding: 1px 6px; font-size: 0.75rem; font-weight: 700; color: var(--primary); border-color: var(--line); }
@@ -360,11 +378,13 @@ button { font: inherit; cursor: pointer; }
   list-style: none; margin: 0.35rem 0 0; padding: 0; max-height: 45vh; overflow: auto;
   border-top: 1px solid #eee7da;
 }
-.search-results button {
+.search-results [role='option'] {
   display: block; width: 100%; text-align: left; padding: 0.4rem 0.5rem; border: 0; border-radius: 6px;
-  background: none; color: inherit;
+  background: none; color: inherit; cursor: pointer;
 }
-.search-results button.active { background: var(--sand); }
+.search-results [role='option'].active { background: var(--sand); }
+/* Option parcourue au clavier : liseré en plus du fond (le focus reste dans le champ) */
+.search-results [role='option'][aria-selected='true'] { box-shadow: inset 3px 0 0 var(--primary); }
 .search-results strong { display: block; font-size: 0.9rem; color: var(--ink); }
 .search-results small { display: block; font-size: 0.75rem; color: var(--muted); }
 .search-empty { margin: 0.4rem 0.3rem 0.1rem; font-size: 0.85rem; color: var(--muted); }
@@ -446,8 +466,10 @@ button { font: inherit; cursor: pointer; }
   display: grid; place-items: center;
   min-width: 8rem; height: 4.6rem; padding: 0 0.6rem;
   border: 0; border-radius: 12px;
-  background: none; color: var(--muted);
-  transform: scale(0.82); opacity: 0.6;
+  /* Années non choisies : plus petites et grises, mais lisibles (4,9:1 sur blanc, RGAA 3.2 ;
+     avant : opacité 0,6, soit 2,5:1). L'année choisie reste en évidence (case verte, plus grande). */
+  background: none; color: #66756a;
+  transform: scale(0.82);
   transition: transform 0.25s, opacity 0.25s, background 0.25s, color 0.25s, box-shadow 0.25s;
 }
 .yc-item:hover { opacity: 1; color: var(--ink); }
@@ -545,6 +567,13 @@ button { font: inherit; cursor: pointer; }
 .gallery-nav:disabled { opacity: 0; pointer-events: none; }
 .gallery-nav.prev { left: 0.6rem; }
 .gallery-nav.next { right: 0.6rem; }
+.gallery-pause {
+  position: absolute; left: 0.6rem; bottom: 0.6rem; width: 2rem; height: 2rem; border: 0; border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55); color: #fff; cursor: pointer; display: grid; place-items: center; padding: 0;
+}
+.gallery-pause svg { width: 14px; height: 14px; fill: currentColor; }
+.gallery-pause:hover { background: rgba(0, 0, 0, 0.75); }
+.gallery-pause:focus-visible, .gallery-nav:focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 4px var(--primary); }
 .gallery-count {
   position: absolute; right: 0.6rem; bottom: 0.6rem; padding: 0.1rem 0.5rem; border-radius: 999px;
   background: rgba(0, 0, 0, 0.5); color: #fff; font-size: 0.72rem;
@@ -608,6 +637,21 @@ button { font: inherit; cursor: pointer; }
   text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 2px #fff;
 }
 .leaflet-tooltip.aire-label::before { display: none; }
+/* Nom de l'aire / de la province : bouton qui ouvre la fiche (accès clavier), d'apparence inchangée */
+.aire-label-btn {
+  pointer-events: auto; /* le calque des noms laisse passer les clics, sauf sur ces boutons */
+  padding: 0 0.15rem; border: 0; border-radius: 3px; background: none;
+  font: inherit; color: inherit; letter-spacing: inherit; text-shadow: inherit; cursor: pointer;
+}
+.aire-label-btn:hover { text-decoration: underline; }
+.aire-label-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; background: rgba(255, 255, 255, 0.85); }
+/* Aire / province dans la fiche d'une commune : bouton à l'allure de lien */
+.meta-link {
+  padding: 0; border: 0; background: none; font: inherit; color: var(--primary);
+  text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
+}
+.meta-link:hover { text-decoration-thickness: 2px; }
+.meta-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
 .aire-communes { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .aire-communes button {
   border: 1px solid var(--line); background: var(--sand); color: var(--primary);
@@ -622,17 +666,19 @@ button { font: inherit; cursor: pointer; }
 @media (max-width: 760px) {
   .brand p { display: none; }
   .app-header { padding: 0.45rem 0.8rem calc(0.45rem + var(--wave) - 8px); }
-  .brand { flex: none; }
+  .brand { flex: 0 1 auto; min-width: 0; }
   .map-offmap { max-width: 170px; }
   .modal-frame { height: 220px; }
   .tribu-backdrop { align-items: flex-end; }
   .yc-item { min-width: 6.2rem; height: 3.8rem; }
   .yc-pick { padding: 0 0.5rem; }
-  .yc-pick span { display: none; }
+  /* Étiquette masquée visuellement mais toujours lue (le champ garde son nom accessible) */
+  .yc-pick > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .yc-pick input { font-size: 0.95rem; padding: 0.3rem; width: 5.6rem; }
   .yc-year { font-size: 1.5rem; }
   .yc-track > .yc-spacer { width: calc(50% - 3.1rem); }
   .header-actions { gap: 0.3rem; max-width: 70%; }
+  .site-nav { font-size: 0.75rem; gap: 0 0.6rem; margin-top: 0.15rem; }
   .header-actions .long { display: none; }
   .header-actions .short { display: inline; }
   .tribus-toggle { font-size: 0.75rem; padding: 0.2rem 0.6rem 0.2rem 0.4rem; }
@@ -668,6 +714,14 @@ button { font: inherit; cursor: pointer; }
 .propose-dialog .propose-trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
 .propose-note { margin: 0; color: var(--muted); font-size: 0.88rem; }
 .propose-error { margin: 0; color: #b91c1c; font-weight: 600; }
+/* Champs obligatoires et erreurs reliées aux champs (RGAA 11.10) */
+.propose-required-note { margin: 0; font-size: 0.85rem; color: var(--muted); }
+.req { color: #b91c1c; font-weight: 700; }
+.field-error { margin: -0.45rem 0 0; color: #b91c1c; font-size: 0.85rem; font-weight: 600; }
+.field-error::before { content: '⚠ '; }
+.propose-dialog [aria-invalid='true'] { border-color: #b91c1c !important; box-shadow: 0 0 0 1px #b91c1c; }
+.propose-source-error, .propose-link-error { grid-column: 1 / -1; margin: 0; }
+.propose-grid .field-error { margin: 0.3rem 0 0; }
 .propose-actions { display: flex; justify-content: flex-end; gap: 0.6rem; }
 .propose-actions button { padding: 0.55rem 1rem; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
 .propose-actions .propose-send { border-color: var(--primary); background: var(--primary); color: #fff; font-weight: 600; }
@@ -839,6 +893,9 @@ button.personnage-portrait:focus-visible { outline: 2px solid var(--accent); out
 .fonctions-list small { color: var(--muted); font-size: 0.72rem; }
 .fonctions-list small a { color: var(--primary); }
 /* Nom lié à sa page Wikipédia */
+/* Lien ouvrant un nouvel onglet : petite flèche visible, ignorée des lecteurs d'écran (le texte masqué
+   « nouvel onglet » du lien l'annonce déjà) */
+a[target='_blank']::after { content: '\2197'; content: '\2197' / ''; display: inline-block; margin-left: 0.15em; font-size: 0.8em; text-decoration: none; }
 .wiki-name { color: inherit; text-decoration: underline; text-decoration-color: rgba(29, 74, 42, 0.45); text-underline-offset: 2px; }
 .wiki-name:hover { color: var(--primary); text-decoration-color: currentColor; }
 .fonctions-empty { margin: 0.5rem 0 0; font-style: italic; }

@@ -65,7 +65,7 @@ const hasInfos = computed(() => !!(props.tribu.origines || props.tribu.evenement
         <h3>Sources et pour aller plus loin</h3>
         <ul>
           <li v-for="(s, i) in tribu.sources" :key="i">
-            <a v-if="s.url" :href="s.url" target="_blank" rel="noopener noreferrer">{{ s.label }}</a>
+            <a v-if="s.url" :href="s.url" target="_blank" rel="noopener noreferrer">{{ s.label }}<span class="visually-hidden"> (nouvel onglet)</span></a>
             <span v-else>{{ s.label }}</span>
           </li>
         </ul>

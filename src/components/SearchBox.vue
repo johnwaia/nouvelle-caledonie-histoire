@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
 
 /*
  * Moteur de recherche : on choisit de chercher parmi les tribus, les communes ou les événements,
@@ -22,8 +22,11 @@ const emit = defineEmits(['choose', 'clear'])
 const mode = ref('tribu')
 const query = ref('')
 const open = ref(false)
-const active = ref(0)
+// Option active (flèches) : -1 tant que l'utilisateur n'a pas parcouru la liste ; Entrée choisit alors
+// le premier résultat, mis en évidence (motif combobox « sélection automatique », RGAA 7.1).
+const active = ref(-1)
 const input = ref(null)
+const list = ref(null)
 
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 
@@ -65,7 +68,35 @@ const focusLabel = computed(() => {
   return `${kind} : ${item.nom}`
 })
 
-watch([query, mode], () => (active.value = 0))
+// Combobox (RGAA 7.1) : la liste reste dans la page (masquée quand elle est fermée), pour que
+// aria-controls désigne toujours un élément existant.
+const listOpen = computed(() => open.value && results.value.length > 0)
+const optionId = (i) => `search-opt-${i}`
+const highlighted = computed(() => (active.value < 0 ? 0 : active.value)) // mise en évidence visuelle
+const activeDescendant = computed(() => (listOpen.value && active.value >= 0 ? optionId(active.value) : undefined))
+watch(active, async (i) => {
+  if (i < 0) return
+  await nextTick()
+  list.value?.querySelector(`#${optionId(i)}`)?.scrollIntoView({ block: 'nearest' })
+})
+
+// Annonce du nombre de résultats (RGAA 7.5), après une courte pause dans la frappe pour ne pas
+// interrompre le lecteur d'écran à chaque lettre.
+const status = ref('')
+let statusTimer = 0
+watch([results, query, open], () => {
+  clearTimeout(statusTimer)
+  statusTimer = setTimeout(() => {
+    const n = results.value.length
+    if (!open.value || (!query.value && !n)) status.value = ''
+    else if (!n) status.value = 'Aucun résultat'
+    else
+      status.value = `${n === 30 ? '30 premiers résultats' : n > 1 ? `${n} résultats` : '1 résultat'} : flèches haut et bas pour parcourir, Entrée pour choisir`
+  }, 500)
+})
+onBeforeUnmount(() => clearTimeout(statusTimer))
+
+watch([query, mode], () => (active.value = -1))
 watch(mode, () => {
   query.value = ''
   open.value = true
@@ -73,6 +104,8 @@ watch(mode, () => {
 })
 
 function choose(it) {
+  clearTimeout(statusTimer)
+  status.value = ''
   if (!it) return
   emit('choose', { type: mode.value, id: it.id })
   query.value = ''
@@ -81,15 +114,19 @@ function choose(it) {
 }
 function onKeydown(e) {
   if (e.key === 'ArrowDown') {
-    open.value = true
-    active.value = Math.min(results.value.length - 1, active.value + 1)
+    if (!listOpen.value) open.value = true
+    else active.value = Math.min(results.value.length - 1, active.value + 1)
   } else if (e.key === 'ArrowUp') {
-    active.value = Math.max(0, active.value - 1)
+    if (listOpen.value) active.value = Math.max(0, active.value - 1)
   } else if (e.key === 'Enter') {
-    choose(results.value[active.value])
+    if (!listOpen.value) return
+    choose(results.value[highlighted.value])
   } else if (e.key === 'Escape') {
-    open.value = false
-    input.value?.blur()
+    // Échap ferme la liste ; liste déjà fermée : vide le champ. Le focus reste dans le champ.
+    if (listOpen.value) open.value = false
+    else if (query.value) query.value = ''
+    else return
+    active.value = -1
   } else return
   e.preventDefault()
   e.stopPropagation()
@@ -110,14 +147,21 @@ const onBlur = () => setTimeout(() => (open.value = false), 150)
     </fieldset>
 
     <div class="search-field">
+      <!-- Vraie étiquette (RGAA 11.1) : masquée visuellement, l'onglet choisi et le texte indicatif
+           (« Rechercher une tribu… », même début que l'étiquette) en tiennent lieu à l'écran. -->
+      <label for="search-input" class="visually-hidden">{{ LABELS[mode] }}</label>
       <span class="search-icon" aria-hidden="true">⌕</span>
       <input
+        id="search-input"
         ref="input"
         v-model="query"
         type="search"
+        role="combobox"
         :placeholder="PLACEHOLDERS[mode]()"
-        :aria-label="LABELS[mode]"
+        aria-autocomplete="list"
         aria-controls="search-results"
+        :aria-expanded="listOpen"
+        :aria-activedescendant="activeDescendant"
         autocomplete="off"
         @focus="open = true"
         @input="open = true"
@@ -126,23 +170,26 @@ const onBlur = () => setTimeout(() => (open.value = false), 150)
       />
     </div>
 
-    <!-- Résultats : une liste de boutons (flèches + Entrée depuis le champ, ou clic) -->
-    <ul v-if="open && results.length" id="search-results" class="search-results">
-      <li v-for="(it, i) in results" :key="it.id">
-        <button
-          type="button"
-          tabindex="-1"
-          :class="{ active: i === active }"
-          :aria-current="i === active ? 'true' : undefined"
-          @mousedown.prevent="choose(it)"
-          @mouseenter="active = i"
-        >
-          <strong>{{ it.label }}</strong>
-          <small v-if="it.sub">{{ it.sub }}</small>
-        </button>
+    <!-- Résultats : liste d'options (combobox). Le focus reste dans le champ ; les flèches déplacent
+         l'option active (aria-activedescendant), Entrée choisit, Échap ferme ; ou clic sur une option. -->
+    <ul v-show="listOpen" id="search-results" ref="list" class="search-results" role="listbox" :aria-label="`Résultats : ${LABELS[mode].replace('Rechercher ', '')}`">
+      <li
+        v-for="(it, i) in results"
+        :id="optionId(i)"
+        :key="it.id"
+        role="option"
+        :aria-selected="i === active"
+        :class="{ active: i === highlighted }"
+        @mousedown.prevent="choose(it)"
+        @mouseenter="active = i"
+      >
+        <strong>{{ it.label }}</strong>
+        <small v-if="it.sub">{{ it.sub }}</small>
       </li>
     </ul>
-    <p v-else-if="open && query && !results.length" class="search-empty">Aucun résultat</p>
+    <p v-if="open && query && !results.length" class="search-empty" aria-hidden="true">Aucun résultat</p>
+    <!-- Nombre de résultats, lu par les lecteurs d'écran (le texte visible ci-dessus n'est pas répété) -->
+    <p class="visually-hidden" role="status">{{ status }}</p>
 
     <div v-if="focusLabel" class="search-focus">
       <span>Affiché : <strong>{{ focusLabel }}</strong></span>

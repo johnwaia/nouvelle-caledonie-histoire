@@ -13,7 +13,7 @@ defineProps({
       <img :src="image.url" :alt="image.alt || alt" loading="lazy" />
     </div>
     <figcaption v-if="image.credit">
-      <a v-if="image.source" :href="image.source" target="_blank" rel="noopener noreferrer">{{ image.credit }}</a>
+      <a v-if="image.source" :href="image.source" target="_blank" rel="noopener noreferrer">{{ image.credit }}<span class="visually-hidden"> (nouvel onglet)</span></a>
       <template v-else>{{ image.credit }}</template>
     </figcaption>
   </figure>

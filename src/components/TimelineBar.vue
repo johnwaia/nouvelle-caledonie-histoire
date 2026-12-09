@@ -86,7 +86,16 @@ function centerActive(behavior = 'smooth') {
   el.scrollTo({ left, behavior })
 }
 
-watch(() => props.selectedYear, () => nextTick(() => centerActive()))
+// Une seule année dans l'ordre de tabulation (RGAA 12.8) : les flèches changent d'année, et le
+// focus suit l'année choisie s'il était sur la frise.
+watch(
+  () => props.selectedYear,
+  () =>
+    nextTick(() => {
+      centerActive()
+      if (document.activeElement?.classList.contains('yc-item')) track.value?.querySelector('.yc-item.active')?.focus({ preventScroll: true })
+    }),
+)
 watch(() => props.years, () => nextTick(() => centerActive('auto')))
 
 // Quand le défilement s'arrête, l'année au centre devient l'année sélectionnée.
@@ -179,9 +188,10 @@ onBeforeUnmount(() => {
 <template>
   <section id="frise" class="timeline" aria-label="Frise chronologique" tabindex="-1">
     <div class="yc">
-      <label class="yc-pick">
-        <span>Aller à l'année</span>
+      <div class="yc-pick">
+        <label for="yc-input">Aller à l'année</label>
         <input
+          id="yc-input"
           type="text"
           inputmode="numeric"
           enterkeyhint="go"
@@ -200,8 +210,9 @@ onBeforeUnmount(() => {
         <datalist id="yc-years">
           <option v-for="y in years" :key="y.year" :value="yearLabel(y.year)"></option>
         </datalist>
-        <output v-if="hint" class="yc-hint" aria-live="polite">{{ hint }}</output>
-      </label>
+        <output v-if="hint" class="yc-hint" for="yc-input" aria-live="polite">{{ hint }}</output>
+      </div>
+      <p id="yc-help" class="visually-hidden">Flèches gauche et droite, Début et Fin : changer d'année.</p>
       <button class="yc-arrow" title="Année précédente (←)" aria-label="Année précédente" :disabled="index <= 0" @click="step(-1)">‹</button>
       <ol
         ref="track"
@@ -221,6 +232,8 @@ onBeforeUnmount(() => {
             :class="{ active: y.year === selectedYear }"
             :aria-current="y.year === selectedYear ? 'true' : undefined"
             :aria-label="yearLabel(y.year)"
+            :tabindex="y.year === selectedYear ? 0 : -1"
+            aria-describedby="yc-help"
             @click="onItemClick(y.year)"
           >
             <span class="yc-year">{{ y.year < 0 ? -y.year : yearLabel(y.year) }}<small v-if="y.year < 0">av. J.-C.</small></span>

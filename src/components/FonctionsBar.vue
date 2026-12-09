@@ -88,7 +88,7 @@ onBeforeUnmount(() => {
       <ul v-if="holders.length" class="fonctions-list">
         <li v-for="(m, i) in holders" :key="i">
           <strong>
-            <a v-if="m.wikipedia" class="wiki-name" :href="m.wikipedia" target="_blank" rel="noopener" title="Page Wikipédia">{{ m.nom }}</a>
+            <a v-if="m.wikipedia" class="wiki-name" :href="m.wikipedia" target="_blank" rel="noopener" :title="`Wikipédia — ${m.nom} (nouvel onglet)`">{{ m.nom }}<span class="visually-hidden"> (Wikipédia, nouvel onglet)</span></a>
             <template v-else>{{ m.nom }}</template>
           </strong>
           <span v-if="m.precision">{{ m.precision }}</span>
@@ -96,7 +96,7 @@ onBeforeUnmount(() => {
             {{ period(m) }}
             <template v-if="m.page"> · Leblic p. {{ m.page }}</template>
             <template v-else-if="m.source">
-              · <a v-if="m.url" :href="m.url" target="_blank" rel="noopener">{{ m.source }}</a><template v-else>{{ m.source }}</template>
+              · <a v-if="m.url" :href="m.url" target="_blank" rel="noopener">{{ m.source }}<span class="visually-hidden"> (nouvel onglet)</span></a><template v-else>{{ m.source }}</template>
             </template>
           </small>
         </li>
@@ -104,7 +104,7 @@ onBeforeUnmount(() => {
       <p v-else class="fonctions-empty">Les sources consultées ne nomment pas de titulaire pour cette année.</p>
     </section>
     <p class="fonctions-source">
-      Jusqu'en 2018 : <a :href="SOURCE_URL" target="_blank" rel="noopener">{{ SOURCE }}</a>. Ensuite : source indiquée pour chaque titulaire.
+      Jusqu'en 2018 : <a :href="SOURCE_URL" target="_blank" rel="noopener">{{ SOURCE }}<span class="visually-hidden"> (nouvel onglet)</span></a>. Ensuite : source indiquée pour chaque titulaire.
     </p>
   </aside>
 </template>

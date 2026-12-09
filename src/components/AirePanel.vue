@@ -55,7 +55,7 @@ onMounted(() => closeBtn.value?.focus())
           <li>Contours : Gouvernement de la Nouvelle-Calédonie (Géorep), Licence Ouverte</li>
           <li>
             <a href="https://fr.wikipedia.org/w/index.php?search=Aires+coutumi%C3%A8res+de+Nouvelle-Cal%C3%A9donie" target="_blank" rel="noopener noreferrer">
-              Aires coutumières de Nouvelle-Calédonie (Wikipédia)
+              Aires coutumières de Nouvelle-Calédonie (Wikipédia)<span class="visually-hidden"> (nouvel onglet)</span>
             </a>
           </li>
         </ul>

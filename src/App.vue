@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import MapView from './components/MapView.vue'
 import TimelineBar from './components/TimelineBar.vue'
 import EventModal from './components/EventModal.vue'
@@ -15,8 +15,9 @@ import MapLegend from './components/MapLegend.vue'
 import FonctionsBar from './components/FonctionsBar.vue'
 import PopulationBar from './components/PopulationBar.vue'
 import MapLayersMenu from './components/MapLayersMenu.vue'
+import { animationsOn, reducedBySystem } from './utils/motion.js'
 import { loadDatabase } from './db/client'
-import { parseDate, toDecimal, formatEventDate } from './utils/dates'
+import { parseDate, toDecimal, formatEventDate, yearLabel } from './utils/dates'
 
 // Les images de la base sont publiées comme des fichiers du site (« images/evenements/… »).
 const resolveUrl = (u) => (/^https?:\/\//.test(u) ? u : import.meta.env.BASE_URL + u.replace(/^\//, ''))
@@ -38,6 +39,14 @@ const showHeaderVideo =
   typeof window !== 'undefined' &&
   !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches &&
   !navigator.connection?.saveData
+// Réglage « Animations » (RGAA 13.8) : la vidéo s'arrête sur l'image en cours, et reprend.
+const headerVideoEl = ref(null)
+watch(animationsOn, (on) => {
+  const v = headerVideoEl.value
+  if (!v) return
+  if (on) v.play().catch(() => {})
+  else v.pause()
+})
 const selectedId = ref(null)
 const tribus = ref([])
 const selectedTribuId = ref(null)
@@ -242,6 +251,20 @@ function selectProvince(id) {
   clearSelections()
   selectedProvinceId.value = id
 }
+// Fiche d'une commune : ses boutons « aire » et « province » ouvrent la fiche correspondante
+// (en affichant la couche sur la carte, comme un clic sur la zone).
+const aireIdOf = (commune) => aireList.value.find((a) => plainName(a.nom) === plainName(commune.aire))?.id || null
+const provinceIdOf = (commune) => provinceList.value.find((p) => p.cle === commune.province)?.id || null
+function openAire(id) {
+  showProvinces.value = false
+  showAires.value = true
+  selectAire(id)
+}
+function openProvince(id) {
+  showAires.value = false
+  showProvinces.value = true
+  selectProvince(id)
+}
 watch(showAires, (v) => {
   if (!v) selectedAireId.value = null
 })
@@ -407,6 +430,91 @@ function closePanels() {
 const placePanelOpen = computed(
   () => !!(selectedTribu.value || selectedCommune.value || selectedAire.value || selectedProvince.value),
 )
+/* ---------- Fiches modales (RGAA 7.1, 12.8) ---------- */
+// Une fiche ouverte (événement, tribu, commune, aire, province) est modale : le reste de la page
+// devient inerte (attribut inert), Tab / Maj+Tab tournent dans la fiche, et à la fermeture
+// le focus revient sur l'élément qui l'a ouverte (marqueur, bouton, résultat de recherche…).
+const modalOpen = computed(() => !!(selected.value || placePanelOpen.value))
+const inertWhenModal = computed(() => (modalOpen.value ? true : undefined)) // undefined : attribut retiré
+let triggerEl = null
+let triggerKey = null // data-focus-key : retrouver un élément redessiné (marqueurs, noms des aires / provinces)
+// Dernier élément focalisé hors des fiches : la recherche, par exemple, retire le focus de son champ
+// juste avant d'ouvrir la fiche ; c'est alors lui, l'élément déclencheur.
+let lastFocused = null
+const FICHES = '.modal-backdrop, .tribu-backdrop'
+function onFocusIn(e) {
+  if (!e.target.closest?.(FICHES)) lastFocused = e.target
+}
+const isFocusable = (el) => el?.isConnected && el.getClientRects().length > 0 && !el.closest('[inert]')
+// Élément de la carte en train de disparaître (Leaflet retire les étiquettes et les points après un fondu)
+const isFading = (el) => el.matches('.pin-leaving') || el.closest('.leaflet-tooltip')?.style.opacity === '0'
+function restoreFocus() {
+  // La clé d'abord : la carte a pu redessiner l'élément ; on prend le plus récent (le dernier dans la page).
+  const byKey = triggerKey
+    ? [...document.querySelectorAll(`[data-focus-key="${CSS.escape(triggerKey)}"]`)].filter((el) => isFocusable(el) && !isFading(el)).at(-1)
+    : null
+  const target =
+    byKey ||
+    (isFocusable(triggerEl) && !isFading(triggerEl) && triggerEl) ||
+    document.getElementById('carte') // repli : la carte (élément d'origine retiré, ex. changement d'année)
+  target?.focus({ preventScroll: true })
+  triggerEl = triggerKey = null
+}
+// flush 'pre' : lu avant l'affichage de la fiche, document.activeElement est encore l'élément déclencheur.
+watch(modalOpen, async (open, wasOpen) => {
+  if (open && !wasOpen) {
+    const el = document.activeElement
+    triggerEl = el && el !== document.body && !el.closest(FICHES) ? el : lastFocused
+    triggerKey = triggerEl?.dataset?.focusKey || null
+  } else if (!open && wasOpen) {
+    // La page n'est plus inerte ; on attend aussi que la carte ait redessiné ses couches
+    // (les noms des aires / provinces sont recréés à la fermeture de leur fiche).
+    await nextTick()
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r)))
+    if (!modalOpen.value) restoreFocus()
+  }
+})
+const FOCUSABLE = ['a[href]', 'button', 'input:not([type="hidden"])', 'select', 'textarea', 'summary', '[tabindex]']
+  .map((sel) => `${sel}:not([disabled]):not([tabindex="-1"])`)
+  .join(', ')
+function trapTab(e) {
+  if (e.key !== 'Tab' || !modalOpen.value) return false
+  const box = document.querySelector('.modal-backdrop > dialog, .tribu-backdrop > dialog')
+  if (!box) return false
+  const items = [...box.querySelectorAll(FOCUSABLE)].filter(isFocusable)
+  const active = document.activeElement
+  const outside = !box.contains(active)
+  if (!items.length) {
+    e.preventDefault()
+    box.focus()
+  } else if (e.shiftKey && (outside || active === box || active === items[0])) {
+    e.preventDefault()
+    items.at(-1).focus()
+  } else if (!e.shiftKey && (outside || active === items.at(-1))) {
+    e.preventDefault()
+    items[0].focus()
+  }
+  return true
+}
+
+/* ---------- Annonce du changement d'année (RGAA 7.5) ---------- */
+// Zone de statut hors des parties rendues inertes : annonce l'année (et le mois) choisis et le nombre
+// d'événements sur la carte, après une courte pause (plusieurs années parcourues vite = une seule annonce).
+// Pas d'annonce pendant qu'une fiche est ouverte : son titre change déjà (flèches dans la fiche).
+const MONTH_FULL = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
+const yearStatus = ref('')
+let yearStatusTimer = 0
+watch([selectedYear, selectedMonth], ([year, month], [prevYear]) => {
+  clearTimeout(yearStatusTimer)
+  if (prevYear == null || year == null) return // premier affichage : pas d'annonce
+  yearStatusTimer = setTimeout(() => {
+    if (modalOpen.value) return
+    const n = visibleEvents.value.length
+    const when = month ? `${MONTH_FULL[month - 1]} ${yearLabel(year)}` : months.value.length ? `${yearLabel(year)}, autres mois` : yearLabel(year)
+    yearStatus.value = `${when} : ${n ? `${n} événement${n > 1 ? 's' : ''}` : 'aucun événement'} sur la carte`
+  }, 600)
+})
+
 // Flèches : année précédente / suivante (sauf dans un champ ou sur la carte, où Leaflet les utilise).
 const YEAR_KEYS = { ArrowLeft: -1, ArrowRight: 1, Home: -Infinity, End: Infinity }
 function onYearKey(e) {
@@ -419,7 +527,55 @@ function onYearKey(e) {
 // Dans une fiche d'événement : Échap ferme, les flèches passent à l'événement voisin.
 const EVENT_KEYS = { Escape: () => close(), ArrowLeft: () => go(-1), ArrowRight: () => go(1) }
 
+/* ---------- Traduction de « CI ROIKO » (infobulle) ---------- */
+// Affichée au survol (bulle comprise) ou au focus ; un clic la fixe ; Échap la masque jusqu'au
+// prochain survol ou focus.
+const brandHovered = ref(false)
+const brandFocused = ref(false)
+const brandPinned = ref(false)
+const brandDismissed = ref(false)
+const brandTip = computed(() => !brandDismissed.value && (brandHovered.value || brandFocused.value || brandPinned.value))
+// Délai de grâce à la sortie : la souris peut passer du nom à la bulle sans la fermer.
+let brandLeaveTimer = 0
+function brandHover(on) {
+  clearTimeout(brandLeaveTimer)
+  if (on) {
+    if (!brandHovered.value) brandDismissed.value = false
+    brandHovered.value = true
+  } else brandLeaveTimer = setTimeout(() => (brandHovered.value = false), 300)
+}
+function brandFocus(on) {
+  brandFocused.value = on
+  if (on) brandDismissed.value = false
+  else brandPinned.value = false
+}
+function brandClick() {
+  brandPinned.value = !brandPinned.value
+  brandDismissed.value = !brandPinned.value
+}
+function brandEscape(e) {
+  if (!brandTip.value) return
+  e.stopPropagation()
+  brandPinned.value = false
+  brandDismissed.value = true
+}
+function onBrandPointer(e) {
+  if (brandPinned.value && !e.target.closest?.('.brand-nom')) brandPinned.value = false
+}
+function onBrandEscape(e) {
+  // Échap ferme aussi la bulle quand elle n'est que survolée (focus ailleurs).
+  if (e.key === 'Escape' && brandHovered.value && !brandFocused.value) brandDismissed.value = true
+}
+
+// Lien « Passer les points de la carte » : focus juste après la carte (recherche, mois…).
+const afterPointsEl = ref(null)
+function skipPoints() {
+  afterPointsEl.value?.focus()
+}
+
 function onKey(e) {
+  onBrandEscape(e)
+  if (trapTab(e)) return
   if (placePanelOpen.value) {
     if (e.key === 'Escape') closePanels()
   } else if (selected.value) {
@@ -435,30 +591,55 @@ onMounted(async () => {
   readHash()
   window.addEventListener('hashchange', readHash)
   window.addEventListener('keydown', onKey)
+  document.addEventListener('focusin', onFocusIn)
+  document.addEventListener('pointerdown', onBrandPointer)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('hashchange', readHash)
   window.removeEventListener('keydown', onKey)
+  document.removeEventListener('focusin', onFocusIn)
+  document.removeEventListener('pointerdown', onBrandPointer)
+  clearTimeout(yearStatusTimer)
 })
 </script>
 
 <template>
   <div class="app">
     <!-- Liens d'évitement (RGAA 12.7) : visibles seulement quand ils reçoivent le focus du clavier -->
-    <nav class="skip-links" aria-label="Accès rapide">
+    <nav class="skip-links" aria-label="Accès rapide" :inert="inertWhenModal">
       <a href="#carte">Aller à la carte</a>
       <a href="#frise">Aller à la frise chronologique</a>
     </nav>
-    <header class="app-header">
+    <header class="app-header" :inert="inertWhenModal">
       <div class="header-bg" aria-hidden="true">
-        <video v-if="showHeaderVideo" :src="headerVideo" autoplay muted loop playsinline preload="auto" disablepictureinpicture></video>
+        <video v-if="showHeaderVideo" ref="headerVideoEl" :src="headerVideo" :autoplay="animationsOn" muted loop playsinline preload="auto" disablepictureinpicture></video>
       </div>
       <div class="brand">
-        <h1><span class="brand-nom" tabindex="0">CI ROIKO<em class="brand-sens"> toujours vivant</em></span></h1>
+        <!-- Traduction de « CI ROIKO » : infobulle au survol ou au focus, qu'on peut survoler et fermer avec Échap (RGAA 10.13) -->
+        <h1>
+          <span class="brand-nom" :class="{ show: brandTip }" @mouseenter="brandHover(true)" @mouseleave="brandHover(false)">
+            <button type="button" class="brand-btn" aria-describedby="brand-sens" @focus="brandFocus(true)" @blur="brandFocus(false)" @click="brandClick" @keydown.esc="brandEscape">CI ROIKO</button><em id="brand-sens" class="brand-sens" role="tooltip"> toujours vivant</em>
+          </span>
+        </h1>
         <p>Une histoire en carte, des premiers peuplements à aujourd'hui</p>
+        <!-- Mêmes rubriques que les pages statiques (RGAA 12.3) -->
+        <nav class="site-nav" aria-label="Navigation principale">
+          <a href="./" aria-current="page">Carte</a>
+          <a href="./evenements/">Chronologie</a>
+          <a href="./communes/">Communes et tribus</a>
+          <a href="./personnages/">Personnages</a>
+          <a href="./accessibilite/">Accessibilité</a>
+        </nav>
       </div>
       <div class="header-actions">
-        <MapLayersMenu :items="mapLayers" :case-icon="caseIcon" @toggle="toggleLayer" />
+        <MapLayersMenu
+          :items="mapLayers"
+          :case-icon="caseIcon"
+          :motion="animationsOn"
+          :motion-locked="reducedBySystem"
+          @toggle="toggleLayer"
+          @toggle-motion="animationsOn = !animationsOn"
+        />
         <button
           class="tribus-toggle"
           :class="{ on: showLegend }"
@@ -508,7 +689,9 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <main id="carte" tabindex="-1" class="app-map" :class="{ 'has-months': months.length && !placesShown }">
+    <main id="carte" tabindex="-1" class="app-map" :inert="inertWhenModal" :class="{ 'has-months': months.length && !placesShown }">
+      <!-- Les points de la carte forment une longue suite de tabulations : ce lien permet de les sauter (RGAA 12.7) -->
+      <a class="skip-points" href="#apres-points" @click.prevent="skipPoints">Passer les points de la carte</a>
       <MapView
         :events="mapEvents"
         :categories="categories"
@@ -531,6 +714,7 @@ onBeforeUnmount(() => {
         @select-province="selectProvince"
         @zoomed="mapZoomed = $event"
       />
+      <span id="apres-points" ref="afterPointsEl" tabindex="-1"></span>
       <!-- Année chargée : un mois à la fois -->
       <nav v-if="months.length && !placesShown" class="month-bar" aria-label="Mois de l'année">
         <button
@@ -572,10 +756,14 @@ onBeforeUnmount(() => {
 
     <TimelineBar
       v-if="!loading && !error"
+      :inert="inertWhenModal"
       :years="years"
       :selected-year="selectedYear"
       @select-year="selectedYear = $event"
     />
+
+    <!-- Année choisie et nombre d'événements : annoncés par les lecteurs d'écran (hors des zones inertes) -->
+    <p class="visually-hidden" role="status">{{ yearStatus }}</p>
 
     <EventModal
       v-if="selected"
@@ -598,8 +786,12 @@ onBeforeUnmount(() => {
       :key="selectedCommune.id"
       :commune="selectedCommune"
       :tribus="tribusOfCommune(selectedCommune)"
+      :aire-id="aireIdOf(selectedCommune)"
+      :province-id="provinceIdOf(selectedCommune)"
       @close="selectedCommuneId = null"
       @select-tribu="openTribu"
+      @select-aire="openAire"
+      @select-province="openProvince"
     />
 
     <AirePanel

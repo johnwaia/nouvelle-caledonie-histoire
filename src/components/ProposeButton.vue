@@ -3,6 +3,7 @@ import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { PROPOSAL_FIELDS, TYPE_LABELS, cleanProposal, fieldValue } from '../db/proposals'
 import { DEMANDES_URL as API, sendDemande } from '../utils/demandes'
 import { readDraft, removeDraft, writeDraft } from '../utils/storage'
+import { isWebLink, useFieldErrors } from '../utils/fieldErrors'
 
 /*
  * Boutons « Ajouter » et « Modifier » d'une fiche, et leur formulaire.
@@ -24,6 +25,10 @@ const sent = ref('') // 'sent' ou 'queued'
 const restored = ref(false) // formulaire rempli avec un brouillon
 const error = ref('')
 const form = reactive({})
+const formEl = ref(null)
+const err = useFieldErrors()
+const REQUIRED = 'Ce champ est obligatoire.'
+const LINK = 'Le lien doit commencer par https:// (ou http://).'
 
 function reset() {
   Object.assign(form, {
@@ -39,6 +44,7 @@ function reset() {
   })
   sent.value = ''
   error.value = ''
+  err.reset()
 }
 /* Le brouillon est enregistré à chaque modification, jusqu'à l'envoi. */
 const draftId = computed(() => `${props.type}:${props.item.id}`)
@@ -103,8 +109,33 @@ function buildProposal() {
     sourceEdits: form.sources.filter(isSourceChanged).map((s) => (s.removed ? { before: s.before } : { before: s.before, after: { label: s.label, url: s.url } })),
   }
 }
+// Vérification avant envoi (RGAA 11.10) : chaque erreur est reliée à son champ.
+function validate() {
+  err.reset()
+  if (form.action === 'ajout') {
+    const text = form.text.trim()
+    if (!text) err.add('text', 'Informations à ajouter', REQUIRED)
+    else if (text.length < 10) err.add('text', 'Informations à ajouter', 'Écrivez au moins 10 caractères.')
+  } else {
+    for (const [key, f] of Object.entries(fields)) {
+      if (f.required && !form.values[key].trim()) err.add(`values-${key}`, f.label, REQUIRED)
+    }
+    form.sources.forEach((s, i) => {
+      if (s.removed) return
+      if (!s.label.trim()) err.add(`src-label-${i}`, `Source ${i + 1} : titre`, REQUIRED)
+      if (s.url.trim() && !isWebLink(s.url.trim())) err.add(`src-url-${i}`, `Source ${i + 1} : lien`, LINK)
+    })
+  }
+  if (form.source.url.trim() && !isWebLink(form.source.url.trim())) err.add('source-url', 'Lien de la source', LINK)
+  return !err.count()
+}
 async function submit() {
   error.value = ''
+  if (!validate()) {
+    error.value = err.summary()
+    err.focusFirst(formEl.value)
+    return
+  }
   sending.value = true
   try {
     const result = await sendDemande(cleanProposal(buildProposal()), form.website)
@@ -150,9 +181,10 @@ async function submit() {
           <div class="propose-actions"><button type="button" class="propose-send" autofocus @click="close">Fermer</button></div>
         </div>
 
-        <form v-else @submit.prevent="submit">
+        <form v-else ref="formEl" novalidate @submit.prevent="submit" @input="err.clearFrom">
           <p class="propose-kicker">{{ ACTIONS[form.action] }}</p>
           <h2 id="propose-title">{{ TYPE_LABELS[type] }} : {{ name }}</h2>
+          <p class="propose-required-note">Les champs marqués d'un astérisque (<span class="req" aria-hidden="true">*</span>) sont obligatoires.</p>
           <p v-if="restored" class="propose-draft">
             Votre brouillon a été retrouvé. <button type="button" @click="startOver">Repartir de zéro</button>
           </p>
@@ -163,25 +195,31 @@ async function submit() {
               <input v-model="form.date" maxlength="40" placeholder="ex. 1917" />
             </label>
             <label>
-              Informations à ajouter
-              <textarea v-model="form.text" rows="6" maxlength="8000" required></textarea>
+              Informations à ajouter <span class="req" aria-hidden="true">*</span>
+              <textarea v-model="form.text" data-field="text" v-bind="err.attrs('text')" rows="6" maxlength="8000" required></textarea>
             </label>
+            <p v-if="err.errors.text" :id="err.msgId('text')" class="field-error">{{ err.errors.text }}</p>
           </template>
           <template v-else>
-            <label v-for="(f, key) in fields" :key="key">
-              {{ f.label }}
-              <textarea v-if="f.long" v-model="form.values[key]" rows="7" maxlength="8000" :required="f.required"></textarea>
-              <input v-else v-model="form.values[key]" maxlength="300" :required="f.required" />
-            </label>
+            <template v-for="(f, key) in fields" :key="key">
+              <label>
+                {{ f.label }} <span v-if="f.required" class="req" aria-hidden="true">*</span>
+                <textarea v-if="f.long" v-model="form.values[key]" :data-field="`values-${key}`" v-bind="err.attrs(`values-${key}`)" rows="7" maxlength="8000" :required="f.required"></textarea>
+                <input v-else v-model="form.values[key]" :data-field="`values-${key}`" v-bind="err.attrs(`values-${key}`)" maxlength="300" :required="f.required" />
+              </label>
+              <p v-if="err.errors[`values-${key}`]" :id="err.msgId(`values-${key}`)" class="field-error">{{ err.errors[`values-${key}`] }}</p>
+            </template>
 
             <fieldset v-if="form.sources.length">
-              <legend>Sources actuelles</legend>
+              <legend>Sources actuelles <small>(titre obligatoire <span class="req" aria-hidden="true">*</span>)</small></legend>
               <div v-for="(s, i) in form.sources" :key="i" class="propose-source" :class="{ removed: s.removed }">
-                <input v-model="s.label" maxlength="400" required :disabled="s.removed" :aria-label="`Source ${i + 1} : titre`" />
-                <input v-model="s.url" type="url" maxlength="1000" placeholder="https://…" :disabled="s.removed" :aria-label="`Source ${i + 1} : lien`" />
+                <input v-model="s.label" :data-field="`src-label-${i}`" v-bind="err.attrs(`src-label-${i}`)" maxlength="400" required :disabled="s.removed" :aria-label="`Source ${i + 1} : titre`" />
+                <input v-model="s.url" :data-field="`src-url-${i}`" v-bind="err.attrs(`src-url-${i}`)" type="url" maxlength="1000" placeholder="https://…" :disabled="s.removed" :aria-label="`Source ${i + 1} : lien`" />
                 <button type="button" :aria-label="`${s.removed ? 'Rétablir' : 'Supprimer'} la source ${i + 1}`" @click="s.removed = !s.removed">
                   {{ s.removed ? 'Rétablir' : 'Supprimer' }}
                 </button>
+                <p v-if="err.errors[`src-label-${i}`]" :id="err.msgId(`src-label-${i}`)" class="field-error propose-source-error">{{ err.errors[`src-label-${i}`] }}</p>
+                <p v-if="err.errors[`src-url-${i}`]" :id="err.msgId(`src-url-${i}`)" class="field-error propose-source-error">{{ err.errors[`src-url-${i}`] }}</p>
               </div>
             </fieldset>
           </template>
@@ -189,12 +227,13 @@ async function submit() {
           <fieldset>
             <legend>{{ form.action === 'ajout' ? 'Source' : 'Nouvelle source' }} <small>(recommandée)</small></legend>
             <label>Titre ou nom <input v-model="form.source.label" maxlength="400" placeholder="livre, article, personne…" /></label>
-            <label>Lien <input v-model="form.source.url" type="url" maxlength="1000" placeholder="https://…" /></label>
+            <label>Lien <input v-model="form.source.url" data-field="source-url" v-bind="err.attrs('source-url')" type="url" maxlength="1000" placeholder="https://…" /></label>
+            <p v-if="err.errors['source-url']" :id="err.msgId('source-url')" class="field-error">{{ err.errors['source-url'] }}</p>
           </fieldset>
           <label>Message à l'administration <small>(facultatif)</small><textarea v-model="form.comment" rows="2" maxlength="2000"></textarea></label>
           <label>
             Votre nom ou contact <small>(facultatif, visible seulement par l'administration)</small>
-            <input v-model="form.author" maxlength="200" />
+            <input v-model="form.author" maxlength="200" autocomplete="name" />
           </label>
           <!-- Champ piège : invisible, seuls les robots le remplissent -->
           <label for="propose-website" class="propose-trap" aria-hidden="true">

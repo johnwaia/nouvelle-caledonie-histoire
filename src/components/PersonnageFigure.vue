@@ -60,14 +60,15 @@ onBeforeUnmount(() => {
         type="button"
         class="personnage-portrait"
         :aria-expanded="open"
-        :title="open ? 'Masquer la biographie' : 'Afficher la biographie'"
+        :aria-label="`${open ? 'Masquer' : 'Afficher'} la biographie de ${personnage.nom}`"
+        :title="`${open ? 'Masquer' : 'Afficher'} la biographie de ${personnage.nom}`"
         @click="open = !open"
       >
-        <img :src="personnage.image" :alt="personnage.nom" :style="{ '--echelle': personnage.echelle || 1 }" />
+        <img :src="personnage.image" alt="" :style="{ '--echelle': personnage.echelle || 1 }" />
       </button>
       <figcaption>
         <strong>
-          <a v-if="personnage.wikipedia" class="wiki-name" :href="personnage.wikipedia" target="_blank" rel="noopener" title="Page Wikipédia">{{ personnage.nom }}</a>
+          <a v-if="personnage.wikipedia" class="wiki-name" :href="personnage.wikipedia" target="_blank" rel="noopener" :title="`Wikipédia — ${personnage.nom} (nouvel onglet)`">{{ personnage.nom }}<span class="visually-hidden"> (Wikipédia, nouvel onglet)</span></a>
           <template v-else>{{ personnage.nom }}</template>
         </strong>
         <template v-if="open">

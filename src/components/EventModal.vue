@@ -4,6 +4,7 @@ import CategoryIcon from './CategoryIcon.vue'
 import ProposeButton from './ProposeButton.vue'
 import { cssUrl } from '../utils/text.js'
 import { eventPath } from '../utils/pages.js'
+import { animationsOn, logoSrc } from '../utils/motion.js'
 
 const props = defineProps({
   event: { type: Object, required: true },
@@ -19,12 +20,34 @@ const videos = computed(() => (props.event.videos || []).filter((v) => v?.url))
 
 // Image principale puis images supplémentaires, en défilement horizontal.
 const gallery = computed(() => [props.event.image, ...(props.event.photos || [])].filter((i) => i?.url))
+// Texte de remplacement propre à chaque image (RGAA 1.3) : celui de la base, sinon le titre de l'événement ;
+// numéroté dans une galerie quand il manque ou se répète.
+const altOf = (img, i) => {
+  const list = gallery.value
+  const base = img.alt || props.event.title
+  const repeated = !img.alt || list.some((o, j) => j !== i && o.alt === img.alt)
+  return list.length > 1 && repeated ? `${base} (image ${i + 1} sur ${list.length})` : base
+}
 const strip = ref(null)
 const current = ref(0)
 const onScroll = () => (current.value = Math.round(strip.value.scrollLeft / strip.value.clientWidth))
 const show = (i) => strip.value?.scrollTo({ left: i * strip.value.clientWidth, behavior: 'smooth' })
+// Annonce de l'image affichée (RGAA 7.5) : seulement après un geste de l'utilisateur (Précédent / Suivant,
+// glissé), jamais pendant le défilement automatique, pour ne pas interrompre la lecture toutes les 5 s.
+const imageStatus = ref('')
+let userNav = false
+watch(current, (i) => {
+  if (!userNav) return
+  const img = gallery.value[i]
+  imageStatus.value = `Image ${i + 1} sur ${gallery.value.length}${img?.alt ? ' : ' + img.alt : ''}`
+})
 const go = (step) => {
+  userNav = true
   show(current.value + step)
+  restartAuto()
+}
+const onUserSwipe = () => {
+  userNav = true
   restartAuto()
 }
 watch(
@@ -36,21 +59,36 @@ watch(
 )
 
 // Plusieurs images : elles défilent seules, en boucle. Le défilement s'arrête tant que la souris
-// est sur l'image, reprend son rythme après un geste (flèche, glissé), et n'a pas lieu si le système
-// demande de réduire les animations.
+// est sur l'image ou que le focus du clavier est dans la galerie, reprend son rythme après un geste
+// (flèche, glissé), et n'a pas lieu si les animations sont arrêtées (réglage du site ou du système).
+// Bouton pause / lecture (RGAA 13.8) : l'arrêt demandé par l'utilisateur dure jusqu'à ce qu'il relance.
 const AUTO_MS = 5000
 let autoTimer = 0
 const hovered = ref(false)
+const focusInside = ref(false)
+const paused = ref(false)
+const autoAvailable = computed(() => gallery.value.length > 1 && animationsOn.value && !reducedMotion())
+function reducedMotion() {
+  return !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+}
+function onGalleryFocusOut(e) {
+  if (!e.currentTarget.contains(e.relatedTarget)) focusInside.value = false
+}
+function togglePause() {
+  paused.value = !paused.value
+  restartAuto()
+}
 function autoStep() {
-  if (hovered.value || document.hidden) return
+  if (hovered.value || focusInside.value || paused.value || document.hidden) return
+  userNav = false
   show((current.value + 1) % gallery.value.length)
 }
 function restartAuto() {
   clearInterval(autoTimer)
   autoTimer = 0
-  const reduce = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  if (gallery.value.length > 1 && !reduce) autoTimer = setInterval(autoStep, AUTO_MS)
+  if (autoAvailable.value && !paused.value) autoTimer = setInterval(autoStep, AUTO_MS)
 }
+watch(animationsOn, restartAuto)
 onMounted(restartAuto)
 onBeforeUnmount(() => clearInterval(autoTimer))
 </script>
@@ -62,27 +100,48 @@ onBeforeUnmount(() => clearInterval(autoTimer))
       <button class="modal-close" aria-label="Fermer" title="Fermer (Échap)" @click="emit('close')">×</button>
 
       <figure v-if="gallery.length" class="modal-figure">
-        <div class="modal-gallery" @pointerenter="hovered = $event.pointerType === 'mouse'" @pointerleave="hovered = false">
-          <div ref="strip" class="modal-strip" @scroll.passive="onScroll" @pointerdown="restartAuto">
+        <div
+          class="modal-gallery"
+          @pointerenter="hovered = $event.pointerType === 'mouse'"
+          @pointerleave="hovered = false"
+          @focusin="focusInside = true"
+          @focusout="onGalleryFocusOut"
+        >
+          <div ref="strip" class="modal-strip" @scroll.passive="onScroll" @pointerdown="onUserSwipe">
             <div v-for="(img, i) in gallery" :key="img.url" class="modal-frame" :style="{ '--img': cssUrl(img.url) }">
-              <img :src="img.url" :alt="img.alt || event.title" :loading="i ? 'lazy' : undefined" />
+              <img :src="img.url" :alt="altOf(img, i)" :loading="i ? 'lazy' : undefined" />
             </div>
           </div>
           <template v-if="gallery.length > 1">
             <button type="button" class="gallery-nav prev" aria-label="Image précédente" :disabled="current === 0" @click="go(-1)">‹</button>
             <button type="button" class="gallery-nav next" aria-label="Image suivante" :disabled="current === gallery.length - 1" @click="go(1)">›</button>
-            <span class="gallery-count" aria-live="polite">{{ current + 1 }} / {{ gallery.length }}</span>
+            <span class="gallery-count">{{ current + 1 }} / {{ gallery.length }}</span>
+            <button
+              v-if="autoAvailable"
+              type="button"
+              class="gallery-pause"
+              :aria-pressed="paused"
+              aria-label="Mettre en pause le défilement automatique des images"
+              :title="paused ? 'Reprendre le défilement automatique' : 'Mettre en pause le défilement automatique'"
+              @click="togglePause"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path v-if="paused" d="M8 5v14l11-7z" />
+                <path v-else d="M7 5h4v14H7zm6 0h4v14h-4z" />
+              </svg>
+            </button>
+            <span class="visually-hidden" role="status">{{ imageStatus }}</span>
           </template>
         </div>
         <figcaption v-if="gallery[current]?.credit">
-          <a v-if="gallery[current].source" :href="gallery[current].source" target="_blank" rel="noopener noreferrer">{{ gallery[current].credit }}</a>
+          <a v-if="gallery[current].source" :href="gallery[current].source" target="_blank" rel="noopener noreferrer">{{ gallery[current].credit }}<span class="visually-hidden"> (nouvel onglet)</span></a>
           <template v-else>{{ gallery[current].credit }}</template>
         </figcaption>
       </figure>
 
       <div class="modal-body">
         <div class="ev-head">
-          <img v-if="event.logo" class="ev-logo ev-logo-img" :src="event.logo" alt="" />
+          <img v-if="event.logo" class="ev-logo ev-logo-img" :src="logoSrc(event.logo)" alt="" />
           <span v-else class="ev-logo" :style="{ '--c': color }"><CategoryIcon :category="event.category" /></span>
           <h2 id="ev-title">{{ event.title }}</h2>
         </div>
@@ -97,7 +156,7 @@ onBeforeUnmount(() => clearInterval(autoTimer))
           <h3>Vidéos</h3>
           <ul>
             <li v-for="(v, i) in videos" :key="i">
-              <a :href="v.url" target="_blank" rel="noopener noreferrer">▶ {{ v.label || v.url }}</a>
+              <a :href="v.url" target="_blank" rel="noopener noreferrer">▶ {{ v.label || v.url }}<span class="visually-hidden"> (nouvel onglet)</span></a>
             </li>
           </ul>
         </section>
@@ -106,7 +165,7 @@ onBeforeUnmount(() => clearInterval(autoTimer))
           <h3>Sources et pour aller plus loin</h3>
           <ul>
             <li v-for="(s, i) in event.sources" :key="i">
-              <a v-if="s.url" :href="s.url" target="_blank" rel="noopener noreferrer">{{ s.label }}</a>
+              <a v-if="s.url" :href="s.url" target="_blank" rel="noopener noreferrer">{{ s.label }}<span class="visually-hidden"> (nouvel onglet)</span></a>
               <span v-else>{{ s.label }}</span>
             </li>
           </ul>

@@ -68,7 +68,7 @@ onMounted(() => closeBtn.value?.focus())
           <li>Contours : Gouvernement de la Nouvelle-Calédonie (Géorep, limites administratives), Licence Ouverte</li>
           <li>
             <a href="https://fr.wikipedia.org/w/index.php?search=Provinces+de+la+Nouvelle-Cal%C3%A9donie" target="_blank" rel="noopener noreferrer">
-              Provinces de la Nouvelle-Calédonie (Wikipédia)
+              Provinces de la Nouvelle-Calédonie (Wikipédia)<span class="visually-hidden"> (nouvel onglet)</span>
             </a>
           </li>
         </ul>

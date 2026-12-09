@@ -4,6 +4,7 @@
  * Affichée par le bouton « Légendes » de l'en-tête.
  */
 import CategoryIcon from './CategoryIcon.vue'
+import { logoSrc } from '../utils/motion.js'
 
 defineProps({
   categories: { type: Object, default: () => ({}) }, // { id: { label, color } }
@@ -30,7 +31,7 @@ const logo = import.meta.env.BASE_URL + 'images/logos/usine_nickel.svg'
         Plusieurs événements au même endroit : cliquer pour les afficher
       </li>
       <li>
-        <img class="legend-logo" :src="logo" alt="" />
+        <img class="legend-logo" :src="logoSrc(logo)" alt="" />
         Certains événements ont leur propre dessin (bateau, drapeau, urne, usine…)
       </li>
       <li>

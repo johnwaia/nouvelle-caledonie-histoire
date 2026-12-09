@@ -2,6 +2,7 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount, toRaw } from 'vue'
 import L from 'leaflet'
 import { iconFor } from '../utils/icons'
+import { animationsOn, frozenVersion, logoSrc } from '../utils/motion.js'
 
 const props = defineProps({
   events: { type: Array, default: () => [] },       // événements de l'année sélectionnée
@@ -86,7 +87,49 @@ const GreenLandLayer = L.GridLayer.extend({
 
 // Leaflet ne donne l'option « alt » qu'aux icônes en image : les marqueurs en HTML (divIcon), rendus
 // focalisables (role="button"), reçoivent ce texte comme nom accessible (RGAA 7.1, 11.9).
-const named = (marker) => marker.on('add', () => marker.getElement()?.setAttribute('aria-label', marker.options.alt))
+// Leaflet ne déclenche pas non plus le clic au clavier (seulement pour les popups) : Entrée et Espace
+// ouvrent la fiche, comme sur un vrai bouton (RGAA 7.3).
+function activateOnKey(e) {
+  if (e.key !== 'Enter' && e.key !== ' ') return
+  e.preventDefault()
+  e.stopPropagation() // la carte n'interprète pas la touche
+  this.fire('click')
+}
+const named = (marker) =>
+  marker.on('add', () => {
+    const el = marker.getElement()
+    if (!el) return
+    el.setAttribute('aria-label', marker.options.alt)
+    el.dataset.focusKey = `marker:${marker.options.alt}` // retrouvé après un nouveau dessin du marqueur
+    if (!el.dataset.keyActivate) {
+      el.dataset.keyActivate = '1'
+      el.addEventListener('keydown', activateOnKey.bind(marker))
+    }
+  })
+
+// Infobulles des points (RGAA 10.13) : elles restent ouvertes tant que la souris passe du point à
+// l'infobulle (délai de grâce), peuvent être survolées, et Échap les ferme (voir onEscape).
+const TOOLTIP_GRACE_MS = 300
+function hoverable(marker) {
+  marker.off('mouseout', marker.closeTooltip, marker)
+  let timer = 0
+  const keep = () => clearTimeout(timer)
+  const leave = () => {
+    clearTimeout(timer)
+    timer = setTimeout(() => marker.closeTooltip(), TOOLTIP_GRACE_MS)
+  }
+  marker.on('mouseover', keep)
+  marker.on('mouseout', leave)
+  marker.on('remove', keep)
+  marker.on('tooltipopen', (e) => {
+    const tip = e.tooltip.getElement()
+    if (!tip || tip.dataset.hoverable) return
+    tip.dataset.hoverable = '1'
+    tip.addEventListener('mouseenter', keep)
+    tip.addEventListener('mouseleave', leave)
+  })
+  return marker
+}
 
 /* Icône de tribu : une case, petite image avec son ombre déjà dessinée (un filtre CSS sur
  * chacune des 347 cases ralentissait beaucoup la carte sur mobile). */
@@ -107,10 +150,10 @@ const TRIBU_NAMES_ZOOM = 11 // zoom à partir duquel le nom des tribus s'affiche
  * (conditions d'Esri, licence ODbL d'OpenStreetMap, source DITTT pour les tribus).
  */
 const CREDITS =
-  'Fond de carte © <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, HERE, Garmin' +
-  ' · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">contributeurs OpenStreetMap</a>' +
+  'Fond de carte © <a href="https://www.esri.com" target="_blank" rel="noopener">Esri<span class="visually-hidden"> (nouvel onglet)</span></a>, HERE, Garmin' +
+  ' · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">contributeurs OpenStreetMap<span class="visually-hidden"> (nouvel onglet)</span></a>' +
   ' · Tribus : Gouvernement de la Nouvelle-Calédonie / D.I.T.T.T.' +
-  ' · <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>' +
+  ' · <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet<span class="visually-hidden"> (nouvel onglet)</span></a>' +
   ' · <a href="evenements/">Chronologie</a>' +
   ' · <a href="admin.html">Administration</a>' +
   ' · <a href="accessibilite/">Accessibilité : non conforme</a>'
@@ -220,7 +263,18 @@ onMounted(() => {
   resizeObserver.observe(el.value)
 })
 
+// Échap ferme les infobulles ouvertes au survol ou au focus (les étiquettes permanentes restent).
+function onEscape(e) {
+  if (e.key !== 'Escape' || !map) return
+  map.eachLayer((l) => {
+    const tip = l.getTooltip?.()
+    if (tip && !tip.options.permanent && l.isTooltipOpen()) l.closeTooltip()
+  })
+}
+document.addEventListener('keydown', onEscape)
+
 onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onEscape)
   cancelAnimationFrame(cheminFrame)
   resizeObserver?.disconnect()
   map?.remove()
@@ -427,7 +481,8 @@ function render() {
   // Fiche ouverte depuis la frise ou la recherche : son point est montré.
   if (props.selectedEvent?.coords) openGroup = props.selectedEvent.logo ? null : groupKey(props.selectedEvent)
   const items = groupEvents(props.events.filter((e) => e.coords)).map((e) => ({ e }))
-  const signature = items.map((i) => i.e.id).join('|') + '#' + selId
+  // Le réglage « Animations » et les copies figées des logos font partie de la signature : on redessine.
+  const signature = items.map((i) => i.e.id).join('|') + '#' + selId + '#' + animationsOn.value + frozenVersion.value
   if (signature === lastSignature) return
   lastSignature = signature
 
@@ -472,7 +527,7 @@ function render() {
     const [ax, ay] = [size * fx, size * fy]
 
     // Logo de l'événement (selon sa catégorie) dans un rond de la couleur de la catégorie
-    const logo = it.e.logo ? '<img src="' + esc(it.e.logo) + '" alt="">' : iconFor(it.e.category)
+    const logo = it.e.logo ? '<img src="' + esc(logoSrc(it.e.logo)) + '" alt="">' : iconFor(it.e.category)
     const count = it.e.events ? '<b class="pin-count">' + it.e.events.length + '</b>' : ''
     const icon = L.divIcon({
       className: 'pin-icon',
@@ -491,13 +546,15 @@ function render() {
       { direction: 'top', offset: [dx, dy - (foot ? size * 0.85 : 14)], className: 'pin-tooltip' },
     )
     marker.on('click', () => (it.e.events ? setOpenGroup(it.e.id, it.e.coords) : emit('select', it.e.id)))
-    named(marker).addTo(layer)
+    named(hoverable(marker)).addTo(layer)
     nextIds.add(it.e.id)
   })
   prevIds = nextIds
 }
 
 watch(() => [props.events, props.selectedEvent, props.categories, props.year], render)
+// Animations arrêtées / relancées (RGAA 13.8) : les logos animés sont remplacés par leur copie figée.
+watch([animationsOn, frozenVersion], render)
 
 /* ---------- Chemins ---------- */
 // Événement à plusieurs étapes (ex. le chemin du pardon de juillet 2004) : étapes numérotées, reliées
@@ -519,7 +576,7 @@ function syncChemins() {
   cheminsLayer = null
   if (!list.length) return
   cheminsLayer = L.layerGroup().addTo(map)
-  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || !animationsOn.value
   const draws = list.map((e) => drawChemin(e, cheminsLayer))
   if (reduced) return draws.forEach((draw) => draw(1))
   const start = performance.now()
@@ -616,9 +673,20 @@ function zoneLayer(geojson, selectedId, eventName, opacity = 0.25) {
       lyr.on('click', () => emit(eventName, f.properties.id))
       lyr.on('mouseover', () => lyr.setStyle({ fillOpacity: opacity + 0.15 }))
       lyr.on('mouseout', () => shapes.resetStyle(lyr))
+      // Nom de la zone : un vrai bouton (clavier, lecteur d'écran), qui ouvre la même fiche que le clic
+      // sur le polygone (RGAA 7.3). data-focus-key : le focus y revient à la fermeture de la fiche,
+      // même si la couche a été redessinée entre-temps.
+      const kind = eventName === 'select-aire' ? 'Aire coutumière' : 'Province'
+      const btn = L.DomUtil.create('button', 'aire-label-btn')
+      btn.type = 'button'
+      btn.textContent = f.properties.nom
+      btn.setAttribute('aria-label', `${kind} ${f.properties.nom} : ouvrir la fiche`)
+      btn.dataset.focusKey = `${eventName}:${f.properties.id}`
+      L.DomEvent.disableClickPropagation(btn)
+      L.DomEvent.on(btn, 'click', () => emit(eventName, f.properties.id))
       L.tooltip({ permanent: true, direction: 'center', className: 'aire-label', pane: 'aires-labels' })
         .setLatLng(labelPoint(lyr))
-        .setContent(esc(f.properties.nom))
+        .setContent(btn)
         .addTo(group)
     },
   })
@@ -664,7 +732,7 @@ function syncTribus() {
       className: 'pin-tooltip',
     })
     marker.on('click', () => emit('select-tribu', id))
-    named(marker).addTo(tribusLayer)
+    named(hoverable(marker)).addTo(tribusLayer)
     tribuMarkers.set(id, marker)
   }
   highlightTribu()
@@ -761,7 +829,7 @@ watch(
 
 <template>
   <div class="map-wrap">
-    <div ref="el" class="map" aria-label="Carte de la Nouvelle-Calédonie"></div>
+    <div ref="el" class="map" role="region" aria-label="Carte de la Nouvelle-Calédonie"></div>
 
     <details v-if="offMap.length" class="map-panel map-offmap" :open="wideScreen">
       <summary>Hors de l'archipel ({{ offMap.length }})</summary>

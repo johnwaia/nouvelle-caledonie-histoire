@@ -15,6 +15,8 @@ const emit = defineEmits(['close'])
 
 const number = (n) => n.toLocaleString('fr-FR')
 const percent = (part, total) => (part / total).toLocaleString('fr-FR', { style: 'percent', maximumFractionDigits: 1 })
+// Source en PDF (recensements coloniaux, J. Malignac) : format indiqué (RGAA 13.3), document tiers non accessible.
+const isPdf = (url) => /\.pdf($|[?#])/i.test(url)
 const current = computed(() => (props.year == null ? null : props.recensements.filter((r) => r.annee <= props.year).at(-1) || null))
 const first = computed(() => props.recensements[0] || null)
 const others = computed(() => (current.value?.kanak ? current.value.population - current.value.kanak : null))
@@ -64,7 +66,7 @@ onBeforeUnmount(() => {
       <p class="fonctions-source">
         <template v-if="current.note">{{ current.note }}. </template>
         <template v-else>Recensement de {{ current.annee }} (population municipale{{ current.kanak ? ' ; communauté déclarée par chaque habitant' : '' }}). </template>Source :
-        <a v-if="current.url" :href="current.url" target="_blank" rel="noopener">{{ current.source }}</a><template v-else>{{ current.source }}</template>.
+        <a v-if="current.url" :href="current.url" target="_blank" rel="noopener">{{ current.source }}<template v-if="isPdf(current.url)"> (PDF)</template><span class="visually-hidden">{{ isPdf(current.url) ? ', document tiers non accessible' : '' }} (nouvel onglet)</span></a><template v-else>{{ current.source }}</template>.
       </p>
     </template>
     <p v-else-if="first" class="fonctions-empty">Pas de recensement en {{ year }} : le premier recensement de toute la population date de {{ first.annee }}.</p>
