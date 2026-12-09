@@ -777,7 +777,8 @@ button { font: inherit; cursor: pointer; }
 .month-bar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .has-months .map-offmap { bottom: 64px; }
 @media (max-width: 760px) {
-  .month-bar { left: 40px; right: 10px; transform: none; max-width: none; }
+  /* Largeur du contenu, centrée entre le bouton « i » et le bord droit ; défile s'il y a trop de mois */
+  .month-bar { left: 40px; right: 10px; transform: none; width: fit-content; max-width: calc(100% - 50px); margin-inline: auto; }
 }
 
 /* Personnage de l'année : portrait détouré en bas à gauche de la carte */
