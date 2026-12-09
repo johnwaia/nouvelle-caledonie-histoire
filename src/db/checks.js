@@ -56,22 +56,21 @@ function checkColor(color, r) {
   if (!COLOR_RE.test(color || '')) r.error('couleur attendue au format #rrggbb')
 }
 
-export function checkEvent(e) {
-  const r = report()
-  checkId(e, r)
-  checkRequired(e, ['title', 'date', 'place', 'category', 'description'], r)
+function checkEventDates(e, r) {
   if (e.date && !DATE_RE.test(e.date)) r.error(`date « ${e.date} » invalide (AAAA, AAAA-MM ou AAAA-MM-JJ)`)
   if (e.endDate && !DATE_RE.test(e.endDate)) r.error(`date de fin « ${e.endDate} » invalide`)
   else if (e.date && e.endDate && toNum(e.endDate) < toNum(e.date)) r.error('date de fin antérieure à la date')
-  if (e.coords !== null && e.coords !== undefined) checkCoords(e.coords, r)
-  if (!e.sources?.length) r.warn('aucune source')
-  checkLinks(e.sources, 'source', {}, r)
-  checkLinks(e.videos, 'vidéo', { labelRequired: false, urlRequired: true }, r)
-  if (e.chemin?.length === 1) r.error('chemin : au moins deux étapes')
-  for (const s of e.chemin || []) {
+}
+// Chemin parcouru : au moins deux étapes, chacune nommée et placée.
+function checkChemin(chemin, r) {
+  if (chemin?.length === 1) r.error('chemin : au moins deux étapes')
+  for (const s of chemin || []) {
     if (!s.nom) r.error('chemin : étape sans nom')
     checkCoords(s.coords, r)
   }
+}
+// Image principale et autres images : adresse valide, crédit attendu.
+function checkGallery(e, r) {
   if (e.image && !e.image.credit) r.warn('image sans crédit')
   checkImage(e.image, 'image', r)
   for (const p of e.photos || []) {
@@ -79,6 +78,19 @@ export function checkEvent(e) {
     else if (!p.credit) r.warn(`image ${p.url} sans crédit`)
     checkImage(p, 'autre image', r)
   }
+}
+
+export function checkEvent(e) {
+  const r = report()
+  checkId(e, r)
+  checkRequired(e, ['title', 'date', 'place', 'category', 'description'], r)
+  checkEventDates(e, r)
+  if (e.coords !== null && e.coords !== undefined) checkCoords(e.coords, r)
+  if (!e.sources?.length) r.warn('aucune source')
+  checkLinks(e.sources, 'source', {}, r)
+  checkLinks(e.videos, 'vidéo', { labelRequired: false, urlRequired: true }, r)
+  checkChemin(e.chemin, r)
+  checkGallery(e, r)
   return r
 }
 export function checkTribu(t) {
@@ -129,21 +141,26 @@ export function checkFonction(f) {
   checkId(f, r)
   checkRequired(f, ['nom'], r)
   if (!f.periodes?.length) r.error('au moins une période d’existence du poste')
-  for (const p of f.periodes || []) {
-    if (!Number.isInteger(p.debut)) r.error('période : année de début obligatoire')
-    else if (p.fin != null && p.fin < p.debut) r.error(`période ${p.debut} : fin antérieure au début`)
-  }
-  for (const m of f.mandats || []) {
-    const name = `titulaire « ${m.nom || ''} »`
-    if (!m.nom?.trim()) r.error('titulaire : nom obligatoire')
-    if (!DATE_RE.test(m.debut || '')) r.error(`${name} : date de début invalide « ${m.debut || ''} »`)
-    if (m.fin && !DATE_RE.test(m.fin)) r.error(`${name} : date de fin invalide « ${m.fin} »`)
-    else if (m.fin && parseInt(m.fin) < parseInt(m.debut)) r.error(`${name} : fin antérieure au début`)
-    if (!m.page && !m.source) r.error(`${name} : page de la chronologie Leblic ou autre source obligatoire`)
-    if (m.url && !HTTPS_RE.test(m.url)) r.error(`${name} : lien invalide « ${m.url} »`)
-    if (m.wikipedia && !WIKIPEDIA_RE.test(m.wikipedia)) r.error(`${name} : lien Wikipédia invalide « ${m.wikipedia} »`)
-  }
+  for (const p of f.periodes || []) checkPeriode(p, r)
+  for (const m of f.mandats || []) checkMandat(m, r)
   return r
+}
+function checkPeriode(p, r) {
+  if (!Number.isInteger(p.debut)) r.error('période : année de début obligatoire')
+  else if (p.fin != null && p.fin < p.debut) r.error(`période ${p.debut} : fin antérieure au début`)
+}
+function checkMandatDates(m, name, r) {
+  if (!DATE_RE.test(m.debut || '')) r.error(`${name} : date de début invalide « ${m.debut || ''} »`)
+  if (m.fin && !DATE_RE.test(m.fin)) r.error(`${name} : date de fin invalide « ${m.fin} »`)
+  else if (m.fin && Number.parseInt(m.fin, 10) < Number.parseInt(m.debut, 10)) r.error(`${name} : fin antérieure au début`)
+}
+function checkMandat(m, r) {
+  const name = `titulaire « ${m.nom || ''} »`
+  if (!m.nom?.trim()) r.error('titulaire : nom obligatoire')
+  checkMandatDates(m, name, r)
+  if (!m.page && !m.source) r.error(`${name} : page de la chronologie Leblic ou autre source obligatoire`)
+  if (m.url && !HTTPS_RE.test(m.url)) r.error(`${name} : lien invalide « ${m.url} »`)
+  if (m.wikipedia && !WIKIPEDIA_RE.test(m.wikipedia)) r.error(`${name} : lien Wikipédia invalide « ${m.wikipedia} »`)
 }
 // Personnage : lien Wikipédia facultatif (page de la personne).
 export function checkPersonnage(p) {

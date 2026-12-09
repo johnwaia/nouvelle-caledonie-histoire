@@ -112,22 +112,33 @@ function choose(it) {
   open.value = false
   input.value?.blur()
 }
-function onKeydown(e) {
-  if (e.key === 'ArrowDown') {
+// Touches de la liste de résultats : chaque fonction renvoie true si elle a traité la touche.
+const KEYS = {
+  ArrowDown() {
     if (!listOpen.value) open.value = true
     else active.value = Math.min(results.value.length - 1, active.value + 1)
-  } else if (e.key === 'ArrowUp') {
+    return true
+  },
+  ArrowUp() {
     if (listOpen.value) active.value = Math.max(0, active.value - 1)
-  } else if (e.key === 'Enter') {
-    if (!listOpen.value) return
+    return true
+  },
+  Enter() {
+    if (!listOpen.value) return false
     choose(results.value[highlighted.value])
-  } else if (e.key === 'Escape') {
-    // Échap ferme la liste ; liste déjà fermée : vide le champ. Le focus reste dans le champ.
+    return true
+  },
+  // Échap ferme la liste ; liste déjà fermée : vide le champ. Le focus reste dans le champ.
+  Escape() {
     if (listOpen.value) open.value = false
     else if (query.value) query.value = ''
-    else return
+    else return false
     active.value = -1
-  } else return
+    return true
+  },
+}
+function onKeydown(e) {
+  if (!Object.hasOwn(KEYS, e.key) || !KEYS[e.key]()) return
   e.preventDefault()
   e.stopPropagation()
 }

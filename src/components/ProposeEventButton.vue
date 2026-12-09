@@ -137,7 +137,7 @@ async function submit() {
   error.value = ''
   if (!validate()) {
     error.value = err.summary()
-    err.focusFirst(formEl.value)
+    await err.focusFirst(formEl.value)
     return
   }
   sending.value = true

@@ -31,7 +31,7 @@ function decode(value) {
   let unknown = false
   const text = value.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);?/gi, (m, name) => {
     if (name[0] !== '#') return ENTITIES[name] ?? ((unknown = true), m)
-    const code = name[1] === 'x' || name[1] === 'X' ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10)
+    const code = name[1] === 'x' || name[1] === 'X' ? Number.parseInt(name.slice(2), 16) : Number.parseInt(name.slice(1), 10)
     return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : ((unknown = true), m)
   })
   return unknown ? null : text
@@ -48,19 +48,25 @@ function cssProblem(css) {
   return null
 }
 
-function attributeProblem(element, name, raw) {
-  const value = decode(raw)
-  if (value === null) return `entité inconnue dans « ${name} »`
+// Nom d'attribut refusé (gestionnaire d'événement, préfixe inconnu, nom mal formé), sinon null.
+function attributeNameProblem(name) {
   if (/^on/i.test(name)) return `gestionnaire d'événement « ${name} »`
-  if (name.includes(':') && !PREFIXED.has(name) && !Object.hasOwn(NAMESPACES, name)) return `attribut « ${name} »`
-  if (!/^[a-zA-Z][\w.:-]*$/.test(name)) return `attribut « ${name} »`
-  if (Object.hasOwn(NAMESPACES, name)) return value === NAMESPACES[name] ? null : `espace de noms « ${value} »`
+  const unknownPrefix = name.includes(':') && !PREFIXED.has(name) && !Object.hasOwn(NAMESPACES, name)
+  if (unknownPrefix || !/^[a-zA-Z][\w.:-]*$/.test(name)) return `attribut « ${name} »`
+  return null
+}
+
+// Lien : interne (#id), ou image intégrée pour l'élément image.
+function linkProblem(element, value) {
+  const allowed = element === 'image' ? EMBEDDED_IMAGE.test(value) : INTERNAL_LINK.test(value)
+  return allowed ? null : `lien « ${value.slice(0, 40)} »`
+}
+
+// Valeur d'attribut (déjà décodée) : ni script, ni ressource externe, ni animation d'un lien.
+function attributeValueProblem(element, name, value) {
   const compact = value.replace(/[\s\u0000-\u001f]+/g, '')
   if (/(?:java|vb)script:/i.test(compact)) return `lien « ${value.slice(0, 40)} »`
-  if (name === 'href' || name === 'xlink:href') {
-    if (element === 'image' ? EMBEDDED_IMAGE.test(value) : INTERNAL_LINK.test(value)) return null
-    return `lien « ${value.slice(0, 40)} »`
-  }
+  if (name === 'href' || name === 'xlink:href') return linkProblem(element, value)
   if (/data:/i.test(compact)) return `contenu intégré dans « ${name} »`
   if (ANIMATIONS.has(element) && name === 'attributeName' && !/^(?!.*href)[a-zA-Z][\w-]*$/i.test(value)) {
     return `animation de l'attribut « ${value} »`
@@ -69,8 +75,19 @@ function attributeProblem(element, name, raw) {
   return null
 }
 
+function attributeProblem(element, name, raw) {
+  const value = decode(raw)
+  if (value === null) return `entité inconnue dans « ${name} »`
+  const badName = attributeNameProblem(name)
+  if (badName) return badName
+  if (Object.hasOwn(NAMESPACES, name)) return value === NAMESPACES[name] ? null : `espace de noms « ${value} »`
+  return attributeValueProblem(element, name, value)
+}
+
 // Balise : nom, puis attributs lus un à un (ATTRIBUTE) ; un « > » dans une valeur d'attribut n'est pas accepté.
-const TAG = /<(\/?)([A-Za-z][\w:.-]*)([^<>]*)>/y
+// Après le nom, les attributs commencent par un espace ou « / » : le nom et la suite ne se chevauchent pas
+// (pas de retour en arrière coûteux sur une balise non fermée).
+const TAG = /<(\/?)([A-Za-z][\w:.-]*)((?:[\s/][^<>]*)?)>/y
 const ATTRIBUTE = /\s+([^\s=<>"'/]+)\s*=\s*(?:"([^"<]*)"|'([^'<]*)')/y
 
 // Texte du SVG prêt à lire (encodage vérifié, déclaration et commentaires retirés), ou { problem }.
@@ -124,6 +141,18 @@ function textProblem(text, stack) {
 }
 
 // Raison du refus d'un SVG (texte court), ou null s'il est sûr.
+// Balise lue (ouvrante, fermante ou auto-fermante) : met la pile des éléments ouverts à jour.
+function tagProblem([, closing, name, rest], stack, state) {
+  const selfClosing = rest.endsWith('/')
+  const attributes = selfClosing ? rest.slice(0, -1) : rest
+  if (closing) {
+    return attributes.trim() || selfClosing || stack.pop() !== name ? `balise fermante inattendue « ${name} »` : null
+  }
+  const opening = openingProblem(name, attributes, stack, state)
+  if (!opening && !selfClosing) stack.push(name)
+  return opening
+}
+
 export function unsafeSvg(data) {
   const { text, problem } = prepare(data)
   if (problem) return problem
@@ -138,17 +167,9 @@ export function unsafeSvg(data) {
     TAG.lastIndex = next
     const tag = TAG.exec(text)
     if (!tag) return `balise illisible « ${text.slice(next, next + 30)} »`
-    const [whole, closing, name, rest] = tag
-    pos = next + whole.length
-    const selfClosing = rest.endsWith('/')
-    const attributes = selfClosing ? rest.slice(0, -1) : rest
-    if (closing) {
-      if (attributes.trim() || selfClosing || stack.pop() !== name) return `balise fermante inattendue « ${name} »`
-      continue
-    }
-    const opening = openingProblem(name, attributes, stack, state)
-    if (opening) return opening
-    if (!selfClosing) stack.push(name)
+    const tagError = tagProblem(tag, stack, state)
+    if (tagError) return tagError
+    pos = next + tag[0].length
   }
   if (stack.length) return `élément « ${stack.at(-1)} » non fermé`
   return state.roots ? null : 'aucun élément svg'

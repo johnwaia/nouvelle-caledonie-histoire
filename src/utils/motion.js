@@ -47,8 +47,8 @@ const FREEZE = '<style>*,*::before,*::after{animation:none!important;transition:
 
 export function logoSrc(url) {
   if (animationsOn.value || !url || !/\.svg(\?|$)/i.test(url)) return url
-  frozenVersion.value // dépendance : les composants se mettent à jour quand la copie est prête
-  const copy = frozen.get(url)
+  // Lecture de frozenVersion (dépendance) : les composants se mettent à jour quand la copie est prête.
+  const copy = frozenVersion.value >= 0 ? frozen.get(url) : undefined
   if (copy && copy !== 'pending') return copy
   if (!copy) {
     frozen.set(url, 'pending')
