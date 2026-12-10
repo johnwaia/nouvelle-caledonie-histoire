@@ -1,6 +1,6 @@
 // Formats acceptés pour "date" / "endDate" : "AAAA", "AAAA-MM", "AAAA-MM-JJ", années négatives = av. J.-C. ("-1100")
 const RE = /^(-?\d{1,4})(?:-(\d{2}))?(?:-(\d{2}))?$/
-const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
+export const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
 
 export function parseDate(str) {
   if (str === undefined || str === null) return null

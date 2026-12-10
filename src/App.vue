@@ -17,7 +17,7 @@ import PopulationBar from './components/PopulationBar.vue'
 import MapLayersMenu from './components/MapLayersMenu.vue'
 import { animationsOn, reducedBySystem } from './utils/motion.js'
 import { loadDatabase } from './db/client'
-import { parseDate, toDecimal, formatEventDate, yearLabel } from './utils/dates'
+import { parseDate, toDecimal, formatEventDate, yearLabel, MONTHS } from './utils/dates'
 
 // Les images de la base sont publiées comme des fichiers du site (« images/evenements/… »).
 const resolveUrl = (u) => (/^https?:\/\//.test(u) ? u : import.meta.env.BASE_URL + u.replace(/^\//, ''))
@@ -157,6 +157,13 @@ const chooseMonth = (month) => (monthChoice.value = { year: selectedYear.value, 
 watch(selectedYear, (year) => {
   if (monthChoice.value.year !== year) monthChoice.value = { year: null, month: null }
 })
+// Période affichée sur la carte (message quand tous ses événements ont eu lieu hors de l'archipel).
+const mapPeriod = computed(() => {
+  const month = selectedMonth.value
+  if (month === null) return 'Cette année'
+  return month ? `En ${MONTHS[month - 1]} ${yearLabel(selectedYear.value)}` : `En ${yearLabel(selectedYear.value)} (mois non précisé)`
+})
+const otherMonthsOnMap = computed(() => selectedMonth.value !== null && yearEvents.value.some((e) => e.coords && e.month !== selectedMonth.value))
 const visibleEvents = computed(() =>
   selectedMonth.value === null ? yearEvents.value : yearEvents.value.filter((e) => e.month === selectedMonth.value),
 )
@@ -699,6 +706,8 @@ onBeforeUnmount(() => {
       <a class="skip-points" href="#apres-points" @click.prevent="skipPoints">Passer les points de la carte</a>
       <MapView
         :events="mapEvents"
+        :period="mapPeriod"
+        :other-months-on-map="otherMonthsOnMap"
         :categories="categories"
         :selected-event="selected"
         :year="selectedYear"

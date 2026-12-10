@@ -21,6 +21,10 @@ const props = defineProps({
   land: { type: Object, default: null },             // GeoJSON de la terre ferme (pour garder les points hors de la mer)
   relief: { type: Boolean, default: false },         // ombrage du relief (Esri World Hillshade)
   selectedProvinceId: { type: String, default: null },
+  // Période affichée, pour le message « tout est hors de l'archipel » : « Cette année », « En janvier 2024 »…
+  period: { type: String, default: 'Cette année' },
+  // Mois découpés : d'autres mois de l'année ont des événements sur la carte.
+  otherMonthsOnMap: { type: Boolean, default: false },
 })
 const emit = defineEmits(['select', 'select-tribu', 'select-commune', 'select-aire', 'select-province', 'zoomed'])
 
@@ -43,6 +47,21 @@ let lastYear = null
 const FADE_MS = 280
 
 const NC_BOUNDS = L.latLngBounds([-22.9, 163.5], [-19.5, 168.3])
+// Vue d'ensemble : l'archipel entier, sans passer sous la recherche posée en haut de la carte (sur mobile
+// elle en couvre toute la largeur et cachait Bélep) ni sous la vague de la frise en bas.
+function overviewPadding() {
+  const box = el.value?.getBoundingClientRect()
+  const search = el.value?.closest('main')?.querySelector('.search')?.getBoundingClientRect()
+  // La recherche ne gêne que si elle couvre une bonne partie de la largeur (mobile) ; sur grand écran
+  // elle reste dans un coin, où la mer suffit.
+  const top = box && search && search.width > box.width * 0.6 ? Math.max(0, search.bottom - box.top) + 8 : 10
+  return { paddingTopLeft: [10, top], paddingBottomRight: [10, 34] }
+}
+function overviewZoom() {
+  const { paddingTopLeft: a, paddingBottomRight: b } = overviewPadding()
+  return map.getBoundsZoom(NC_BOUNDS, false, L.point(a[0] + b[0], a[1] + b[1]))
+}
+const fitOverview = () => map.fitBounds(NC_BOUNDS, overviewPadding())
 
 const offMap = computed(() => props.events.filter((e) => !e.coords))
 const onMapCount = computed(() => props.events.length - offMap.value.length)
@@ -258,7 +277,7 @@ onMounted(() => {
   fitClouds()
   cloudsBox.value = box
 
-  map.fitBounds(NC_BOUNDS)
+  fitOverview()
   layer = L.layerGroup().addTo(map)
   render()
   syncChemins()
@@ -269,11 +288,11 @@ onMounted(() => {
   showTribuNames()
   // Carte agrandie au-delà de la vue d'ensemble (le personnage de l'année s'efface alors).
   const emitZoomed = () => {
-    zoomedIn.value = map.getZoom() > map.getBoundsZoom(NC_BOUNDS) + 0.25
+    zoomedIn.value = map.getZoom() > overviewZoom() + 0.25
     emit('zoomed', zoomedIn.value)
   }
   // Nuages : le fondu commence dès le début de l'animation de zoom (zoom visé connu).
-  map.on('zoomanim', (e) => (zoomedIn.value = e.zoom > map.getBoundsZoom(NC_BOUNDS) + 0.25))
+  map.on('zoomanim', (e) => (zoomedIn.value = e.zoom > overviewZoom() + 0.25))
   map.on('zoomend', () => {
     emitZoomed()
     if (map.getZoom() < zoomBefore) openGroup = null
@@ -295,7 +314,7 @@ onMounted(() => {
   }
   resizeObserver = new ResizeObserver(() => {
     map.invalidateSize()
-    if (!userMoved) map.fitBounds(NC_BOUNDS)
+    if (!userMoved) fitOverview()
   })
   resizeObserver.observe(el.value)
 })
@@ -937,7 +956,7 @@ function resetView() {
   groupZoomed = false
   eventZoomed = false
   visited.clear()
-  map.flyToBounds(NC_BOUNDS, { duration: 0.8 })
+  map.flyToBounds(NC_BOUNDS, { ...overviewPadding(), duration: 0.8 })
 }
 watch(
   () => [props.selectedEvent, props.year],
@@ -968,7 +987,8 @@ watch(
     </details>
 
     <div v-if="events.length && !onMapCount" class="map-empty">
-      Cette année, {{ events.length > 1 ? 'les événements se sont déroulés' : "l'événement s'est déroulé" }} hors de l'archipel.
+      {{ period }}, {{ events.length > 1 ? `les ${events.length} événements ont eu lieu` : 'l’événement a eu lieu' }} hors de l’archipel.
+      <template v-if="otherMonthsOnMap">Choisissez un autre mois pour voir ceux de l’archipel.</template>
     </div>
   </div>
 </template>

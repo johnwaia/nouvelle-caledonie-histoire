@@ -687,6 +687,8 @@ button { font: inherit; cursor: pointer; }
   .app-header { padding: 0.45rem 0.8rem calc(0.45rem + var(--wave) - 8px); }
   .brand { flex: 0 1 auto; min-width: 0; }
   .map-offmap { max-width: 170px; }
+  /* Événements hors de l'archipel : leur panneau prend la place du bouton « Carte » (ils se chevaucheraient) */
+  main:has(.map-offmap) .calques-dock { display: none; }
   .modal-frame { height: 220px; }
   .tribu-backdrop { align-items: flex-end; }
   .yc-item { min-width: 6.2rem; height: 3.8rem; }
