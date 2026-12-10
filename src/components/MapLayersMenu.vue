@@ -49,10 +49,10 @@ onBeforeUnmount(() => {
 })
 
 // Échap ne concerne le menu que s'il est ouvert ; fermé, il laisse passer (infobulles de la carte).
-function onEsc(e) {
+async function onEsc(e) {
   if (!open.value) return
   e.stopPropagation()
-  closeAndFocus()
+  await closeAndFocus()
 }
 async function closeAndFocus() {
   open.value = false
