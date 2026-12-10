@@ -137,8 +137,8 @@ export const saveEvent = dated('events', (db, e) => {
   replaceChildren(db, 'event_videos', 'event_id', e.id, ['label', 'url'], e.videos)
   // Chemin : remplacé seulement s'il est fourni (le formulaire d'administration ne le modifie pas).
   if (Array.isArray(e.chemin)) {
-    const etapes = e.chemin.map((s) => ({ nom: s.nom, lat: s.coords?.[0], lon: s.coords?.[1] }))
-    replaceChildren(db, 'event_chemins', 'event_id', e.id, ['nom', 'lat', 'lon'], etapes)
+    const etapes = e.chemin.map((s) => ({ nom: s.nom, lat: s.coords?.[0], lon: s.coords?.[1], trace: s.trace?.length ? JSON.stringify(s.trace) : null }))
+    replaceChildren(db, 'event_chemins', 'event_id', e.id, ['nom', 'lat', 'lon', 'trace'], etapes)
   }
 })
 

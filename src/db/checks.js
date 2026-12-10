@@ -66,6 +66,9 @@ function checkChemin(chemin, r) {
   if (chemin?.length === 1) r.error('chemin : au moins deux étapes')
   for (const s of chemin || []) {
     if (!s.nom) r.error('chemin : étape sans nom')
+    if (s.trace !== undefined && (!Array.isArray(s.trace) || s.trace.some((p) => !Array.isArray(p) || p.length !== 2 || !p.every(Number.isFinite)))) {
+      r.error(`chemin : tracé invalide après « ${s.nom || ''} »`)
+    }
     checkCoords(s.coords, r)
   }
 }

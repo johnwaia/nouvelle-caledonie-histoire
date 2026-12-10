@@ -3,6 +3,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount, toRaw } from 'vue'
 import L from 'leaflet'
 import { iconFor } from '../utils/icons'
 import { animationsOn, frozenVersion, logoSrc } from '../utils/motion.js'
+import MapClouds from './MapClouds.vue'
 
 const props = defineProps({
   events: { type: Array, default: () => [] },       // événements de l'année sélectionnée
@@ -18,6 +19,7 @@ const props = defineProps({
   selectedAireId: { type: String, default: null },
   provinces: { type: Object, default: null },        // GeoJSON des provinces à afficher (ou null)
   land: { type: Object, default: null },             // GeoJSON de la terre ferme (pour garder les points hors de la mer)
+  relief: { type: Boolean, default: false },         // ombrage du relief (Esri World Hillshade)
   selectedProvinceId: { type: String, default: null },
 })
 const emit = defineEmits(['select', 'select-tribu', 'select-commune', 'select-aire', 'select-province', 'zoomed'])
@@ -25,6 +27,10 @@ const emit = defineEmits(['select', 'select-tribu', 'select-commune', 'select-ai
 const el = ref(null)
 // L'objet Leaflet ne doit pas être réactif : variables simples.
 let map = null
+// Boîte des nuages décoratifs (volet Leaflet dédié) : voir onMounted.
+const cloudsBox = ref(null)
+// Carte agrandie : les nuages s'effacent (on est « sous » les nuages), et reviennent en vue d'ensemble.
+const zoomedIn = ref(false)
 let layer = null
 let tribusLayer = null
 const tribuMarkers = new Map()
@@ -152,7 +158,9 @@ const TRIBU_NAMES_ZOOM = 11 // zoom à partir duquel le nom des tribus s'affiche
 const CREDITS =
   'Fond de carte © <a href="https://www.esri.com" target="_blank" rel="noopener">Esri<span class="visually-hidden"> (nouvel onglet)</span></a>, HERE, Garmin' +
   ' · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">contributeurs OpenStreetMap<span class="visually-hidden"> (nouvel onglet)</span></a>' +
+  ' · Relief : Esri, USGS, NASA, CGIAR et contributeurs' +
   ' · Tribus : Gouvernement de la Nouvelle-Calédonie / D.I.T.T.T.' +
+  ' · Tracés routiers : OSRM, © contributeurs OpenStreetMap' +
   ' · <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet<span class="visually-hidden"> (nouvel onglet)</span></a>' +
   ' · <a href="evenements/">Chronologie</a>' +
   ' · <a href="admin.html">Administration</a>' +
@@ -195,6 +203,7 @@ onMounted(() => {
     maxZoom: 16,
     maxBounds: NC_BOUNDS.pad(1.5),
     attributionControl: false, // remplacée par le bouton « i » des crédits (obligatoires : Esri, OSM, DITTT)
+    zoomControl: false, // pas de boutons + et − : molette, pincement, double-clic ou touches + et − du clavier
   })
   addCreditsControl()
 
@@ -203,6 +212,11 @@ onMounted(() => {
     maxZoom: 16,
   }).addTo(map)
   L.tileLayer(ESRI + 'World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16 }).addTo(map)
+
+  // Relief : ombrage des montagnes, fondu (multiplication) sur le fond vert, sous les aires et tous les calques.
+  map.createPane('relief').style.zIndex = 300
+  map.getPane('relief').style.pointerEvents = 'none'
+  syncRelief()
 
   // Les tribus sont sous les points d'événements (volet dédié, juste en dessous des marqueurs).
   map.createPane('tribus').style.zIndex = 580
@@ -227,6 +241,23 @@ onMounted(() => {
   map.createPane('chemins-labels').style.zIndex = 575 // étiquettes des étapes au-dessus des traits
   map.getPane('chemins-labels').style.pointerEvents = 'none'
 
+  // Nuages décoratifs : au-dessus du fond de carte et des aires, sous les étiquettes, les chemins et tous
+  // les points. La boîte garde la taille et la place de l'écran quand on déplace la carte : les nuages
+  // suivent le vent, pas la carte.
+  const cloudsPane = map.createPane('nuages')
+  cloudsPane.style.zIndex = 450
+  cloudsPane.style.pointerEvents = 'none'
+  const box = L.DomUtil.create('div', 'clouds-box', cloudsPane)
+  const fitClouds = () => {
+    const size = map.getSize()
+    box.style.width = size.x + 'px'
+    box.style.height = size.y + 'px'
+    L.DomUtil.setPosition(box, map.containerPointToLayerPoint([0, 0]))
+  }
+  map.on('move zoomend viewreset resize', fitClouds)
+  fitClouds()
+  cloudsBox.value = box
+
   map.fitBounds(NC_BOUNDS)
   layer = L.layerGroup().addTo(map)
   render()
@@ -237,12 +268,18 @@ onMounted(() => {
   const showTribuNames = () => map.getContainer().classList.toggle('tribu-names', map.getZoom() >= TRIBU_NAMES_ZOOM)
   showTribuNames()
   // Carte agrandie au-delà de la vue d'ensemble (le personnage de l'année s'efface alors).
-  const emitZoomed = () => emit('zoomed', map.getZoom() > map.getBoundsZoom(NC_BOUNDS) + 0.25)
+  const emitZoomed = () => {
+    zoomedIn.value = map.getZoom() > map.getBoundsZoom(NC_BOUNDS) + 0.25
+    emit('zoomed', zoomedIn.value)
+  }
+  // Nuages : le fondu commence dès le début de l'animation de zoom (zoom visé connu).
+  map.on('zoomanim', (e) => (zoomedIn.value = e.zoom > map.getBoundsZoom(NC_BOUNDS) + 0.25))
   map.on('zoomend', () => {
     emitZoomed()
     if (map.getZoom() < zoomBefore) openGroup = null
     showTribuNames()
     replacePins()
+    rebuildChemins()
   })
   // Clic à côté des points : le groupe se referme (et la vue revient, s'il avait fallu zoomer).
   map.on('click', () => {
@@ -556,15 +593,91 @@ watch(() => [props.events, props.selectedEvent, props.categories, props.year], r
 // Animations arrêtées / relancées (RGAA 13.8) : les logos animés sont remplacés par leur copie figée.
 watch([animationsOn, frozenVersion], render)
 
+/* ---------- Relief ---------- */
+let reliefLayer = null
+function syncRelief() {
+  if (!map) return
+  if (!props.relief) return reliefLayer?.remove()
+  reliefLayer ??= L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}', {
+    pane: 'relief',
+    maxZoom: 16,
+  })
+  reliefLayer.addTo(map)
+}
+watch(() => props.relief, syncRelief)
+
 /* ---------- Chemins ---------- */
 // Événement à plusieurs étapes (ex. le chemin du pardon de juillet 2004) : étapes numérotées, reliées
-// par un trait en pointillé de la couleur de sa catégorie. La fiche de l'événement les cite aussi en texte.
+// par un trait en pointillé de la couleur de sa catégorie, qui suit le tracé enregistré entre deux étapes
+// (route maritime, routes) ou va en ligne droite. La fiche de l'événement les cite aussi en texte.
+// À chaque niveau de zoom, le tracé est simplifié à quelques pixels près puis arrondi : courbe douce vue de
+// loin, qui suit fidèlement les routes quand on zoome.
 // Le trait se dessine depuis la première étape jusqu'à la dernière, une seule fois et en moins de 5 secondes
 // (pas de bouton d'arrêt nécessaire, RGAA 13.8) ; tracé d'emblée si l'on a demandé moins d'animations.
 const CHEMIN_MS = 4200
 let cheminsLayer = null
 let cheminsSignature = ''
 let cheminFrame = 0
+let cheminDraws = []
+const CHEMIN_TOLERANCE_PX = 4 // écart toléré au tracé réel, en pixels d'écran
+const CHEMIN_ROUNDING = 3 // passes d'arrondi des angles
+
+// Douglas-Peucker : garde les points qui s'écartent de plus de tol (degrés) de la ligne simplifiée.
+function simplifyLine(pts, tol) {
+  if (pts.length < 3) return pts
+  const keep = new Uint8Array(pts.length)
+  keep[0] = keep[pts.length - 1] = 1
+  const stack = [[0, pts.length - 1]]
+  while (stack.length) {
+    const [a, b] = stack.pop()
+    const [ax, ay] = pts[a]
+    const dx = pts[b][0] - ax
+    const dy = pts[b][1] - ay
+    const len = Math.hypot(dx, dy) || 1e-12
+    let best = -1
+    let dmax = 0
+    for (let i = a + 1; i < b; i++) {
+      const d = Math.abs(dy * (pts[i][0] - ax) - dx * (pts[i][1] - ay)) / len
+      if (d > dmax) [dmax, best] = [d, i]
+    }
+    if (dmax > tol) {
+      keep[best] = 1
+      stack.push([a, best], [best, b])
+    }
+  }
+  return pts.filter((_, i) => keep[i])
+}
+// Chaikin : chaque angle est remplacé par deux points au quart et aux trois quarts ; extrémités conservées.
+function roundLine(pts, passes) {
+  for (let n = 0; n < passes && pts.length > 2; n++) {
+    const out = [pts[0]]
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [a, b] = [pts[i], pts[i + 1]]
+      if (i > 0) out.push([0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]])
+      if (i < pts.length - 2) out.push([0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]])
+    }
+    out.push(pts[pts.length - 1])
+    pts = out
+  }
+  return pts
+}
+// Tracé d'un chemin pour un zoom donné : points et indice de chaque étape dans ces points.
+function cheminShape(e, zoom) {
+  const tol = (CHEMIN_TOLERANCE_PX * 360) / (256 * 2 ** zoom)
+  const points = []
+  const stepAt = []
+  e.chemin.forEach((s, i) => {
+    stepAt.push(points.length)
+    const next = e.chemin[i + 1]
+    if (!next) return points.push(L.latLng(s.coords))
+    const leg = roundLine(simplifyLine([s.coords, ...(s.trace || []), next.coords], tol), CHEMIN_ROUNDING)
+    for (const p of leg.slice(0, -1)) points.push(L.latLng(p))
+  })
+  return { points, stepAt }
+}
+function rebuildChemins() {
+  cheminDraws.forEach((draw) => draw.rebuild())
+}
 function syncChemins() {
   if (!map) return
   const list = props.events.filter((e) => e.chemin?.length > 1)
@@ -574,10 +687,12 @@ function syncChemins() {
   cancelAnimationFrame(cheminFrame)
   cheminsLayer?.remove()
   cheminsLayer = null
+  cheminDraws = []
   if (!list.length) return
   cheminsLayer = L.layerGroup().addTo(map)
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || !animationsOn.value
   const draws = list.map((e) => drawChemin(e, cheminsLayer))
+  cheminDraws = draws
   if (reduced) return draws.forEach((draw) => draw(1))
   const start = performance.now()
   const frame = (now) => {
@@ -592,7 +707,17 @@ function syncChemins() {
 // Prépare le tracé d'un chemin ; la fonction rendue le dessine jusqu'à la fraction p (0 à 1) de sa longueur.
 function drawChemin(e, group) {
   const color = props.categories[e.category]?.color || '#555'
-  const points = e.chemin.map((s) => L.latLng(s.coords))
+  // Tracé complet (étapes et tracés entre elles), refait à chaque changement de zoom.
+  let points, stepAt, at, total
+  let progress = 0
+  function build() {
+    ;({ points, stepAt } = cheminShape(e, map.getZoom()))
+    // Longueur cumulée à chaque point (degrés : suffisant à cette échelle)
+    at = [0]
+    for (let i = 1; i < points.length; i++) at.push(at[i - 1] + Math.hypot(points[i].lat - points[i - 1].lat, points[i].lng - points[i - 1].lng))
+    total = at[at.length - 1]
+  }
+  build()
   const style = { pane: 'chemins', interactive: false, lineCap: 'round', lineJoin: 'round' }
   const under = L.polyline([], { ...style, color: '#fff', weight: 7, opacity: 0.85 }).addTo(group)
   const line = L.polyline([], { ...style, color, weight: 4, dashArray: '10 9' }).addTo(group)
@@ -600,15 +725,12 @@ function drawChemin(e, group) {
   const stops = e.chemin.map((s, i) => {
     // Étiquette du côté opposé à l'étape voisine (précédente, ou suivante pour la première) : deux étapes
     // proches ne se recouvrent pas.
-    const east = s.coords[1] > points[i ? i - 1 : 1].lng
+    const east = s.coords[1] > e.chemin[i ? i - 1 : 1].coords[1]
     return L.circleMarker(s.coords, { pane: 'chemins', interactive: false, radius: 6, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1 })
       .bindTooltip(`${i + 1}. ${esc(s.nom)}`, { permanent: true, direction: east ? 'right' : 'left', offset: [east ? 6 : -6, 0], className: 'chemin-label', pane: 'chemins-labels' })
   })
-  // Longueur cumulée à chaque étape (degrés : suffisant à cette échelle)
-  const at = [0]
-  for (let i = 1; i < points.length; i++) at.push(at[i - 1] + Math.hypot(points[i].lat - points[i - 1].lat, points[i].lng - points[i - 1].lng))
-  const total = at[at.length - 1]
-  return (p) => {
+  const draw = (p) => {
+    progress = p
     const d = p * total
     const shown = [points[0]]
     let i = 1
@@ -621,12 +743,17 @@ function drawChemin(e, group) {
     }
     under.setLatLngs(shown)
     line.setLatLngs(shown)
-    stops.forEach((stop, j) => j < i && !group.hasLayer(stop) && stop.addTo(group))
+    stops.forEach((stop, j) => stepAt[j] < i && !group.hasLayer(stop) && stop.addTo(group))
     if (p < 1) {
       head.setLatLng(shown[shown.length - 1])
       if (!group.hasLayer(head)) head.addTo(group)
     } else head.remove()
   }
+  draw.rebuild = () => {
+    build()
+    draw(progress)
+  }
+  return draw
 }
 watch(() => [props.events, props.categories], syncChemins)
 // Le décalage en pixels change de sens géographique avec le zoom : on replace les points.
@@ -830,6 +957,7 @@ watch(
 <template>
   <div class="map-wrap">
     <div ref="el" class="map" role="region" aria-label="Carte de la Nouvelle-Calédonie"></div>
+    <Teleport v-if="cloudsBox" :to="cloudsBox"><MapClouds :hidden="zoomedIn" /></Teleport>
 
     <details v-if="offMap.length" class="map-panel map-offmap" :open="wideScreen">
       <summary>Hors de l'archipel ({{ offMap.length }})</summary>

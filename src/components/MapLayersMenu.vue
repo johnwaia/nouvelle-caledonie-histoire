@@ -1,8 +1,8 @@
 <script setup>
 /**
- * Bouton unique « Afficher sur la carte » : ouvre une liste des calques (tribus, communes,
- * aires coutumières, provinces) à cocher. Se ferme par Échap ou un clic ailleurs.
- * items : [{ key, label, icon: 'case' | 'commune' | 'aire' | 'province', on, disabled }]
+ * Bouton unique « Carte » : ouvre une liste des calques (tribus, communes, aires coutumières,
+ * provinces, relief) à cocher. Se ferme par Échap ou un clic ailleurs.
+ * items : [{ key, label, icon: 'case' | 'commune' | 'aire' | 'province' | 'relief', on, disabled }]
  */
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
@@ -12,6 +12,8 @@ const props = defineProps({
   // Animations continues (vidéo, pulsation des points, logos animés, défilement des images), RGAA 13.8
   motion: { type: Boolean, default: true },
   motionLocked: { type: Boolean, default: false }, // le système demande déjà moins d'animations
+  placement: { type: String, default: 'down' }, // 'up' : la liste s'ouvre au-dessus du bouton (bas de la carte)
+  disabled: { type: Boolean, default: false },
 })
 const emit = defineEmits(['toggle', 'toggle-motion'])
 
@@ -19,17 +21,39 @@ const open = ref(false)
 const root = ref(null)
 const trigger = ref(null)
 const active = computed(() => props.items.filter((i) => i.on))
-const DOTS = { commune: 'commune-dot', aire: 'aire-dot', province: 'province-dot' }
+const DOTS = { commune: 'commune-dot', aire: 'aire-dot', province: 'province-dot', relief: 'relief-dot' }
 
 function onOutside(e) {
   if (!root.value?.contains(e.target)) open.value = false
 }
+// Ouverte vers le haut : la liste ne dépasse pas le haut de la carte (elle défile si besoin).
+const maxHeight = ref(null)
+function fitMenu() {
+  if (props.placement !== 'up' || !trigger.value) return
+  const area = root.value?.closest('main') || document.body
+  maxHeight.value = Math.max(160, trigger.value.getBoundingClientRect().top - area.getBoundingClientRect().top - 16) + 'px'
+}
 watch(open, (v) => {
-  if (v) document.addEventListener('pointerdown', onOutside)
-  else document.removeEventListener('pointerdown', onOutside)
+  if (v) {
+    fitMenu()
+    document.addEventListener('pointerdown', onOutside)
+    window.addEventListener('resize', fitMenu)
+  } else {
+    document.removeEventListener('pointerdown', onOutside)
+    window.removeEventListener('resize', fitMenu)
+  }
 })
-onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside))
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onOutside)
+  window.removeEventListener('resize', fitMenu)
+})
 
+// Échap ne concerne le menu que s'il est ouvert ; fermé, il laisse passer (infobulles de la carte).
+function onEsc(e) {
+  if (!open.value) return
+  e.stopPropagation()
+  closeAndFocus()
+}
 async function closeAndFocus() {
   open.value = false
   await nextTick()
@@ -38,26 +62,26 @@ async function closeAndFocus() {
 </script>
 
 <template>
-  <div ref="root" class="calques" @keydown.esc.stop="closeAndFocus">
+  <div ref="root" class="calques" :class="{ 'calques-up': placement === 'up' }" @keydown.esc="onEsc">
     <button
       ref="trigger"
       class="tribus-toggle"
       :class="{ on: active.length }"
       :aria-expanded="open"
       aria-controls="calques-menu"
+      :disabled="disabled"
       @click="open = !open"
     >
       <svg class="fonction-icon" viewBox="0 0 24 24" aria-hidden="true">
         <path d="M12 2 1 8l11 6 11-6zM3.6 12.2 1 13.6l11 6 11-6-2.6-1.4L12 16.8zm0 4.6L1 18.2l11 6 11-6-2.6-1.4L12 21.4z" />
       </svg>
-      <span class="long">Afficher sur la carte</span>
-      <span class="short">Carte</span>
+      Carte<span class="visually-hidden"> : éléments à afficher</span>
       <span v-if="active.length" class="calques-count">
-        {{ active.length }}<span class="visually-hidden"> {{ active.length > 1 ? 'calques affichés' : 'calque affiché' }}</span>
+        <span class="visually-hidden">, </span>{{ active.length }}<span class="visually-hidden">{{ active.length > 1 ? ' calques affichés' : ' calque affiché' }}</span>
       </span>
       <svg class="calques-chevron" :class="{ up: open }" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
     </button>
-    <div v-show="open" id="calques-menu" class="calques-menu">
+    <div v-show="open" id="calques-menu" class="calques-menu" :style="maxHeight ? { maxHeight } : null">
       <p class="calques-title">Afficher sur la carte</p>
       <ul>
         <li v-for="i in items" :key="i.key">
@@ -93,7 +117,7 @@ async function closeAndFocus() {
         </li>
       </ul>
       <p id="calques-motion-hint" class="calques-hint">
-        {{ motionLocked ? 'Arrêtées par le réglage « réduire les animations » de votre appareil.' : 'Vidéo de l’en-tête, points qui pulsent, drapeaux au vent, défilement des images.' }}
+        {{ motionLocked ? 'Arrêtées par le réglage « réduire les animations » de votre appareil.' : 'Vidéo de l’en-tête, nuages, houle de la frise, points qui pulsent, drapeaux au vent, défilement des images.' }}
       </p>
     </div>
   </div>

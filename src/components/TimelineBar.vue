@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { yearLabel } from '../utils/dates'
+import { animationsOn } from '../utils/motion'
 
 /*
  * Frise en carrousel : un élément par année contenant au moins un événement.
@@ -14,6 +15,7 @@ const props = defineProps({
 const emit = defineEmits(['select-year'])
 
 const track = ref(null)
+const frise = ref(null)
 const dragging = ref(false)
 
 const index = computed(() => props.years.findIndex((y) => y.year === props.selectedYear))
@@ -98,9 +100,52 @@ watch(
 )
 watch(() => props.years, () => nextTick(() => centerActive('auto')))
 
+/* ---------- Houle ---------- */
+// Passage rapide de plusieurs années : les vagues du haut de la frise roulent dans le sens du défilement
+// (une période, moins de 2 secondes ; rien si les animations sont arrêtées, RGAA 13.8).
+const SWELL_YEARS = 2.5 // années parcourues d'affilée (défilement continu) avant que la houle parte
+const SWELL_MS = 1400
+let lastLeft = null
+let lastScrollAt = 0
+let burst = 0
+let swelling = []
+function onSwellScroll() {
+  const el = track.value
+  const now = performance.now()
+  const dx = lastLeft === null ? 0 : el.scrollLeft - lastLeft
+  burst = now - lastScrollAt < 200 && Math.sign(dx) === Math.sign(burst) ? burst + dx : dx
+  lastLeft = el.scrollLeft
+  lastScrollAt = now
+  const itemWidth = el.querySelector('.yc-item')?.offsetWidth || 120
+  if (Math.abs(burst) < SWELL_YEARS * itemWidth) return
+  swell(Math.sign(burst))
+  burst = 0
+}
+function swell(direction) {
+  const box = frise.value
+  if (!animationsOn.value || !box?.animate || swelling.some((a) => a.playState === 'running')) return
+  // Vague blanche (période 360 px) et vague sable (560 px) : une période chacune, donc sans à-coup à la fin ;
+  // vitesses différentes, effet de profondeur.
+  swelling = [
+    ['::before', 360],
+    ['::after', 560],
+  ].map(([pseudoElement, period]) => {
+    const to = `bottom, ${-direction * period}px 0`
+    return box.animate(
+      [
+        { maskPosition: 'bottom, 0 0', webkitMaskPosition: 'bottom, 0 0' },
+        { maskPosition: to, webkitMaskPosition: to },
+      ],
+      { duration: SWELL_MS, easing: 'cubic-bezier(.3, .1, .3, 1)', pseudoElement },
+    )
+  })
+}
+watch(animationsOn, (on) => on || swelling.forEach((a) => a.cancel()))
+
 // Quand le défilement s'arrête, l'année au centre devient l'année sélectionnée.
 let settleTimer = 0
 function onScroll() {
+  onSwellScroll()
   clearTimeout(settleTimer)
   settleTimer = setTimeout(onSettle, 140)
 }
@@ -186,7 +231,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section id="frise" class="timeline" aria-label="Frise chronologique" tabindex="-1">
+  <section id="frise" ref="frise" class="timeline" aria-label="Frise chronologique" tabindex="-1">
     <div class="yc">
       <div class="yc-pick">
         <label for="yc-input">Aller à l'année</label>

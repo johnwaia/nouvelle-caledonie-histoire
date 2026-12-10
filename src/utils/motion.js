@@ -1,9 +1,9 @@
 import { ref, watch } from 'vue'
 
 /*
- * Animations continues du site (RGAA 13.8) : vidéo de l'en-tête, pulsation des points,
+ * Animations continues du site (RGAA 13.8) : vidéo de l'en-tête, nuages sur la carte, houle de la frise, pulsation des points,
  * logos animés (drapeaux au vent, fumée de l'usine…), défilement automatique des images.
- * Réglage « Animations » du menu « Afficher sur la carte » : l'utilisateur peut les arrêter
+ * Réglage « Animations » du menu « Carte » : l'utilisateur peut les arrêter
  * et les relancer sans toucher au réglage du système ; son choix est retenu dans ce navigateur.
  * Si le système demande déjà moins d'animations (prefers-reduced-motion), elles restent arrêtées.
  */

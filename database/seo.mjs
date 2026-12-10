@@ -186,17 +186,16 @@ main:focus { outline: none; }
 .brand .brand-sens::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 8px; }
 @media (prefers-reduced-motion: reduce) { .brand .brand-sens { transition: none; } }
 .brand span { font-size: 0.82rem; opacity: 0.8; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
-.site-header nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
-.site-header nav a { display: inline-flex; align-items: center; padding: 0.35rem 0.8rem; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.75); background: #3d8150; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); font-size: 0.85rem; font-weight: 600; line-height: 1.3; white-space: nowrap; }
-.site-header nav a:hover { background: #fff; color: #1d4a2a; border-color: #fff; }
-.site-header nav a[aria-current]:hover { background: #3d8150; color: #fff; border-color: rgba(255, 255, 255, 0.75); }
-.site-header nav a[aria-current] { background: #fff; color: #1d4a2a; border-color: #fff; }
+/* Rubriques : mêmes liens texte que sur la carte interactive (rubrique courante soulignée) */
+.site-header nav { display: flex; flex-wrap: wrap; gap: 0.1rem 0.9rem; margin-top: 0.25rem; font-size: 0.82rem; font-weight: 600; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
+.site-header nav a { border-bottom: 2px solid transparent; padding: 0.1rem 0; white-space: nowrap; }
+.site-header nav a:hover { border-bottom-color: rgba(255, 255, 255, 0.75); }
+.site-header nav a[aria-current] { border-bottom-color: #fff; }
 .site-header a:focus-visible, .skip:focus-visible { outline: 2px solid #e07a2f; outline-offset: 2px; }
 @media (max-width: 760px) {
   .site-header { padding: 0.45rem 0.8rem calc(0.45rem + var(--wave) - 8px); }
   .brand span { display: none; }
-  .site-header nav { gap: 0.3rem; }
-  .site-header nav a { font-size: 0.75rem; padding: 0.2rem 0.6rem; }
+  .site-header nav { gap: 0 0.6rem; margin-top: 0.15rem; font-size: 0.75rem; }
 }
 main { max-width: 760px; margin: 0 auto; padding: 1.2rem 1.2rem 3rem; }
 .breadcrumb { font-size: 0.85rem; color: var(--muted); margin: 0 0 1rem; }
@@ -232,7 +231,7 @@ const iconLinks = (root) => `<link rel="icon" href="${root}favicon.ico" sizes="1
     <link rel="manifest" href="${root}site.webmanifest" />`
 
 const NAV = [
-  ['', 'Carte interactive'],
+  ['', 'Carte'],
   ['evenements/', 'Chronologie'],
   ['communes/', 'Communes et tribus'],
   ['personnages/', 'Personnages'],
@@ -279,10 +278,12 @@ function page({ siteUrl, path, title, description, image, type = 'website', body
   <body>
     <a class="skip" href="#contenu">Aller au contenu</a>
     <header class="site-header">
-      <a class="brand" href="${root}"><strong class="brand-nom">${SITE_NAME}<em class="brand-sens"> toujours vivant</em></strong><span>Une histoire en carte, des premiers peuplements à aujourd'hui</span></a>
-      <nav aria-label="Navigation principale">
-        ${nav.join('\n        ')}
-      </nav>
+      <div class="brand-col">
+        <a class="brand" href="${root}"><strong class="brand-nom">${SITE_NAME}<em class="brand-sens"> toujours vivant</em></strong><span>Une histoire en carte, des premiers peuplements à aujourd'hui</span></a>
+        <nav aria-label="Navigation principale">
+          ${nav.join('\n          ')}
+        </nav>
+      </div>
     </header>
 ${body.replace('<main>', '<main id="contenu" tabindex="-1">')}
     <footer class="site-footer">
@@ -871,14 +872,15 @@ function accessibilityPage(ctx) {
         <li>Lien d'évitement « Aller au contenu » en tête des pages, visible dès qu'il reçoit le focus du clavier.</li>
         <li>Zones de la page structurées : en-tête, navigation principale, fil d'Ariane, contenu principal, pied de page.</li>
         <li>Même navigation principale sur la carte interactive et sur les pages statiques (Chronologie, Communes et tribus, Personnages, Accessibilité), avec la rubrique courante signalée.</li>
-        <li>Navigation complète au clavier : boutons de l'en-tête, frise des années et des mois, points de la carte (tribus, communes, événements), noms des aires coutumières et des provinces, fiches et formulaires ; focus toujours visible. Entrée ou Espace ouvre la fiche d'un point de la carte.</li>
+        <li>Navigation complète au clavier : boutons de l'en-tête, frise des années et des mois, points de la carte (tribus, communes, événements), noms des aires coutumières et des provinces, fiches et formulaires ; focus toujours visible. Entrée ou Espace ouvre la fiche d'un point de la carte. La carte n'a pas de boutons de zoom : une fois la carte sélectionnée au clavier, les touches + et − l'agrandissent ou la réduisent et les flèches la déplacent (ou la molette, le pincement, le double-clic).</li>
         <li>Parcours au clavier raccourci : un lien « Passer les points de la carte » évite les marqueurs ; la frise ne présente qu'une année dans l'ordre de tabulation, les flèches gauche et droite (Début, Fin) passant d'une année à l'autre.</li>
         <li>Points de la carte nommés pour les lecteurs d'écran (titre de l'événement, nom de la tribu ou de la commune) ; leurs infobulles restent affichées au survol de l'infobulle elle-même et se ferment avec Échap.</li>
         <li>Fiches (événement, tribu, commune, aire coutumière, province) se comportant comme de vraies boîtes de dialogue : le reste de la page est inactivé, la tabulation reste dans la fiche, Échap la ferme et le focus revient sur l'élément qui l'avait ouverte.</li>
         <li>Recherche construite comme une liste de suggestions accessible (combobox) : nombre de résultats annoncé, flèches haut et bas pour parcourir, Entrée pour choisir, Échap pour fermer ; champ doté d'une étiquette.</li>
         <li>Changement d'année annoncé aux lecteurs d'écran (année et nombre d'événements sur la carte) ; dans la galerie d'une fiche, le numéro de l'image n'est annoncé qu'après une action de l'utilisateur, et chaque image a son propre texte de remplacement.</li>
-        <li>Bouton « Animations » (menu « Afficher sur la carte », rubrique « Mouvements ») pour arrêter et relancer la vidéo de l'en-tête, les pulsations des points et les logos animés ; ce choix est mémorisé. Le défilement automatique de la galerie a son propre bouton pause et s'arrête dès que le focus du clavier ou la souris s'y trouve.</li>
-        <li>Informations de la carte disponibles aussi en texte : fiche de chaque événement (lieu, date, chemin parcouru), et pages de la chronologie, des communes, des tribus et des personnages.</li>
+        <li>Bouton « Animations » (menu « Carte », rubrique « Mouvements ») pour arrêter et relancer la vidéo de l'en-tête, les nuages décoratifs qui traversent la carte, la houle des vagues de la frise lors d'un passage rapide entre plusieurs années, les pulsations des points et les logos animés ; ce choix est mémorisé. Le défilement automatique de la galerie a son propre bouton pause et s'arrête dès que le focus du clavier ou la souris s'y trouve.</li>
+        <li>Bouton « Carte » placé en bas à droite de la carte : il indique s'il est ouvert, ses boutons à bascule sont annoncés comme enfoncés ou non (tribus, communes, aires coutumières, provinces, relief, animations), Échap ferme le menu et rend le focus au bouton.</li>
+        <li>Informations de la carte disponibles aussi en texte : fiche de chaque événement (lieu, date, étapes du chemin parcouru), et pages de la chronologie, des communes, des tribus et des personnages.</li>
         <li>Images décoratives ignorées des lecteurs d'écran ; images d'illustration accompagnées d'un texte de remplacement et de leur crédit.</li>
         <li>Vidéo décorative de l'en-tête : sans son ; elle peut être mise en pause avec le bouton « Animations », et n'est pas lancée si le système demande de réduire les animations ou si l'économiseur de données est actif.</li>
         <li>Animations désactivées lorsque le système demande de réduire les animations.</li>
@@ -891,7 +893,8 @@ function accessibilityPage(ctx) {
       <h2>Contenus non accessibles</h2>
       <ul>
         <li>Fond de carte : les tuiles fournies par Esri sont des images sans texte de remplacement ; les noms de lieux qu'elles affichent sont repris dans les pages des communes et des tribus.</li>
-        <li>Aires coutumières et provinces : leur tracé n'est disponible que sur la carte.</li>
+        <li>Aires coutumières, provinces et tracés des chemins (routes, traversées en bateau) : leur tracé n'est disponible que sur la carte ; les étapes des chemins sont listées dans la fiche de l'événement.</li>
+        <li>Relief : image d'ombrage fournie par Esri, sans texte de remplacement ; elle est purement visuelle.</li>
         <li>Certaines images et vidéos proviennent d'autres sites (Wikimedia Commons, YouTube…) : leur accessibilité dépend de ces sites.</li>
         <li>Recensements coloniaux de 1887 à 1951 (panneau « Population ») : leur source est un document PDF tiers, numérisé (J. Malignac, ORSTOM, 1957, consulté via l'Internet Archive), qui n'est pas accessible ; les chiffres utilisés sont repris en texte dans le panneau.</li>
         <li>Pages statiques (chronologie, communes, personnages…) : publiées sans JavaScript, la traduction de « CI ROIKO » affichée au survol ou au focus du lien ne peut pas y être fermée avec Échap (elle disparaît dès que le pointeur ou le focus quitte le lien).</li>

@@ -50,7 +50,12 @@ function readPhotos(all) {
 // Étapes d'un chemin (une base publiée avant leur ajout n'a pas la table).
 function readChemins(all) {
   if (!all("SELECT 1 FROM sqlite_master WHERE name = 'event_chemins'").length) return () => []
-  const rows = all('SELECT * FROM event_chemins ORDER BY event_id, position').map((r) => ({ event_id: r.event_id, nom: r.nom, coords: [r.lat, r.lon] }))
+  const rows = all('SELECT * FROM event_chemins ORDER BY event_id, position').map((r) => ({
+    event_id: r.event_id,
+    nom: r.nom,
+    coords: [r.lat, r.lon],
+    ...(r.trace ? { trace: JSON.parse(r.trace) } : {}), // points intermédiaires jusqu'à l'étape suivante
+  }))
   return groupBy(rows, 'event_id')
 }
 

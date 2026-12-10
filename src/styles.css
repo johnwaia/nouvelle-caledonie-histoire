@@ -114,7 +114,7 @@ button { font: inherit; cursor: pointer; }
 .tribus-toggle.on { background: #fff; color: var(--primary); border-color: #fff; }
 .tribus-toggle:disabled { opacity: 0.5; cursor: default; }
 
-/* Bouton unique « Afficher sur la carte » et sa liste de calques */
+/* Bouton unique « Carte » et sa liste de calques */
 .calques { position: relative; }
 .calques-count {
   display: inline-grid; place-items: center; min-width: 1.2rem; height: 1.2rem; padding: 0 0.3rem;
@@ -144,6 +144,18 @@ button { font: inherit; cursor: pointer; }
 .calques-item.on .calques-check {
   border-color: #3d8150; background: #3d8150 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E") center / 14px no-repeat;
 }
+/* Bouton posé sur la carte, en bas à droite (à l'opposé du « i » des crédits) : la liste s'ouvre vers le haut */
+.calques-dock { position: absolute; right: 10px; bottom: 10px; z-index: 1002; } /* au-dessus des panneaux de droite quand la liste est ouverte */
+.calques-up .calques-menu { top: auto; bottom: calc(100% + 8px); overflow-y: auto; overscroll-behavior: contain; }
+.calques-up .calques-chevron { transform: rotate(180deg); }
+.calques-up .calques-chevron.up { transform: none; }
+.calques-dock .tribus-toggle { box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3); }
+.relief-dot {
+  flex: none; width: 24px; height: 16px; display: inline-block;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 16'%3E%3Cpath d='M0 16 8 4l4 6 3-4 9 10z' fill='%237d8a74'/%3E%3Cpath d='M8 4 6 7h4zM15 6l-1.5 2h3z' fill='%23fff'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+/* Ombrage du relief : multiplié sur le fond de carte (les reliefs foncent, le reste ne change presque pas) */
+.leaflet-relief-pane { mix-blend-mode: multiply; opacity: 0.55; }
 .calques-hint { margin: 0.5rem 0.4rem 0.1rem; font-size: 0.74rem; color: var(--muted); line-height: 1.35; }
 .calques-title-2 { margin-top: 0.8rem; padding-top: 0.6rem; border-top: 1px solid var(--line); }
 
@@ -172,7 +184,7 @@ button { font: inherit; cursor: pointer; }
 .map-panel[open] summary { margin-bottom: 0.35rem; }
 .swatch { flex: none; width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
 
-.map-offmap { right: 10px; bottom: 28px; max-width: 260px; max-height: 45%; overflow: auto; }
+.map-offmap { right: 10px; bottom: 58px; max-width: 260px; max-height: 45%; overflow: auto; }
 .offmap-item {
   display: flex; gap: 0.45rem; align-items: baseline; width: 100%; text-align: left;
   border: 0; background: none; padding: 4px 2px; border-radius: 6px; color: var(--ink);
@@ -349,9 +361,16 @@ button { font: inherit; cursor: pointer; }
 .province-logo { width: 64px; height: 64px; object-fit: contain; flex-shrink: 0; border-radius: 10px; background: #fff; }
 
 /* Moteur de recherche (tribus / communes) */
+/* Carte sélectionnée au clavier (touches + et − pour zoomer, flèches pour la déplacer) : contour bien visible */
+.leaflet-container:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+/* Les calques de Leaflet recouvrent ce contour : cadre posé par-dessus la carte (au-dessus de la vague de la frise) */
+.map-wrap:has(.leaflet-container:focus-visible)::after {
+  content: ''; position: absolute; inset: 0 0 calc(var(--wave) - 6px); z-index: 1001; pointer-events: none;
+  border: 3px solid var(--accent); border-radius: 4px;
+}
 .search {
-  position: absolute; top: 10px; left: 54px; z-index: 1000;
-  width: min(340px, calc(100% - 66px));
+  position: absolute; top: 10px; left: 10px; z-index: 1000;
+  width: min(340px, calc(100% - 20px));
   background: rgba(255, 255, 255, 0.97); border-radius: 12px;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.2); padding: 0.45rem;
 }
@@ -681,9 +700,12 @@ button { font: inherit; cursor: pointer; }
   .site-nav { font-size: 0.75rem; gap: 0 0.6rem; margin-top: 0.15rem; }
   .header-actions .long { display: none; }
   .header-actions .short { display: inline; }
+  /* Mois de l'année affichés : le bouton des calques passe au-dessus de leur barre */
+  .has-months .calques-dock { bottom: 62px; }
+  .has-months .map-offmap { bottom: 110px; }
   .tribus-toggle { font-size: 0.75rem; padding: 0.2rem 0.6rem 0.2rem 0.4rem; }
   .tribus-toggle img { width: 20px; }
-  .search { left: 50px; width: calc(100% - 60px); }
+  .search { left: 10px; width: calc(100% - 20px); }
   .search-results { max-height: 35vh; }
   .tribu-panel { height: auto; max-height: 82%; border-radius: 16px 16px 0 0; animation-name: sheet-in; }
   @keyframes sheet-in { from { transform: translateY(40px); opacity: 0; } }
@@ -765,7 +787,7 @@ button { font: inherit; cursor: pointer; }
 /* Mois d'une année chargée */
 .month-bar {
   position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 1000;
-  display: flex; gap: 0.3rem; max-width: calc(100% - 90px); overflow-x: auto; padding: 0.3rem;
+  display: flex; gap: 0.3rem; max-width: calc(100% - 470px); overflow-x: auto; padding: 0.3rem;
   border-radius: 999px; background: rgba(255, 255, 255, 0.94); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2); scrollbar-width: none;
 }
 .month-bar button {
@@ -775,11 +797,65 @@ button { font: inherit; cursor: pointer; }
 .month-bar button:hover { border-color: var(--primary); }
 .month-bar button.on { background: var(--primary); border-color: var(--primary); color: #fff; }
 .month-bar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.has-months .map-offmap { bottom: 64px; }
+.has-months .map-offmap { bottom: 58px; }
 @media (max-width: 760px) {
   /* Largeur du contenu, centrée entre le bouton « i » et le bord droit ; défile s'il y a trop de mois */
   .month-bar { left: 40px; right: 10px; transform: none; width: fit-content; max-width: calc(100% - 50px); margin-inline: auto; }
 }
+
+/* ---------- Nuages décoratifs (MapClouds) ---------- */
+/* Chaque nuage : des bourrelets en dégradés radiaux (bords doux, sans filtre coûteux) et la même forme,
+   sombre et décalée, pour son ombre sur la carte. Ils traversent de gauche à droite (vent d'ouest). */
+.clouds-box { position: absolute; left: 0; top: 0; pointer-events: none; }
+.clouds { position: absolute; inset: 0; overflow: hidden; pointer-events: none; container-type: size; transition: opacity 0.6s; }
+.clouds-hidden { opacity: 0; }
+.cloud {
+  position: absolute; left: 0; width: 320px; height: 150px;
+  animation: cloud-drift linear forwards; will-change: transform;
+}
+@keyframes cloud-drift {
+  from { transform: translateX(-460px); }
+  to { transform: translateX(calc(100cqw + 140px)); }
+}
+.cloud-body, .cloud-shadow {
+  position: absolute; inset: 0; transform-origin: center;
+  transform: scale(calc(var(--scale) * var(--base, 1))) scaleX(var(--flip));
+  background-repeat: no-repeat;
+}
+.cloud-body { --c: 255, 255, 255; opacity: var(--opacity); }
+.cloud-shadow {
+  --c: 14, 38, 24; opacity: 0.13;
+  transform: translate(calc(var(--shadow) * var(--base, 1)), calc(var(--shadow) * var(--base, 1) * 0.9)) scale(calc(var(--scale) * var(--base, 1))) scaleX(var(--flip));
+}
+.shape-0 {
+  background-image:
+    radial-gradient(closest-side, rgba(var(--c), 1) 35%, rgba(var(--c), 0)),
+    radial-gradient(closest-side, rgba(var(--c), 1) 35%, rgba(var(--c), 0)),
+    radial-gradient(closest-side, rgba(var(--c), 1) 35%, rgba(var(--c), 0)),
+    radial-gradient(closest-side, rgba(var(--c), 0.9) 30%, rgba(var(--c), 0));
+  background-size: 140px 105px, 160px 125px, 125px 90px, 290px 80px;
+  background-position: 25px 35px, 95px 5px, 175px 40px, 15px 65px;
+}
+.shape-1 {
+  background-image:
+    radial-gradient(closest-side, rgba(var(--c), 1) 35%, rgba(var(--c), 0)),
+    radial-gradient(closest-side, rgba(var(--c), 1) 35%, rgba(var(--c), 0)),
+    radial-gradient(closest-side, rgba(var(--c), 0.9) 30%, rgba(var(--c), 0));
+  background-size: 170px 120px, 130px 100px, 270px 70px;
+  background-position: 40px 15px, 150px 35px, 25px 70px;
+}
+.shape-2 {
+  background-image:
+    radial-gradient(closest-side, rgba(var(--c), 1) 35%, rgba(var(--c), 0)),
+    radial-gradient(closest-side, rgba(var(--c), 1) 35%, rgba(var(--c), 0)),
+    radial-gradient(closest-side, rgba(var(--c), 1) 35%, rgba(var(--c), 0)),
+    radial-gradient(closest-side, rgba(var(--c), 1) 35%, rgba(var(--c), 0)),
+    radial-gradient(closest-side, rgba(var(--c), 0.9) 30%, rgba(var(--c), 0));
+  background-size: 110px 85px, 140px 110px, 120px 95px, 100px 75px, 300px 70px;
+  background-position: 10px 50px, 70px 15px, 150px 25px, 215px 55px, 5px 75px;
+}
+/* Écran étroit : nuages plus petits */
+@media (max-width: 760px) { .cloud { --base: 0.85; } }
 
 /* Personnage de l'année : portrait détouré en bas à gauche de la carte */
 .personnage {
@@ -844,7 +920,7 @@ button.personnage-portrait:focus-visible { outline: 2px solid var(--accent); out
 }
 .map-legend {
   position: absolute; right: 10px; top: 10px; z-index: 1001; width: min(300px, calc(100% - 70px));
-  max-height: calc(100% - 20px); overflow: auto; padding: 0.6rem 0.8rem 0.7rem;
+  max-height: calc(100% - 66px); overflow: auto; padding: 0.6rem 0.8rem 0.7rem; /* laisse voir le bouton des calques */
   border-radius: 10px; background: rgba(255, 255, 255, 0.96); box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
   font-size: 0.8rem; line-height: 1.3;
 }
@@ -863,14 +939,14 @@ button.personnage-portrait:focus-visible { outline: 2px solid var(--accent); out
 .legend-logo { flex: none; width: 28px; height: 28px; }
 .legend-portrait { flex: none; width: 24px; height: 24px; fill: #555; }
 @media (max-width: 760px) {
-  .map-legend { top: 125px; max-height: calc(100% - 135px); }
+  .map-legend { top: 125px; max-height: calc(100% - 180px); }
 }
 
 /* Fonctions politiques de l'année : panneau ouvert par le bouton de l'en-tête */
 .fonction-icon { flex: none; width: 16px; height: 16px; fill: currentColor; }
 .fonctions {
   position: absolute; right: 10px; top: 10px; z-index: 1001; width: min(340px, calc(100% - 70px));
-  max-height: calc(100% - 20px); overflow: auto; padding: 0.6rem 0.8rem 0.7rem;
+  max-height: calc(100% - 66px); overflow: auto; padding: 0.6rem 0.8rem 0.7rem; /* laisse voir le bouton des calques */
   border-radius: 10px; background: rgba(255, 255, 255, 0.97); box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
   font-size: 0.8rem; line-height: 1.35;
 }
@@ -913,5 +989,5 @@ a[target='_blank']::after { content: '\2197'; content: '\2197' / ''; display: in
 .population-now strong { font-size: 1.2rem; color: var(--primary); font-variant-numeric: tabular-nums; }
 .population-now small { color: var(--muted); }
 @media (max-width: 760px) {
-  .fonctions { top: 125px; max-height: calc(100% - 135px); }
+  .fonctions { top: 125px; max-height: calc(100% - 180px); }
 }

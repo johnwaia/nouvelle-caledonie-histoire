@@ -83,6 +83,9 @@ CREATE TABLE event_chemins (
   nom      TEXT NOT NULL,
   lat      REAL NOT NULL,
   lon      REAL NOT NULL,
+  -- Tracé jusqu'à l'étape suivante (JSON [[lat, lon], …], points intermédiaires) : route maritime,
+  -- routes… ; sans tracé, les deux étapes sont reliées en ligne droite.
+  trace    TEXT,
   PRIMARY KEY (event_id, position)
 ) STRICT;
 

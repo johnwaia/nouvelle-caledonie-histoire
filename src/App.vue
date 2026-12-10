@@ -61,6 +61,7 @@ const showAires = ref(false)
 const selectedAireId = ref(null)
 const provinces = ref(null) // GeoJSON des provinces
 const showProvinces = ref(false)
+const showRelief = ref(false) // ombrage du relief (montagnes, vallées) sous les calques
 const selectedProvinceId = ref(null)
 const personnages = ref([]) // portraits détourés affichés à côté de la carte selon l'année
 const fonctions = ref([]) // fonctions politiques et titulaires (chronologie d'Isabelle Leblic)
@@ -233,6 +234,7 @@ function toggleZone(zone) {
   for (const z of [showAires, showProvinces]) z.value = false
   zone.value = next
 }
+
 const toggleAires = () => toggleZone(showAires)
 const toggleProvinces = () => toggleZone(showProvinces)
 
@@ -333,22 +335,33 @@ function toggleLegend() {
 const showFonctions = ref(false)
 function toggleFonctions() {
   showFonctions.value = !showFonctions.value
-  if (showFonctions.value) showLegend.value = showPopulation.value = false
+  if (showFonctions.value) {
+    showLegend.value = showPopulation.value = false
+  }
 }
 // Population de l'année (dernier recensement) : même place que la légende et les fonctions.
 const showPopulation = ref(false)
 function togglePopulation() {
   showPopulation.value = !showPopulation.value
-  if (showPopulation.value) showLegend.value = showFonctions.value = false
+  if (showPopulation.value) {
+    showLegend.value = showFonctions.value = false
+  }
 }
-// Calques de la carte, regroupés sous un seul bouton « Afficher sur la carte ».
+// Calques de la carte, regroupés sous un seul bouton « Carte ».
 const mapLayers = computed(() => [
   { key: 'tribus', label: 'Tribus', icon: 'case', on: showTribus.value, disabled: !tribus.value.length },
   { key: 'communes', label: 'Communes', icon: 'commune', on: showCommunes.value, disabled: !communes.value.length },
   { key: 'aires', label: 'Aires coutumières', icon: 'aire', on: showAires.value, disabled: !aires.value },
   { key: 'provinces', label: 'Provinces', icon: 'province', on: showProvinces.value, disabled: !provinces.value },
+  { key: 'relief', label: 'Relief', icon: 'relief', on: showRelief.value },
 ])
-const LAYER_TOGGLES = { tribus: toggleTribus, communes: toggleCommunes, aires: toggleAires, provinces: toggleProvinces }
+const LAYER_TOGGLES = {
+  tribus: toggleTribus,
+  communes: toggleCommunes,
+  aires: toggleAires,
+  provinces: toggleProvinces,
+  relief: () => (showRelief.value = !showRelief.value),
+}
 const toggleLayer = (key) => LAYER_TOGGLES[key]?.()
 watch([showTribus, showCommunes, showAires, showProvinces, focus], (list) => {
   if (list.some(Boolean)) showLegend.value = false
@@ -632,14 +645,6 @@ onBeforeUnmount(() => {
         </nav>
       </div>
       <div class="header-actions">
-        <MapLayersMenu
-          :items="mapLayers"
-          :case-icon="caseIcon"
-          :motion="animationsOn"
-          :motion-locked="reducedBySystem"
-          @toggle="toggleLayer"
-          @toggle-motion="animationsOn = !animationsOn"
-        />
         <button
           class="tribus-toggle"
           :class="{ on: showLegend }"
@@ -705,6 +710,7 @@ onBeforeUnmount(() => {
         :aires="showAires ? aires : null"
         :selected-aire-id="selectedAireId"
         :provinces="showProvinces ? provinces : null"
+        :relief="showRelief"
         :land="provinces"
         :selected-province-id="selectedProvinceId"
         @select="select"
@@ -715,6 +721,18 @@ onBeforeUnmount(() => {
         @zoomed="mapZoomed = $event"
       />
       <span id="apres-points" ref="afterPointsEl" tabindex="-1"></span>
+      <!-- Calques de la carte : en bas à droite, à l'opposé du bouton « i » des crédits -->
+      <MapLayersMenu
+        class="calques-dock"
+        placement="up"
+        :items="mapLayers"
+        :case-icon="caseIcon"
+        :motion="animationsOn"
+        :motion-locked="reducedBySystem"
+        :disabled="loading || !!error"
+        @toggle="toggleLayer"
+        @toggle-motion="animationsOn = !animationsOn"
+      />
       <!-- Année chargée : un mois à la fois -->
       <nav v-if="months.length && !placesShown" class="month-bar" aria-label="Mois de l'année">
         <button
