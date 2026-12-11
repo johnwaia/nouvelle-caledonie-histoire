@@ -750,7 +750,8 @@ button { font: inherit; cursor: pointer; }
   .yc-pick { padding: 0 0.5rem; }
   /* Étiquette masquée visuellement mais toujours lue (le champ garde son nom accessible) */
   .yc-pick > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .yc-pick input { font-size: 0.95rem; padding: 0.3rem; width: 5.6rem; }
+  /* 16 px : sous cette taille, iOS zoome la page à l'ouverture du clavier */
+  .yc-pick input { font-size: 1rem; padding: 0.3rem; width: 5.6rem; }
   .yc-year { font-size: 1.5rem; }
   .yc-track > .yc-spacer { width: calc(50% - 3.1rem); }
   .header-actions { gap: 0.3rem; max-width: 70%; }
@@ -758,7 +759,6 @@ button { font: inherit; cursor: pointer; }
   .header-actions .long { display: none; }
   .header-actions .short { display: inline; }
   /* Mois de l'année affichés : le bouton des calques passe au-dessus de leur barre */
-  .has-months .calques-dock { bottom: 62px; }
   .has-months .map-offmap { bottom: 110px; }
   /* Mines, groupes : panneau en bas (au-dessus du bouton « Carte »), la carte et ses points restent visibles */
   .tribus-toggle { font-size: 0.75rem; padding: 0.2rem 0.6rem 0.2rem 0.4rem; }
@@ -988,6 +988,8 @@ button.personnage-portrait:focus-visible { outline: 2px solid var(--accent); out
 .map-legend ul { display: grid; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
 .map-legend li { display: flex; align-items: center; gap: 0.55rem; }
 .map-legend-more { margin-top: 0.6rem !important; padding-top: 0.6rem !important; border-top: 1px solid var(--line); }
+.map-legend-motion { display: grid; gap: 0.2rem; margin: 0.6rem 0 0; padding-top: 0.5rem; border-top: 1px solid var(--line); }
+.map-legend-motion small { color: var(--muted); font-size: 0.74rem; }
 .legend-pin {
   position: relative; flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
   background: var(--c); border: 2px solid #fff; color: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);

@@ -328,6 +328,7 @@ const placesShown = computed(
     showProvinces.value ||
     !!infoLayer.value,
 )
+const monthsShown = computed(() => months.value.length > 0 && !placesShown.value) // barre des mois affichée
 const mapEvents = computed(() => (placesShown.value && !selectedId.value ? [] : visibleEvents.value))
 // Changer d'année masque les calques (tribus, communes, aires, provinces, mines, groupes),
 // pour revenir aux événements de cette année.
@@ -774,7 +775,9 @@ onBeforeUnmount(() => {
       />
       <span id="apres-points" ref="afterPointsEl" tabindex="-1"></span>
       <!-- Calques de la carte : en bas à droite, à l'opposé du bouton « i » des crédits -->
+      <!-- Masqué quand l'année est affichée mois par mois (carte moins chargée) ; « Animations » reste dans la légende -->
       <MapLayersMenu
+        v-if="!monthsShown"
         class="calques-dock"
         placement="up"
         :items="mapLayers"
@@ -787,7 +790,7 @@ onBeforeUnmount(() => {
         @toggle-motion="animationsOn = !animationsOn"
       />
       <!-- Année chargée : un mois à la fois -->
-      <nav v-if="months.length && !placesShown" class="month-bar" aria-label="Mois de l'année">
+      <nav v-if="monthsShown" class="month-bar" aria-label="Mois de l'année">
         <button
           v-for="m in months"
           :key="m.month"
@@ -813,7 +816,14 @@ onBeforeUnmount(() => {
         <span>{{ error }} <button type="button" @click="reload">Réessayer</button></span>
       </div>
       <PersonnageFigure v-if="!loading && !error" :personnage="mapZoomed || placesShown ? null : personnage" @select="select" />
-      <MapLegend v-if="showLegend" :categories="categories" @close="showLegend = false" />
+      <MapLegend
+        v-if="showLegend"
+        :categories="categories"
+        :motion="animationsOn"
+        :motion-locked="reducedBySystem"
+        @close="showLegend = false"
+        @toggle-motion="animationsOn = !animationsOn"
+      />
       <FonctionsBar v-if="showFonctions" :fonctions="fonctions" :year="selectedYear" @close="showFonctions = false" />
       <PopulationBar v-if="showPopulation" :recensements="recensements" :year="selectedYear" @close="showPopulation = false" />
       <div class="app-notices">

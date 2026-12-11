@@ -46,6 +46,21 @@ function goToTyped(text) {
 function onYearFocus() {
   draft.value = '' // champ vide : la liste propose toutes les années
 }
+// Écran tactile : pas de liste déroulante des années (sur certains Android, elle s'ouvre à la place
+// du clavier) ; la frise sert déjà à choisir une année au doigt.
+const touchScreen = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches
+// Clavier fermé par l'utilisateur (bouton retour d'Android) alors que le champ garde le focus :
+// un nouveau toucher ne le rouvre pas toujours. On redonne alors le focus au champ, dans le geste.
+let focusedBeforeTouch = false
+function onYearPointerDown(e) {
+  focusedBeforeTouch = e.pointerType !== 'mouse' && document.activeElement === e.target
+}
+function onYearClick(e) {
+  if (!focusedBeforeTouch) return
+  focusedBeforeTouch = false
+  e.target.blur()
+  e.target.focus()
+}
 function onYearInput(e) {
   draft.value = e.target.value
   // Année choisie dans la liste (et non tapée) : on y va tout de suite.
@@ -241,18 +256,20 @@ onBeforeUnmount(() => {
           inputmode="numeric"
           enterkeyhint="go"
           autocomplete="off"
-          list="yc-years"
+          :list="touchScreen ? null : 'yc-years'"
           :value="draft ?? yearLabel(selectedYear)"
           :placeholder="yearLabel(selectedYear)"
-          title="Tapez une année (ex. 1878) ou choisissez-la dans la liste"
+          :title="touchScreen ? 'Tapez une année (ex. 1878)' : 'Tapez une année (ex. 1878) ou choisissez-la dans la liste'"
           @focus="onYearFocus"
+          @pointerdown="onYearPointerDown"
+          @click="onYearClick"
           @input="onYearInput"
           @keydown.enter.prevent="submitYear"
           @change="submitYear"
           @keydown.esc.stop="cancelYear"
           @blur="draft = null"
         />
-        <datalist id="yc-years">
+        <datalist v-if="!touchScreen" id="yc-years">
           <option v-for="y in years" :key="y.year" :value="yearLabel(y.year)"></option>
         </datalist>
         <output v-if="hint" class="yc-hint" for="yc-input" aria-live="polite">{{ hint }}</output>
