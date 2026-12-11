@@ -151,6 +151,8 @@ function context(db, siteUrl) {
     tribus,
     personnages,
     fonctions: data.fonctions || [],
+    periods: data.periods || [],
+    recensements: [...(data.recensements || [])].sort((a, b) => a.annee - b.annee),
     dates,
     eventById: new Map(events.map((e) => [e.id, e])),
     communeOf: (e) => placeOf.get(e.id)?.commune || null,
@@ -438,6 +440,67 @@ function eventLd(ctx, e, { path, description, modified, images, category, people
   }
 }
 
+/* Contexte d'un événement, tiré des autres données du site (déjà sourcées) : période historique,
+   commune, personnes en fonction à cette date, dernier recensement, autres faits de l'année.
+   Chaque page gagne ainsi un contenu propre, relié au reste du site. */
+const fmtInt = (n) => n.toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ')
+const firstSentences = (text, max = 320) => {
+  const t = String(text || '').replace(/\s+/g, ' ').trim()
+  if (t.length <= max) return t
+  const cut = t.slice(0, max)
+  const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('.'))
+  return end > 80 ? cut.slice(0, end + 1) : cut.replace(/\s+\S*$/, '') + '…'
+}
+// Date ISO comparable (« 1984 » → 1984-07-01 : milieu d'année, « 1984-11 » → 1984-11-15)
+function pointDate(date) {
+  const [y, m, d] = String(date || '').split('-')
+  if (!/^-?\d+$/.test(y || '')) return null
+  return `${y.padStart(4, '0')}-${m || '07'}-${d || (m ? '15' : '01')}`
+}
+function eventContext(ctx, e, root, shown) {
+  const items = []
+  const year = e.year
+  const per = ctx.periods.find((p) => year >= p.from && (p.to == null || year < p.to)) || ctx.periods.at(-1)
+  if (per) {
+    const from = per.from < 0 ? `${-per.from} av. J.-C.` : String(Math.floor(per.from))
+    const span = per.to == null ? `depuis ${from}` : `de ${from} à ${Math.floor(per.to)}`
+    items.push(`<p><strong>Période :</strong> ${esc(per.name)}, ${esc(span)}.</p>`)
+  }
+  const commune = ctx.communeOf(e)
+  if (commune?.resume) {
+    items.push(`<p><strong>${esc(commune.nom)} :</strong> ${esc(firstSentences(commune.resume))} <a href="${root}${communePath(commune.id)}">Histoire de la commune ${esc(commune.nom)}</a>.</p>`)
+  }
+  // Personnes en fonction à la date de l'événement (gouverneurs, hauts-commissaires, présidents…)
+  const at = pointDate(e.date)
+  if (at) {
+    const inOffice = []
+    for (const f of ctx.fonctions) {
+      for (const m of f.mandats || []) {
+        if (m.debut && m.debut <= at && (!m.fin || m.fin >= at)) inOffice.push(`${esc(f.nom)} : ${esc(m.nom)}${m.precision ? ` <small class="muted">(${esc(m.precision)})</small>` : ''}`)
+      }
+    }
+    if (inOffice.length) items.push(`<p><strong>En fonction à cette date :</strong></p>\n<ul>${inOffice.map((x) => `<li>${x}</li>`).join('')}</ul>`)
+  }
+  // Dernier recensement avant l'événement (au plus 15 ans plus tôt)
+  const census = ctx.recensements.filter((r) => r.annee <= year).at(-1)
+  if (census && year - census.annee <= 15) {
+    const kanak = census.kanak ? `, dont ${fmtInt(census.kanak)} Kanak` : ''
+    const src = census.url ? `<a href="${esc(census.url)}" rel="noopener noreferrer">${esc(census.source)}</a>` : esc(census.source)
+    items.push(`<p><strong>Population :</strong> au recensement de ${census.annee}, la Nouvelle-Calédonie comptait ${fmtInt(census.population)} habitants${kanak} <small class="muted">(${src})</small>.</p>`)
+  }
+  // Autres faits de la même année (ceux déjà listés plus bas exceptés)
+  const sameYear = ctx.events.filter((x) => x.year === year && x.id !== e.id && !shown.has(x.id)).slice(0, 6)
+  const yearLink = year > 0 ? `<p><a href="${root}evenements/#annee-${year}">Tous les événements de ${year} dans la chronologie</a></p>` : ''
+  const yearList = sameYear.length ? `<h3>La même année</h3>\n<ul>${sameYear.map((x) => eventItem(root, x)).join('')}</ul>` : ''
+  if (!items.length && !yearList) return ''
+  return `      <section aria-labelledby="contexte">
+        <h2 id="contexte">Contexte</h2>
+        ${items.join('\n        ')}
+        ${yearList}
+        ${yearLink}
+      </section>`
+}
+
 function eventPage(ctx, e, prev, next) {
   const { siteUrl } = ctx
   const path = eventPath(e.id)
@@ -479,6 +542,7 @@ ${images.map((img, i) => figure(ctx, root, img, img.alt || e.title, i === 0)).jo
         <a class="cta" href="${root}#evenement=${encodeURIComponent(e.id)}">Voir « ${esc(e.title)} » sur la carte interactive</a>
 ${section(peopleTitle, people, personItem)}
 ${section('Vidéos', e.videos, (v) => sourceItem(v, v.label || v.url))}
+${eventContext(ctx, e, root, new Set([...near.place, ...near.theme, prev, next].filter(Boolean).map((x) => x.id)))}
 ${section('Sources et pour aller plus loin', e.sources, (s) => sourceItem(s, s.label))}
       </article>
       <aside aria-label="Événements liés">

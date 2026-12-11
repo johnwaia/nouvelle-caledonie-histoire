@@ -23,7 +23,8 @@ const open = ref(false)
 const root = ref(null)
 const trigger = ref(null)
 const active = computed(() => props.items.filter((i) => i.on))
-const DOTS = { commune: 'commune-dot', aire: 'aire-dot', province: 'province-dot', relief: 'relief-dot', mine: 'mine-dot' }
+const DOTS = { commune: 'commune-dot', aire: 'aire-dot', province: 'province-dot', relief: 'relief-dot' }
+const MINE_LOGO = import.meta.env.BASE_URL + 'images/logo_mine.jpg' // même pioche que les points de la carte
 // Calques sans rubrique d'abord, puis une rubrique par « section », dans l'ordre d'apparition.
 const groups = computed(() => {
   const list = [{ title: null, items: [] }]
@@ -108,6 +109,7 @@ async function closeAndFocus() {
             >
               <span class="calques-check" aria-hidden="true"></span>
               <img v-if="i.icon === 'case'" :src="caseIcon" alt="" width="160" height="133" />
+              <span v-else-if="i.icon === 'mine'" class="mine-dot" aria-hidden="true"><img :src="MINE_LOGO" alt="" width="16" height="16" /></span>
               <span v-else-if="DOTS[i.icon]" :class="DOTS[i.icon]" aria-hidden="true"></span>
               <span v-else class="calques-swatch" :style="{ background: i.icon }" aria-hidden="true"></span>
               {{ i.label }}
