@@ -196,6 +196,38 @@ function readRecensements(all) {
   return all('SELECT * FROM recensements ORDER BY annee').map((r) => compact({ annee: r.annee, population: r.population, kanak: r.kanak, note: r.note, source: r.source, url: r.url }))
 }
 
+// Centres miniers et usines (table absente des anciennes bases).
+function readMines(all) {
+  if (!all("SELECT 1 FROM sqlite_master WHERE name = 'mines'").length) return []
+  return all('SELECT * FROM mines ORDER BY type, lat DESC').map((r) =>
+    compact({
+      id: r.id,
+      type: r.type,
+      nom: r.nom,
+      massif: r.massif,
+      commune: r.commune,
+      titulaire: r.titulaire,
+      sigle: r.sigle,
+      sousTraitant: r.sous_traitant,
+      statut: r.statut,
+      procede: r.procede,
+      depuis: r.depuis,
+      coords: [r.lat, r.lon],
+    }),
+  )
+}
+// Groupes économiques et leurs entreprises (tables absentes des anciennes bases).
+function readGroupes(all) {
+  if (!all("SELECT 1 FROM sqlite_master WHERE name = 'groupes'").length) return []
+  const entreprises = groupBy(
+    all('SELECT * FROM groupe_entreprises ORDER BY groupe_id, position').map((r) =>
+      compact({ groupe_id: r.groupe_id, nom: r.nom, via: r.via, note: r.note, lieux: r.lieux ? JSON.parse(r.lieux) : undefined, images: r.images ? JSON.parse(r.images) : undefined }),
+    ),
+    'groupe_id',
+  )
+  return all('SELECT * FROM groupes ORDER BY position').map((g) => ({ id: g.id, nom: g.nom, court: g.court, couleur: g.couleur, entreprises: entreprises(g.id) }))
+}
+
 export const readAll = (all) => ({
   categories: readCategories(all),
   periods: readPeriods(all),
@@ -207,4 +239,6 @@ export const readAll = (all) => ({
   personnages: readPersonnages(all),
   fonctions: readFonctions(all),
   recensements: readRecensements(all),
+  mines: readMines(all),
+  groupes: readGroupes(all),
 })

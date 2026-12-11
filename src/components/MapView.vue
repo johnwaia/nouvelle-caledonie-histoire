@@ -20,13 +20,11 @@ const props = defineProps({
   provinces: { type: Object, default: null },        // GeoJSON des provinces à afficher (ou null)
   land: { type: Object, default: null },             // GeoJSON de la terre ferme (pour garder les points hors de la mer)
   relief: { type: Boolean, default: false },         // ombrage du relief (Esri World Hillshade)
+  mines: { type: Array, default: null },             // centres miniers et usines à afficher (ou null)
+  groupe: { type: Object, default: null },           // groupe économique dont on montre les entreprises (ou null)
   selectedProvinceId: { type: String, default: null },
-  // Période affichée, pour le message « tout est hors de l'archipel » : « Cette année », « En janvier 2024 »…
-  period: { type: String, default: 'Cette année' },
-  // Mois découpés : d'autres mois de l'année ont des événements sur la carte.
-  otherMonthsOnMap: { type: Boolean, default: false },
 })
-const emit = defineEmits(['select', 'select-tribu', 'select-commune', 'select-aire', 'select-province', 'zoomed'])
+const emit = defineEmits(['select', 'select-tribu', 'select-commune', 'select-aire', 'select-province', 'select-lieu', 'zoomed'])
 
 const el = ref(null)
 // L'objet Leaflet ne doit pas être réactif : variables simples.
@@ -180,6 +178,7 @@ const CREDITS =
   ' · Relief : Esri, USGS, NASA, CGIAR et contributeurs' +
   ' · Tribus : Gouvernement de la Nouvelle-Calédonie / D.I.T.T.T.' +
   ' · Tracés routiers : OSRM, © contributeurs OpenStreetMap' +
+  ' · Mines : Gouvernement de la Nouvelle-Calédonie / DIMENC / SMC (Licence Ouverte) · Emplacements des entreprises : © contributeurs OpenStreetMap' +
   ' · <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet<span class="visually-hidden"> (nouvel onglet)</span></a>' +
   ' · <a href="evenements/">Chronologie</a>' +
   ' · <a href="admin.html">Administration</a>' +
@@ -236,6 +235,11 @@ onMounted(() => {
   map.createPane('relief').style.zIndex = 300
   map.getPane('relief').style.pointerEvents = 'none'
   syncRelief()
+
+  // Mines et entreprises d'un groupe : sous les tribus, les communes et les événements ; pas de clic ni de
+  // tabulation (aucune fiche à ouvrir), le panneau de la carte en donne la liste complète en texte.
+  map.createPane('lieux').style.zIndex = 565
+  syncLieux()
 
   // Les tribus sont sous les points d'événements (volet dédié, juste en dessous des marqueurs).
   map.createPane('tribus').style.zIndex = 580
@@ -625,6 +629,87 @@ function syncRelief() {
 }
 watch(() => props.relief, syncRelief)
 
+/* ---------- Mines et entreprises des groupes ---------- */
+// Chaque point est un bouton (clavier, nom accessible) qui ouvre sa fiche (événement « select-lieu »).
+const MINE_LOGO = import.meta.env.BASE_URL + 'images/logo_mine.jpg'
+const USINE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21V9l6 4V9l6 4V3h4v18zm4-3h2v-2H6zm5 0h2v-2h-2zm5 0h2v-2h-2z"/></svg>'
+let lieuxLayer = null
+let lieuxFramed = false // la vue a été recadrée sur les points (mobile) : elle revient ensuite à l'ensemble
+// Mobile : la vue se cale sur les points du calque, sous la barre de recherche.
+function frameLieux(points) {
+  if (!map || window.innerWidth > 760 || !points.length) return
+  map.flyToBounds(L.latLngBounds(points), { ...overviewPadding(), maxZoom: 11, duration: 0.6 })
+  lieuxFramed = true
+}
+function syncLieux() {
+  if (!map) return
+  lieuxLayer?.remove()
+  lieuxLayer = null
+  const items = []
+  for (const m of props.mines || []) {
+    const usine = m.type === 'usine'
+    const kind = usine ? 'usine' : m.statut === 'fermeture' ? 'fermeture' : 'exploitation'
+    const titre = usine ? `Usine de ${m.nom}` : `Mine ${m.nom}`
+    const detail = usine
+      ? `Usine métallurgique · ${esc(m.sigle)} · ${esc(m.statut)}`
+      : `${esc(m.titulaire || m.sigle)} · ${m.statut === 'fermeture' ? 'en fermeture' : 'exploitation autorisée'}`
+    items.push({
+      coords: m.coords,
+      alt: titre,
+      icon: L.divIcon({
+        className: '',
+        html: usine ? `<span class="mine-pin usine">${USINE_SVG}</span>` : `<span class="mine-pin ${kind}"><img src="${MINE_LOGO}" alt=""></span>`,
+        iconSize: [26, 26],
+        iconAnchor: [13, 13],
+      }),
+      tip: `<strong>${esc(titre)}</strong><br><span>${detail}</span>`,
+      lieu: { kind: usine ? 'usine' : 'mine', key: m.id, mine: m },
+    })
+  }
+  const g = props.groupe
+  for (const [ei, e] of (g?.entreprises || []).entries()) {
+    for (const [li, l] of (e.lieux || []).entries()) {
+      const titre = l.nom && l.nom !== e.nom ? `${e.nom}, ${l.nom}` : e.nom
+      items.push({
+        coords: l.coords,
+        alt: `${titre} (${l.commune})`,
+        icon: L.divIcon({ className: '', html: `<span class="lieu-dot" style="--c:${g.couleur}"></span>`, iconSize: [18, 18], iconAnchor: [9, 9] }),
+        tip: `<strong>${esc(e.nom)}</strong><br><span>${esc(l.nom)} · ${esc(l.commune)}</span>`,
+        lieu: { kind: 'commerce', key: `${g.id}-${ei}-${li}`, groupeId: g.id, entreprise: toRaw(e), lieu: toRaw(l) },
+      })
+    }
+  }
+  // Noms accessibles uniques (deux magasins d'une même enseigne dans une commune) : adresse, sinon numéro.
+  const counts = new Map()
+  for (const it of items) counts.set(it.alt, (counts.get(it.alt) || 0) + 1)
+  const seen = new Map()
+  for (const it of items) {
+    if (counts.get(it.alt) < 2) continue
+    const l = it.lieu.lieu
+    if (l?.adresse) {
+      it.alt = it.alt.replace(/ \((.+)\)$/, `, ${l.adresse} ($1)`)
+      continue
+    }
+    const n = (seen.get(it.alt) || 0) + 1
+    seen.set(it.alt, n)
+    it.alt = `${it.alt} n° ${n}`
+  }
+  if (!items.length) {
+    if (lieuxFramed) map.flyToBounds(NC_BOUNDS, { ...overviewPadding(), duration: 0.6 })
+    lieuxFramed = false
+    return
+  }
+  frameLieux(items.map((it) => it.coords))
+  lieuxLayer = L.layerGroup().addTo(map)
+  for (const it of items) {
+    const marker = L.marker(it.coords, { pane: 'lieux', icon: it.icon, keyboard: true, alt: it.alt })
+    marker.bindTooltip(it.tip, { direction: 'top', offset: [0, -12], className: 'pin-tooltip' })
+    marker.on('click', () => emit('select-lieu', it.lieu))
+    named(hoverable(marker)).addTo(lieuxLayer)
+  }
+}
+watch(() => [props.mines, props.groupe], syncLieux)
+
 /* ---------- Chemins ---------- */
 // Événement à plusieurs étapes (ex. le chemin du pardon de juillet 2004) : étapes numérotées, reliées
 // par un trait en pointillé de la couleur de sa catégorie, qui suit le tracé enregistré entre deux étapes
@@ -986,9 +1071,7 @@ watch(
       </button>
     </details>
 
-    <div v-if="events.length && !onMapCount" class="map-empty">
-      {{ period }}, {{ events.length > 1 ? `les ${events.length} événements ont eu lieu` : 'l’événement a eu lieu' }} hors de l’archipel.
-      <template v-if="otherMonthsOnMap">Choisissez un autre mois pour voir ceux de l’archipel.</template>
-    </div>
+    <!-- Tous les événements affichés ont eu lieu ailleurs : ils sont listés dans « Hors de l'archipel » -->
+    <div v-if="events.length && !onMapCount" class="map-empty">Pas d’événement sur l’archipel</div>
   </div>
 </template>

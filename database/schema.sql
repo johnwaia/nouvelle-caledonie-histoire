@@ -214,6 +214,48 @@ CREATE TABLE mandats (
   CHECK (fin IS NULL OR fin >= substr(debut, 1, length(fin))) -- « 1999 » couvre « 1999-08-24 »
 ) STRICT;
 
+-- Mines (bouton « Mines » de la carte) : centres miniers autorisés ou en fermeture et usines métallurgiques,
+-- d'après la couche « Exploitation minière » de la DIMENC (Licence Ouverte) : scripts/import-mines.mjs.
+CREATE TABLE mines (
+  id            TEXT PRIMARY KEY,
+  type          TEXT NOT NULL CHECK (type IN ('centre', 'usine')),
+  nom           TEXT NOT NULL,
+  massif        TEXT,
+  commune       TEXT,
+  titulaire     TEXT,             -- société titulaire de l'autorisation (ou exploitant de l'usine)
+  sigle         TEXT,             -- SLN, NMC, KNS…
+  sous_traitant TEXT,             -- tâcheron
+  statut        TEXT NOT NULL,    -- centres : 'exploitation' | 'fermeture' ; usines : état (« En production »…)
+  procede       TEXT,             -- usines : pyrométallurgique, hydrométallurgique
+  depuis        INTEGER,          -- usines : année de mise en service
+  lat           REAL NOT NULL,
+  lon           REAL NOT NULL
+) STRICT;
+
+-- Groupes économiques (rubrique « Groupes économiques » du bouton « Carte ») et entreprises qui leur sont
+-- reliées sur le schéma des principaux groupes de la Nouvelle-Calédonie : scripts/import-groupes.mjs.
+CREATE TABLE groupes (
+  id       TEXT PRIMARY KEY,
+  nom      TEXT NOT NULL,
+  court    TEXT NOT NULL,   -- libellé du bouton
+  couleur  TEXT NOT NULL,   -- points de la carte
+  position INTEGER NOT NULL
+) STRICT;
+
+CREATE TABLE groupe_entreprises (
+  groupe_id TEXT NOT NULL REFERENCES groupes(id) ON DELETE CASCADE,
+  position  INTEGER NOT NULL,
+  nom       TEXT NOT NULL,
+  via       TEXT,   -- société par laquelle le schéma relie l'entreprise au groupe
+  note      TEXT,   -- précision sur ce lien (holding, lien partagé, pointillés…)
+  -- Emplacements connus (JSON [{ nom, commune, coords: [lat, lon], adresse?, site?, photos? }]) :
+  -- OpenStreetMap, centres miniers DIMENC
+  lieux     TEXT,
+  -- Logos d'enseigne (JSON [{ src, alt, logo, credit, url }]) : Wikimedia Commons
+  images    TEXT,
+  PRIMARY KEY (groupe_id, position)
+) STRICT;
+
 -- Population aux recensements : coloniaux (1887-1951, Malignac 1957) puis INSEE-ISEE (depuis 1956) ; panneau « Population » de la carte
 CREATE TABLE recensements (
   annee      INTEGER PRIMARY KEY,

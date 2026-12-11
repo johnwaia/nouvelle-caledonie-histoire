@@ -14,10 +14,11 @@ import PersonnageFigure from './components/PersonnageFigure.vue'
 import MapLegend from './components/MapLegend.vue'
 import FonctionsBar from './components/FonctionsBar.vue'
 import PopulationBar from './components/PopulationBar.vue'
+import LieuPanel from './components/LieuPanel.vue'
 import MapLayersMenu from './components/MapLayersMenu.vue'
 import { animationsOn, reducedBySystem } from './utils/motion.js'
 import { loadDatabase } from './db/client'
-import { parseDate, toDecimal, formatEventDate, yearLabel, MONTHS } from './utils/dates'
+import { parseDate, toDecimal, formatEventDate, yearLabel } from './utils/dates'
 
 // Les images de la base sont publiées comme des fichiers du site (« images/evenements/… »).
 const resolveUrl = (u) => (/^https?:\/\//.test(u) ? u : import.meta.env.BASE_URL + u.replace(/^\//, ''))
@@ -66,6 +67,11 @@ const selectedProvinceId = ref(null)
 const personnages = ref([]) // portraits détourés affichés à côté de la carte selon l'année
 const fonctions = ref([]) // fonctions politiques et titulaires (chronologie d'Isabelle Leblic)
 const recensements = ref([]) // population aux recensements (ISEE, INSEE)
+const mines = ref([]) // centres miniers et usines (DIMENC)
+const groupes = ref([]) // groupes économiques et leurs entreprises
+// Calque d'information : 'mines' ou l'identifiant d'un groupe économique (un seul à la fois).
+const infoLayer = ref(null)
+const selectedLieu = ref(null) // fiche d'une mine, d'une usine ou d'un commerce ouverte depuis la carte
 const mapZoomed = ref(false) // carte agrandie : le personnage de l'année s'efface
 const showLegend = ref(false) // légende des points (seuls les événements restent alors sur la carte)
 
@@ -109,6 +115,8 @@ async function load() {
     personnages.value = (data.personnages || []).map((p) => ({ ...p, image: resolveUrl(p.image) }))
     fonctions.value = data.fonctions || []
     recensements.value = data.recensements || []
+    mines.value = data.mines || []
+    groupes.value = data.groupes || []
   } catch (e) {
     error.value = `Impossible de charger la base de données (${e.message}).`
   } finally {
@@ -157,13 +165,6 @@ const chooseMonth = (month) => (monthChoice.value = { year: selectedYear.value, 
 watch(selectedYear, (year) => {
   if (monthChoice.value.year !== year) monthChoice.value = { year: null, month: null }
 })
-// Période affichée sur la carte (message quand tous ses événements ont eu lieu hors de l'archipel).
-const mapPeriod = computed(() => {
-  const month = selectedMonth.value
-  if (month === null) return 'Cette année'
-  return month ? `En ${MONTHS[month - 1]} ${yearLabel(selectedYear.value)}` : `En ${yearLabel(selectedYear.value)} (mois non précisé)`
-})
-const otherMonthsOnMap = computed(() => selectedMonth.value !== null && yearEvents.value.some((e) => e.coords && e.month !== selectedMonth.value))
 const visibleEvents = computed(() =>
   selectedMonth.value === null ? yearEvents.value : yearEvents.value.filter((e) => e.month === selectedMonth.value),
 )
@@ -216,6 +217,7 @@ function clearSelections() {
   selectedCommuneId.value = null
   selectedAireId.value = null
   selectedProvinceId.value = null
+  selectedLieu.value = null
 }
 function selectTribu(id) {
   clearSelections()
@@ -314,17 +316,29 @@ function toggleCommunes() {
 watch(showTribus, (on) => on && (showCommunes.value = false))
 watch(showCommunes, (on) => on && (showTribus.value = false))
 
-// Tribus ou communes affichées : les événements et le personnage de l'année s'effacent
-// pour ne pas surcharger la carte ; ils reviennent quand on masque les tribus / communes.
-// (Un événement ouvert depuis la recherche reste toutefois visible.)
-const placesShown = computed(() => visibleTribus.value.length > 0 || visibleCommunes.value.length > 0)
+// Un calque affiché (tribus, communes, aires coutumières, provinces, mines, entreprises d'un groupe) :
+// les événements, le personnage de l'année et la barre des mois s'effacent pour ne pas surcharger
+// la carte ; ils reviennent quand on masque le calque. (Un événement ouvert depuis la recherche reste visible.)
+// Le relief, simple fond de carte, ne masque rien.
+const placesShown = computed(
+  () =>
+    visibleTribus.value.length > 0 ||
+    visibleCommunes.value.length > 0 ||
+    showAires.value ||
+    showProvinces.value ||
+    !!infoLayer.value,
+)
 const mapEvents = computed(() => (placesShown.value && !selectedId.value ? [] : visibleEvents.value))
-// Changer d'année masque les tribus / communes, pour revenir aux événements de cette année.
+// Changer d'année masque les calques (tribus, communes, aires, provinces, mines, groupes),
+// pour revenir aux événements de cette année.
 // (Sauf si le changement vient de l'ouverture d'un événement de cette année-là.)
 watch(selectedYear, (year) => {
   if (events.value.find((e) => e.id === selectedId.value)?.year === year) return
   showTribus.value = false
   showCommunes.value = false
+  showAires.value = false
+  showProvinces.value = false
+  infoLayer.value = null
   focus.value = null // tribu / commune trouvée par la recherche
 })
 
@@ -336,7 +350,10 @@ function toggleLegend() {
     for (const z of [showTribus, showCommunes, showAires, showProvinces]) z.value = false
   }
   showLegend.value = next
-  if (next) showFonctions.value = showPopulation.value = false
+  if (next) {
+    showFonctions.value = showPopulation.value = false
+    infoLayer.value = null
+  }
 }
 // Fonctions politiques de l'année : panneau à la place de la légende.
 const showFonctions = ref(false)
@@ -344,6 +361,7 @@ function toggleFonctions() {
   showFonctions.value = !showFonctions.value
   if (showFonctions.value) {
     showLegend.value = showPopulation.value = false
+    infoLayer.value = null
   }
 }
 // Population de l'année (dernier recensement) : même place que la légende et les fonctions.
@@ -352,8 +370,26 @@ function togglePopulation() {
   showPopulation.value = !showPopulation.value
   if (showPopulation.value) {
     showLegend.value = showFonctions.value = false
+    infoLayer.value = null
   }
 }
+// Mines ou entreprises d'un groupe : un seul calque à la fois ; chaque point ouvre sa fiche.
+function toggleInfo(key) {
+  infoLayer.value = infoLayer.value === key ? null : key
+  if (infoLayer.value) showLegend.value = false
+}
+// Fiche d'un commerce : son groupe (et ses autres entreprises) accompagne le lieu cliqué.
+const lieuFiche = computed(() => {
+  const l = selectedLieu.value
+  if (!l || l.kind !== 'commerce') return l
+  return { ...l, groupe: groupes.value.find((g) => g.id === l.groupeId) || null }
+})
+watch(infoLayer, (key) => {
+  selectedLieu.value = null
+  if (key === 'mines') showCommunes.value = false // communes ou mines : un seul des deux affichages à la fois
+})
+watch(showCommunes, (on) => on && infoLayer.value === 'mines' && (infoLayer.value = null))
+const shownGroupe = computed(() => groupes.value.find((g) => g.id === infoLayer.value) || null)
 // Calques de la carte, regroupés sous un seul bouton « Carte ».
 const mapLayers = computed(() => [
   { key: 'tribus', label: 'Tribus', icon: 'case', on: showTribus.value, disabled: !tribus.value.length },
@@ -361,15 +397,20 @@ const mapLayers = computed(() => [
   { key: 'aires', label: 'Aires coutumières', icon: 'aire', on: showAires.value, disabled: !aires.value },
   { key: 'provinces', label: 'Provinces', icon: 'province', on: showProvinces.value, disabled: !provinces.value },
   { key: 'relief', label: 'Relief', icon: 'relief', on: showRelief.value },
+  { key: 'mines', label: 'Mines', icon: 'mine', on: infoLayer.value === 'mines', disabled: !mines.value.length },
+  ...groupes.value.map((g) => ({ key: 'groupe-' + g.id, label: g.court, icon: g.couleur, on: infoLayer.value === g.id, section: GROUPES_SECTION })),
 ])
+const GROUPES_SECTION = 'Groupes économiques'
+const layerHints = { [GROUPES_SECTION]: 'Entreprises de chaque groupe d’après un schéma des participations ; un groupe ou les mines à la fois, sans les événements. Chaque point ouvre sa fiche.' }
 const LAYER_TOGGLES = {
   tribus: toggleTribus,
   communes: toggleCommunes,
   aires: toggleAires,
   provinces: toggleProvinces,
   relief: () => (showRelief.value = !showRelief.value),
+  mines: () => toggleInfo('mines'),
 }
-const toggleLayer = (key) => LAYER_TOGGLES[key]?.()
+const toggleLayer = (key) => (key.startsWith('groupe-') ? toggleInfo(key.slice(7)) : LAYER_TOGGLES[key]?.())
 watch([showTribus, showCommunes, showAires, showProvinces, focus], (list) => {
   if (list.some(Boolean)) showLegend.value = false
 })
@@ -446,9 +487,10 @@ function closePanels() {
   selectedCommuneId.value = null
   selectedAireId.value = null
   selectedProvinceId.value = null
+  selectedLieu.value = null
 }
 const placePanelOpen = computed(
-  () => !!(selectedTribu.value || selectedCommune.value || selectedAire.value || selectedProvince.value),
+  () => !!(selectedTribu.value || selectedCommune.value || selectedAire.value || selectedProvince.value || selectedLieu.value),
 )
 /* ---------- Fiches modales (RGAA 7.1, 12.8) ---------- */
 // Une fiche ouverte (événement, tribu, commune, aire, province) est modale : le reste de la page
@@ -706,8 +748,6 @@ onBeforeUnmount(() => {
       <a class="skip-points" href="#apres-points" @click.prevent="skipPoints">Passer les points de la carte</a>
       <MapView
         :events="mapEvents"
-        :period="mapPeriod"
-        :other-months-on-map="otherMonthsOnMap"
         :categories="categories"
         :selected-event="selected"
         :year="selectedYear"
@@ -720,10 +760,13 @@ onBeforeUnmount(() => {
         :selected-aire-id="selectedAireId"
         :provinces="showProvinces ? provinces : null"
         :relief="showRelief"
+        :mines="infoLayer === 'mines' ? mines : null"
+        :groupe="shownGroupe"
         :land="provinces"
         :selected-province-id="selectedProvinceId"
         @select="select"
         @select-tribu="selectTribu"
+        @select-lieu="(l) => (selectedLieu = l)"
         @select-commune="selectCommune"
         @select-aire="selectAire"
         @select-province="selectProvince"
@@ -735,6 +778,7 @@ onBeforeUnmount(() => {
         class="calques-dock"
         placement="up"
         :items="mapLayers"
+        :section-hints="layerHints"
         :case-icon="caseIcon"
         :motion="animationsOn"
         :motion-locked="reducedBySystem"
@@ -799,6 +843,8 @@ onBeforeUnmount(() => {
       :color="categories[selected.category]?.color"
       @close="close"
     />
+
+    <LieuPanel v-if="lieuFiche" :key="lieuFiche.key" :lieu="lieuFiche" @close="selectedLieu = null" @open="(l) => (selectedLieu = l)" />
 
     <TribuPanel
       v-if="selectedTribu"

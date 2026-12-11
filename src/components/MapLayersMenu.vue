@@ -1,8 +1,9 @@
 <script setup>
 /**
  * Bouton unique « Carte » : ouvre une liste des calques (tribus, communes, aires coutumières,
- * provinces, relief) à cocher. Se ferme par Échap ou un clic ailleurs.
- * items : [{ key, label, icon: 'case' | 'commune' | 'aire' | 'province' | 'relief', on, disabled }]
+ * provinces, relief, mines, groupes économiques) à sélectionner (cercle plein quand le calque est affiché). Se ferme par Échap ou un clic ailleurs.
+ * items : [{ key, label, icon: 'case' | 'commune' | 'aire' | 'province' | 'relief' | 'mine' | couleur, on, disabled, section }]
+ * Les éléments qui ont une « section » forment une rubrique à part, avec son titre et son aide (sectionHints).
  */
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
@@ -12,6 +13,7 @@ const props = defineProps({
   // Animations continues (vidéo, pulsation des points, logos animés, défilement des images), RGAA 13.8
   motion: { type: Boolean, default: true },
   motionLocked: { type: Boolean, default: false }, // le système demande déjà moins d'animations
+  sectionHints: { type: Object, default: () => ({}) }, // aide affichée sous chaque rubrique
   placement: { type: String, default: 'down' }, // 'up' : la liste s'ouvre au-dessus du bouton (bas de la carte)
   disabled: { type: Boolean, default: false },
 })
@@ -21,7 +23,18 @@ const open = ref(false)
 const root = ref(null)
 const trigger = ref(null)
 const active = computed(() => props.items.filter((i) => i.on))
-const DOTS = { commune: 'commune-dot', aire: 'aire-dot', province: 'province-dot', relief: 'relief-dot' }
+const DOTS = { commune: 'commune-dot', aire: 'aire-dot', province: 'province-dot', relief: 'relief-dot', mine: 'mine-dot' }
+// Calques sans rubrique d'abord, puis une rubrique par « section », dans l'ordre d'apparition.
+const groups = computed(() => {
+  const list = [{ title: null, items: [] }]
+  for (const i of props.items) {
+    const title = i.section || null
+    let g = list.find((x) => x.title === title)
+    if (!g) list.push((g = { title, items: [] }))
+    g.items.push(i)
+  }
+  return list.filter((g) => g.items.length)
+})
 
 function onOutside(e) {
   if (!root.value?.contains(e.target)) open.value = false
@@ -82,24 +95,29 @@ async function closeAndFocus() {
       <svg class="calques-chevron" :class="{ up: open }" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
     </button>
     <div v-show="open" id="calques-menu" class="calques-menu" :style="maxHeight ? { maxHeight } : null">
-      <p class="calques-title">Afficher sur la carte</p>
-      <ul>
-        <li v-for="i in items" :key="i.key">
-          <button
-            class="calques-item"
-            :class="{ on: i.on }"
-            :aria-pressed="i.on"
-            :disabled="i.disabled"
-            @click="emit('toggle', i.key)"
-          >
-            <span class="calques-check" aria-hidden="true"></span>
-            <img v-if="i.icon === 'case'" :src="caseIcon" alt="" width="160" height="133" />
-            <span v-else :class="DOTS[i.icon]" aria-hidden="true"></span>
-            {{ i.label }}
-          </button>
-        </li>
-      </ul>
-      <p class="calques-hint">Tribus ou communes, aires ou provinces : une seule des deux à la fois.</p>
+      <template v-for="(g, gi) in groups" :key="g.title || 'calques'">
+        <p class="calques-title" :class="{ 'calques-title-2': gi }">{{ g.title || 'Afficher sur la carte' }}</p>
+        <ul>
+          <li v-for="i in g.items" :key="i.key">
+            <button
+              class="calques-item"
+              :class="{ on: i.on }"
+              :aria-pressed="i.on"
+              :disabled="i.disabled"
+              @click="emit('toggle', i.key)"
+            >
+              <span class="calques-check" aria-hidden="true"></span>
+              <img v-if="i.icon === 'case'" :src="caseIcon" alt="" width="160" height="133" />
+              <span v-else-if="DOTS[i.icon]" :class="DOTS[i.icon]" aria-hidden="true"></span>
+              <span v-else class="calques-swatch" :style="{ background: i.icon }" aria-hidden="true"></span>
+              {{ i.label }}
+            </button>
+          </li>
+        </ul>
+        <p v-if="g.title ? sectionHints[g.title] : true" class="calques-hint">
+          {{ g.title ? sectionHints[g.title] : 'Un seul à la fois : tribus ou communes, aires ou provinces, communes ou mines. Les événements s’effacent tant qu’un calque est affiché (sauf le relief).' }}
+        </p>
+      </template>
       <p class="calques-title calques-title-2">Mouvements</p>
       <ul>
         <li>

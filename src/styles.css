@@ -139,11 +139,11 @@ button { font: inherit; cursor: pointer; }
 .calques-item:disabled { opacity: 0.5; cursor: default; }
 .calques-item img { width: 24px; height: auto; }
 .calques-check {
-  flex: none; width: 18px; height: 18px; border-radius: 4px; border: 2px solid #6b7a6f; background: #fff;
+  flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid #6b7a6f; background: #fff; box-sizing: border-box;
 }
-.calques-item.on .calques-check {
-  border-color: #3d8150; background: #3d8150 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E") center / 14px no-repeat;
-}
+/* Sélectionné : cercle vert avec un point plein au centre */
+.calques-item.on .calques-check { border-color: #3d8150; background: radial-gradient(circle, #3d8150 0 4px, #fff 4.5px); }
+@media (forced-colors: active) { .calques-item.on .calques-check { background: CanvasText; } }
 /* Bouton posé sur la carte, en bas à droite (à l'opposé du « i » des crédits) : la liste s'ouvre vers le haut */
 .calques-dock { position: absolute; right: 10px; bottom: 10px; z-index: 1002; } /* au-dessus des panneaux de droite quand la liste est ouverte */
 .calques-up .calques-menu { top: auto; bottom: calc(100% + 8px); overflow-y: auto; overscroll-behavior: contain; }
@@ -154,6 +154,59 @@ button { font: inherit; cursor: pointer; }
   flex: none; width: 24px; height: 16px; display: inline-block;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 16'%3E%3Cpath d='M0 16 8 4l4 6 3-4 9 10z' fill='%237d8a74'/%3E%3Cpath d='M8 4 6 7h4zM15 6l-1.5 2h3z' fill='%23fff'/%3E%3C/svg%3E") center / contain no-repeat;
 }
+/* Menu « Carte » : pastille d'un groupe économique, pioche des mines */
+.calques-swatch { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); }
+.mine-dot {
+  flex: none; width: 20px; height: 20px; border-radius: 50%; background: #5b3a1e center / 13px no-repeat;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M14.8 3.2c3 .3 5.5 1.7 7 3.8-2-1-4.4-1.5-6.8-1.4l-1.4 1.4L22 15.4 20.6 16.8 12.2 8.4 3.4 17.2a1.5 1.5 0 0 1-2.1-2.1l8.8-8.8-1-1 2.1-2.1 1 1z'/%3E%3C/svg%3E");
+}
+/* Points de la carte : mines (pioche ; grisée en fermeture), usines (carré), entreprises (pastille du groupe) */
+.mine-pin {
+  display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; overflow: hidden;
+  background: #fff; border: 2px solid #5b3a1e; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45); box-sizing: border-box; cursor: pointer;
+}
+.mine-pin img { width: 20px; height: 20px; object-fit: contain; }
+.mine-pin.fermeture { border-color: #767676; }
+.mine-pin.fermeture img { filter: grayscale(1) opacity(0.6); }
+.mine-pin svg { width: 13px; height: 13px; fill: #fff; }
+.mine-pin.usine { border-radius: 4px; background: #9b2c1f; border-color: #fff; }
+.lieu-dot {
+  display: inline-block; width: 18px; height: 18px; border-radius: 50%; box-sizing: border-box; cursor: pointer;
+  background: var(--c); border: 3px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+.leaflet-marker-icon:focus-visible .mine-pin, .leaflet-marker-icon:focus-visible .lieu-dot { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* Fiche d'une mine, d'une usine ou d'un commerce (même cadre que la fiche d'une tribu) */
+.lieu-badge { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: #fff; border: 3px solid #5b3a1e; }
+.tribu-head .lieu-badge img { width: 38px; height: 38px; object-fit: contain; }
+.lieu-badge.usine { border-radius: 10px; background: #9b2c1f; border-color: #9b2c1f; }
+.lieu-badge.usine svg { width: 30px; height: 30px; fill: #fff; }
+.lieu-badge.commerce { background: var(--c); border-color: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); width: 28px; height: 28px; }
+.lieu-facts { display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 0.8rem; margin: 0 0 1rem; }
+.lieu-facts dt { color: var(--muted); font-size: 0.8rem; }
+.lieu-facts dd { margin: 0; }
+.lieu-photos { display: grid; gap: 0.6rem; margin: 0 0 1rem; }
+.lieu-photos figure { margin: 0; }
+.lieu-photos img { display: block; width: 100%; max-height: 220px; object-fit: cover; border-radius: 8px; background: var(--sand); }
+.lieu-photos img.logo { object-fit: contain; max-height: 90px; width: auto; max-width: 70%; background: none; }
+.lieu-photos figcaption { margin-top: 0.2rem; font-size: 0.72rem; color: var(--muted); }
+.lieu-aerial { margin: 0 0 1rem; }
+.lieu-photos .lieu-aerial { margin: 0; }
+.lieu-aerial-frame { position: relative; display: block; }
+.lieu-aerial img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 8px; background: var(--sand); }
+.lieu-aerial-mark {
+  position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%;
+  border: 3px solid #e02020; box-shadow: 0 0 0 2px #fff;
+}
+.lieu-aerial figcaption { margin-top: 0.2rem; font-size: 0.72rem; color: var(--muted); }
+.lieu-others { display: grid; gap: 0.35rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+.lieu-others small { color: var(--muted); font-size: 0.78rem; }
+.lieu-link {
+  min-height: 2rem; padding: 0.25rem 0.7rem; border-radius: 999px; border: 1px solid var(--line);
+  background: #fff; color: var(--primary); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; text-align: left;
+}
+.lieu-link:hover { background: var(--sand); }
+.lieu-link:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.lieu-source { font-size: 0.78rem; color: var(--muted); }
 /* Ombrage du relief : multiplié sur le fond de carte (les reliefs foncent, le reste ne change presque pas) */
 .leaflet-relief-pane { mix-blend-mode: multiply; opacity: 0.55; }
 .calques-hint { margin: 0.5rem 0.4rem 0.1rem; font-size: 0.74rem; color: var(--muted); line-height: 1.35; }
@@ -706,13 +759,14 @@ button { font: inherit; cursor: pointer; }
   /* Mois de l'année affichés : le bouton des calques passe au-dessus de leur barre */
   .has-months .calques-dock { bottom: 62px; }
   .has-months .map-offmap { bottom: 110px; }
+  /* Mines, groupes : panneau en bas (au-dessus du bouton « Carte »), la carte et ses points restent visibles */
   .tribus-toggle { font-size: 0.75rem; padding: 0.2rem 0.6rem 0.2rem 0.4rem; }
   .tribus-toggle img { width: 20px; }
   .search { left: 10px; width: calc(100% - 20px); }
   .search-results { max-height: 35vh; }
   .tribu-panel { height: auto; max-height: 82%; border-radius: 16px 16px 0 0; animation-name: sheet-in; }
   @keyframes sheet-in { from { transform: translateY(40px); opacity: 0; } }
-  .map-empty { top: 130px; white-space: normal; width: 85%; text-align: center; border-radius: 12px; }
+  .map-empty { top: 130px; }
 }
 
 /* ---------- Mouvements réduits ---------- */
