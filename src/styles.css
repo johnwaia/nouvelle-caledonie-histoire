@@ -1,4 +1,5 @@
 :root {
+  color-scheme: only light; /* pas d'assombrissement automatique par le navigateur (mode sombre forcé) */
   --primary: #1d4a2a; /* vert forêt : couleur principale du site */
   --primary-2: #2f6b3c; /* vert moyen (dégradé de l'en-tête, liens) */
   --sand: #f6f2ea;

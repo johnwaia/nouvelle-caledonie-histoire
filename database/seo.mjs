@@ -167,7 +167,7 @@ function context(db, siteUrl) {
 
 /* ---------- Gabarit commun ---------- */
 const STYLE = `
-:root { --primary: #1f4d2e; --ink: #1d2420; --muted: #5d6b62; --sand: #f6f1e7; --line: #e2dccd; --accent: #c2410c; }
+:root { color-scheme: only light; --primary: #1f4d2e; --ink: #1d2420; --muted: #5d6b62; --sand: #f6f1e7; --line: #e2dccd; --accent: #c2410c; }
 * { box-sizing: border-box; }
 body { margin: 0; font: 17px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: #fbf9f4; }
 a { color: var(--primary); }
@@ -256,6 +256,8 @@ function page({ siteUrl, path, title, description, image, type = 'website', body
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Site conçu en clair : pas d'assombrissement automatique (mode sombre forcé de Chrome, Samsung Internet) -->
+    <meta name="color-scheme" content="only light" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; script-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <title>${esc(title)}</title>
