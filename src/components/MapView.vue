@@ -240,6 +240,7 @@ onMounted(() => {
   // tabulation (aucune fiche à ouvrir), le panneau de la carte en donne la liste complète en texte.
   map.createPane('lieux').style.zIndex = 565
   syncLieux()
+  map.on('zoomend', spreadLieux)
 
   // Les tribus sont sous les points d'événements (volet dédié, juste en dessous des marqueurs).
   map.createPane('tribus').style.zIndex = 580
@@ -634,12 +635,24 @@ watch(() => props.relief, syncRelief)
 const MINE_LOGO = import.meta.env.BASE_URL + 'images/logo_mine.jpg'
 const USINE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21V9l6 4V9l6 4V3h4v18zm4-3h2v-2H6zm5 0h2v-2h-2zm5 0h2v-2h-2z"/></svg>'
 let lieuxLayer = null
+let lieuxMarkers = [] // [{ marker, w, h }] : points du calque, pour les écarter les uns des autres
 let lieuxFramed = false // la vue a été recadrée sur les points (mobile) : elle revient ensuite à l'ensemble
 // Mobile : la vue se cale sur les points du calque, sous la barre de recherche.
 function frameLieux(points) {
   if (!map || window.innerWidth > 760 || !points.length) return
   map.flyToBounds(L.latLngBounds(points), { ...overviewPadding(), maxZoom: 11, duration: 0.6 })
   lieuxFramed = true
+}
+// Enseigne connue (logo vérifié dans la base) : son logo, cadré de la couleur du groupe ; sinon la pastille du groupe.
+function brandIcon(e, couleur) {
+  const logo = e.images?.find((i) => i.marker) || e.images?.find((i) => i.logo)
+  if (!logo) return L.divIcon({ className: '', html: `<span class="lieu-dot" style="--c:${couleur}"></span>`, iconSize: [18, 18], iconAnchor: [9, 9] })
+  return L.divIcon({
+    className: '',
+    html: `<span class="lieu-logo" style="--c:${couleur}"><img src="${esc(/^https?:/.test(logo.src) ? logo.src : import.meta.env.BASE_URL + logo.src)}" alt=""></span>`,
+    iconSize: [54, 32],
+    iconAnchor: [27, 16],
+  })
 }
 function syncLieux() {
   if (!map) return
@@ -673,7 +686,7 @@ function syncLieux() {
       items.push({
         coords: l.coords,
         alt: `${titre} (${l.commune})`,
-        icon: L.divIcon({ className: '', html: `<span class="lieu-dot" style="--c:${g.couleur}"></span>`, iconSize: [18, 18], iconAnchor: [9, 9] }),
+        icon: brandIcon(e, g.couleur),
         tip: `<strong>${esc(e.nom)}</strong><br><span>${esc(l.nom)} · ${esc(l.commune)}</span>`,
         lieu: { kind: 'commerce', key: `${g.id}-${ei}-${li}`, groupeId: g.id, entreprise: toRaw(e), lieu: toRaw(l) },
       })
@@ -701,11 +714,41 @@ function syncLieux() {
   }
   frameLieux(items.map((it) => it.coords))
   lieuxLayer = L.layerGroup().addTo(map)
+  lieuxMarkers = []
   for (const it of items) {
     const marker = L.marker(it.coords, { pane: 'lieux', icon: it.icon, keyboard: true, alt: it.alt })
     marker.bindTooltip(it.tip, { direction: 'top', offset: [0, -12], className: 'pin-tooltip' })
     marker.on('click', () => emit('select-lieu', it.lieu))
     named(hoverable(marker)).addTo(lieuxLayer)
+    const [w, h] = it.icon.options.iconSize
+    lieuxMarkers.push({ marker, w, h })
+  }
+  spreadLieux()
+}
+// Zoomé sur une ville : les points (logos surtout) qui se recouvriraient sont écartés au plus près de leur
+// lieu, du nord au sud, sur la spirale des positions d'essai. En vue d'ensemble, ils restent sur leur lieu
+// (les écarter les éloignerait trop de leur ville). Le décalage est visuel : le point reste ancré à son lieu.
+const SPREAD_ZOOM = 12
+const LIEU_GAP = 3
+function spreadLieux() {
+  if (!map || !lieuxMarkers.length) return
+  const spread = map.getZoom() >= SPREAD_ZOOM
+  const placed = []
+  const sorted = [...lieuxMarkers].sort((a, b) => b.marker.getLatLng().lat - a.marker.getLatLng().lat)
+  for (const { marker, w, h } of sorted) {
+    const box = marker.getElement()?.firstElementChild
+    if (!box) continue
+    let spot = [0, 0]
+    if (spread) {
+      const p = map.latLngToContainerPoint(marker.getLatLng())
+      const free = ([dx, dy]) =>
+        placed.every((q) => Math.abs(p.x + dx - q.x) >= (w + q.w) / 2 + LIEU_GAP || Math.abs(p.y + dy - q.y) >= (h + q.h) / 2 + LIEU_GAP)
+      spot = SPOTS.find(free) || [0, 0]
+      placed.push({ x: p.x + spot[0], y: p.y + spot[1], w, h })
+    }
+    box.style.transform = spot[0] || spot[1] ? `translate(${Math.round(spot[0])}px, ${Math.round(spot[1])}px)` : ''
+    const tip = marker.getTooltip()
+    if (tip) tip.options.offset = L.point(Math.round(spot[0]), Math.round(spot[1]) - 12) // infobulle au-dessus du point déplacé
   }
 }
 watch(() => [props.mines, props.groupe], syncLieux)

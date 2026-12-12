@@ -139,6 +139,15 @@ button { font: inherit; cursor: pointer; }
 .calques-item.on, .calques-item.on:hover:not(:disabled) { background: #e8f1ea; border-color: #3d8150; color: var(--primary); }
 .calques-item:disabled { opacity: 0.5; cursor: default; }
 .calques-item img { width: 24px; height: auto; }
+.calques-label { flex: 1; }
+/* Logo d'un groupe économique (à la place de sa pastille) */
+.calques-logo { flex: none; display: grid; place-items: center; width: 48px; height: 26px; border-radius: 4px; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+.calques-item .calques-logo img { width: auto; max-width: 44px; max-height: 22px; object-fit: contain; }
+/* Nombre d'éléments affichés par le calque sélectionné */
+.calques-n {
+  flex: none; min-width: 1.6rem; padding: 0.05rem 0.45rem; border-radius: 999px;
+  background: #3d8150; color: #fff; font-size: 0.78rem; font-weight: 700; text-align: center;
+}
 .calques-check {
   flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid #6b7a6f; background: #fff; box-sizing: border-box;
 }
@@ -157,6 +166,8 @@ button { font: inherit; cursor: pointer; }
 }
 /* Menu « Carte » : pastille d'un groupe économique, pioche des mines */
 .calques-swatch { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); }
+/* Même largeur que les logos de groupe (48 px) : les noms des groupes restent alignés */
+.calques-item .calques-swatch { margin: 0 16px; }
 .mine-dot {
   flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
   background: #fff; border: 2px solid #5b3a1e; box-sizing: border-box; overflow: hidden;
@@ -176,6 +187,17 @@ button { font: inherit; cursor: pointer; }
   display: inline-block; width: 18px; height: 18px; border-radius: 50%; box-sizing: border-box; cursor: pointer;
   background: var(--c); border: 3px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 1px 4px rgba(0, 0, 0, 0.35);
 }
+/* Points des mines et des groupes : seul le dessin réagit au pointeur (il peut être décalé de son lieu
+   pour ne pas en recouvrir un autre ; le cadre invisible du marqueur, lui, reste sur le lieu). */
+.leaflet-lieux-pane .leaflet-marker-icon.leaflet-interactive { pointer-events: none; }
+.leaflet-lieux-pane .leaflet-marker-icon > span { pointer-events: auto; }
+/* Logo d'une enseigne connue, dans un cadre blanc à la couleur de son groupe */
+.lieu-logo {
+  display: flex; align-items: center; justify-content: center; width: 54px; height: 32px; box-sizing: border-box; padding: 2px 3px;
+  border-radius: 6px; background: #fff; border: 2px solid var(--c); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4); cursor: pointer;
+}
+.lieu-logo img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
+.leaflet-marker-icon:focus-visible .lieu-logo,
 .leaflet-marker-icon:focus-visible .mine-pin, .leaflet-marker-icon:focus-visible .lieu-dot { outline: 3px solid var(--accent); outline-offset: 2px; }
 /* Fiche d'une mine, d'une usine ou d'un commerce (même cadre que la fiche d'une tribu) */
 .lieu-badge { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: #fff; border: 3px solid #5b3a1e; }

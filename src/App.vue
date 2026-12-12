@@ -392,14 +392,25 @@ watch(infoLayer, (key) => {
 watch(showCommunes, (on) => on && infoLayer.value === 'mines' && (infoLayer.value = null))
 const shownGroupe = computed(() => groupes.value.find((g) => g.id === infoLayer.value) || null)
 // Calques de la carte, regroupés sous un seul bouton « Carte ».
+// count / unit : nombre d'éléments affichés sur la carte par le calque (montré quand il est sélectionné).
+const pointsOf = (g) => g.entreprises.reduce((n, e) => n + (e.lieux?.length || 0), 0)
 const mapLayers = computed(() => [
-  { key: 'tribus', label: 'Tribus', icon: 'case', on: showTribus.value, disabled: !tribus.value.length },
-  { key: 'communes', label: 'Communes', icon: 'commune', on: showCommunes.value, disabled: !communes.value.length },
-  { key: 'aires', label: 'Aires coutumières', icon: 'aire', on: showAires.value, disabled: !aires.value },
-  { key: 'provinces', label: 'Provinces', icon: 'province', on: showProvinces.value, disabled: !provinces.value },
+  { key: 'tribus', label: 'Tribus', icon: 'case', on: showTribus.value, disabled: !tribus.value.length, count: tribus.value.length, unit: 'tribus' },
+  { key: 'communes', label: 'Communes', icon: 'commune', on: showCommunes.value, disabled: !communes.value.length, count: communes.value.length, unit: 'communes' },
+  { key: 'aires', label: 'Aires coutumières', icon: 'aire', on: showAires.value, disabled: !aires.value, count: aireList.value.length, unit: 'aires coutumières' },
+  { key: 'provinces', label: 'Provinces', icon: 'province', on: showProvinces.value, disabled: !provinces.value, count: provinceList.value.length, unit: 'provinces' },
   { key: 'relief', label: 'Relief', icon: 'relief', on: showRelief.value },
-  { key: 'mines', label: 'Mines', icon: 'mine', on: infoLayer.value === 'mines', disabled: !mines.value.length },
-  ...groupes.value.map((g) => ({ key: 'groupe-' + g.id, label: g.court, icon: g.couleur, on: infoLayer.value === g.id, section: GROUPES_SECTION })),
+  { key: 'mines', label: 'Mines', icon: 'mine', on: infoLayer.value === 'mines', disabled: !mines.value.length, count: mines.value.length, unit: 'mines et usines' },
+  ...groupes.value.map((g) => ({
+    key: 'groupe-' + g.id,
+    label: g.court,
+    icon: g.couleur,
+    logo: g.logo && import.meta.env.BASE_URL + g.logo, // logo du groupe à la place de sa couleur
+    on: infoLayer.value === g.id,
+    section: GROUPES_SECTION,
+    count: pointsOf(g),
+    unit: pointsOf(g) > 1 ? 'emplacements' : 'emplacement',
+  })),
 ])
 const GROUPES_SECTION = 'Groupes économiques'
 const layerHints = { [GROUPES_SECTION]: 'Entreprises de chaque groupe d’après un schéma des participations ; un groupe ou les mines à la fois, sans les événements. Chaque point ouvre sa fiche.' }

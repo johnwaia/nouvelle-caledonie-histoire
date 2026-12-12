@@ -2,7 +2,9 @@
 /**
  * Bouton unique « Carte » : ouvre une liste des calques (tribus, communes, aires coutumières,
  * provinces, relief, mines, groupes économiques) à sélectionner (cercle plein quand le calque est affiché). Se ferme par Échap ou un clic ailleurs.
- * items : [{ key, label, icon: 'case' | 'commune' | 'aire' | 'province' | 'relief' | 'mine' | couleur, on, disabled, section }]
+ * items : [{ key, label, icon: 'case' | 'commune' | 'aire' | 'province' | 'relief' | 'mine' | couleur, on, disabled, section, count, unit }]
+ * logo : image du groupe économique, montrée à la place de sa pastille de couleur.
+ * count / unit : nombre d'éléments que le calque affiche, montré à droite quand il est sélectionné (« 352 », lu « 352 tribus »).
  * Les éléments qui ont une « section » forment une rubrique à part, avec son titre et son aide (sectionHints).
  */
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
@@ -109,10 +111,12 @@ async function closeAndFocus() {
             >
               <span class="calques-check" aria-hidden="true"></span>
               <img v-if="i.icon === 'case'" :src="caseIcon" alt="" width="160" height="133" />
+              <span v-else-if="i.logo" class="calques-logo" aria-hidden="true"><img :src="i.logo" alt="" /></span>
               <span v-else-if="i.icon === 'mine'" class="mine-dot" aria-hidden="true"><img :src="MINE_LOGO" alt="" width="16" height="16" /></span>
               <span v-else-if="DOTS[i.icon]" :class="DOTS[i.icon]" aria-hidden="true"></span>
               <span v-else class="calques-swatch" :style="{ background: i.icon }" aria-hidden="true"></span>
-              {{ i.label }}
+              <span class="calques-label">{{ i.label }}</span>
+              <span v-if="i.on && i.count" class="calques-n"><span class="visually-hidden">{{ ', ' }}</span>{{ i.count }}<span class="visually-hidden">{{ ` ${i.unit} sur la carte` }}</span></span>
             </button>
           </li>
         </ul>

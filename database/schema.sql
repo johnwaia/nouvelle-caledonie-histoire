@@ -239,6 +239,7 @@ CREATE TABLE groupes (
   nom      TEXT NOT NULL,
   court    TEXT NOT NULL,   -- libellé du bouton
   couleur  TEXT NOT NULL,   -- points de la carte
+  logo     TEXT,            -- logo du groupe dans le menu « Carte » (images/groupes/…), sinon la couleur
   position INTEGER NOT NULL
 ) STRICT;
 

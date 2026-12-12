@@ -20,6 +20,7 @@ const GROUPES = [
     id: 'gbh',
     nom: 'Groupe Bernard Hayot (GBH)',
     court: 'GBH (Groupe Bernard Hayot)',
+    logo: 'images/groupes/gbh.webp',
     couleur: '#a4136f',
     entreprises: [
       ['Sodima Géant', { osm: ['w38224515', 'n5603560922'] }],
@@ -52,6 +53,7 @@ const GROUPES = [
     id: 'pentecost',
     nom: 'Groupe Pentecost',
     court: 'Pentecost',
+    logo: 'images/groupes/cph.webp',
     couleur: '#c0392b',
     entreprises: [
       ['Procash'],
@@ -117,6 +119,7 @@ const GROUPES = [
     id: 'ballande',
     nom: 'Groupe Ballande',
     court: 'Ballande',
+    logo: 'images/groupes/groupe_ballande_logo.webp',
     couleur: '#1d4e89',
     entreprises: [
       ['Maison Ballande', { via: 'Ballande', osm: ['n1315810967'] }],
@@ -139,6 +142,7 @@ const GROUPES = [
     id: 'jeandot',
     nom: 'Groupe Jeandot',
     court: 'Jeandot',
+    logo: 'images/groupes/jeandot.webp',
     couleur: '#d35400',
     entreprises: [
       ['Holding Groupe Jeandot', { note: 'holding' }],
@@ -153,7 +157,7 @@ const GROUPES = [
       ['IRN (Imprimeries Réunies de Nouméa)', { osm: ['w164284786'] }],
       ['Pacific Rotative'],
       ['Nouméa Rotative'],
-      ['Melchior', { note: 'avec les groupes Lavoix et GMM Holding Montagnat' }],
+      ['Melchior', { note: 'avec le groupe Lavoix' }],
       ['Les Nouvelles Calédoniennes', { via: 'Melchior', note: POINTILLES }],
     ],
   },
@@ -194,6 +198,7 @@ const GROUPES = [
     id: 'dang',
     nom: 'Groupe Dang',
     court: 'Dang',
+    logo: 'images/groupes/dang.webp',
     couleur: '#9a7b00',
     entreprises: [
       ['Holdenna', { note: 'holding' }],
@@ -218,13 +223,14 @@ const GROUPES = [
       ['Siem'],
       ['Socalog', { osm: ['w416823408', 'w892867354'] }],
       ['Établissements Rabot'],
-      ['Melchior', { note: 'avec les groupes Jeandot et GMM Holding Montagnat' }],
+      ['Melchior', { note: 'avec le groupe Jeandot' }],
     ],
   },
   {
     id: 'caillard-kaddour',
     nom: 'Groupe Caillard & Kaddour',
     court: 'Caillard & Kaddour',
+    logo: 'images/groupes/CK.webp',
     couleur: '#b5651d',
     entreprises: [
       ['C&K Assurances'],
@@ -239,13 +245,6 @@ const GROUPES = [
       ['Gazpac'],
       ['Costentin', { osm: ['n8744121018'] }],
     ],
-  },
-  {
-    id: 'montagnat',
-    nom: 'GMM Holding Montagnat',
-    court: 'GMM Holding Montagnat',
-    couleur: '#4d6b2f',
-    entreprises: [['Melchior', { note: 'avec les groupes Jeandot et Lavoix' }]],
   },
 ]
 
@@ -313,11 +312,60 @@ function communeOf([lat, lon]) {
 /* ---------- Images (Wikimedia Commons) ---------- */
 const COMMONS = 'https://upload.wikimedia.org/wikipedia/commons/thumb/'
 const FILE = 'https://commons.wikimedia.org/wiki/File:'
-// Logo d'enseigne (domaine public sur Commons : simple texte ou formes géométriques), par entreprise.
-const logo = (nom, path, file) => ({ src: COMMONS + path, alt: `Logo ${nom}`, logo: true, credit: 'Logo : domaine public (Wikimedia Commons)', url: FILE + file })
+// Logo d'enseigne, par entreprise : domaine public sur Commons (simple texte ou formes géométriques),
+// sinon auteur et licence indiqués. Il remplace aussi la pastille du groupe sur la carte.
+const PD = 'Logo : domaine public (Wikimedia Commons)'
+const logo = (nom, path, file, credit = PD) => ({ src: COMMONS + path, alt: `Logo ${nom}`, logo: true, credit, url: FILE + file })
+const CASINO = logo('Casino', '6/68/Logo_of_Casino_Supermarch%C3%A9s.svg/330px-Logo_of_Casino_Supermarch%C3%A9s.svg.png', 'Logo_of_Casino_Supermarch%C3%A9s.svg')
+// Logos fournis pour le site (public/images/enseignes : copies recadrées et allégées des originaux).
+const own = (nom, file, extra = {}) => ({ src: 'images/enseignes/' + file, alt: `Logo ${nom}`, logo: true, credit: `Logo © ${nom}`, ...extra })
+const CARREFOUR = own('Carrefour', 'Logo_Carrefour.svg')
 const IMAGES = {
+  'Le Café Mélanésien': [own('Le Café Mélanésien', 'logo_cafe_melanesien.webp')],
+  'Royal Motors': [own('Royal Motors', 'royal_motors.webp')],
+  'Auto Point': [own('Autopoint', 'auto_point.webp')],
+  'Autopoint Koné': [own('Autopoint', 'auto_point.webp')],
+  'Maxi Pneu': [own('Maxi Pneu', 'maxiPneu.webp')],
+  Calebam: [own('Calebam', 'calebam.webp')],
+  'Minoterie de Saint-Vincent': [own('Groupe Saint-Vincent', 'groupe_saint_vincent.webp')],
+  'SMT (Société des Mines de la Tontouta)': [own('SMT (Société des Mines de la Tontouta)', 'SMT.webp')],
+  'Carrefour Market': [CARREFOUR],
+  'Carrefour Express': [CARREFOUR],
+  Champion: [own('Champion', 'Champion.webp')],
+  Ménard: [own('Ménard Automobiles', 'menard_automobiles_nc_logo.webp')],
+  'Prestige Motors': [own('Prestige Motors', 'prestige.webp')],
+  Almameto: [own('Almameto', 'almameto.webp')],
+  'Magenta Bazar': [own('Discount (Magenta Bazar)', 'discount.webp')],
+  Arizona: [own('Arizona', 'arizona_logo.webp')],
+  'NC Motors': [own('NC Motors', 'nc_motors.webp')],
+  'Espace Surveillance': [own('Espace Surveillance', 'espace_surveillance.webp')],
+  Supercal: [own('Supercal', 'se.webp')],
+  'Le Tablier Blanc': [own('Le Tablier Blanc', 'Le_Tablier_Blanc.webp')],
+  Socalog: [own('Socalog', 'Logo-Socalog-HD-jpg-1024x217.webp')],
+  Costentin: [own('Costentin', 'costentin.webp')],
+  Intermed: [own('Groupe Intermed', 'groupe_intermed_nc_logo.webp')],
+  'Nouméa Crédit': [own('Nouméa Crédit', 'noumea_credit.webp')],
+  'Nouméa Gros': [own('Nouméa Gros', 'nea_gros.webp')],
+  'Nouméa Renting': [own('Nouméa Renting', 'nr.webp')],
+  Satcar: [own('Satcar', 'satcar.webp')],
+  'Scie Distribution': [own('Scie Distribution', 'scie_dist.webp')],
+  'Maison Ballande': [own('La Maison Ballande', 'maisonB.webp')],
   'Sodima Géant': [logo('Géant', '1/17/G%C3%A9ant_logo_%282023%29.jpg/330px-G%C3%A9ant_logo_%282023%29.jpg', 'G%C3%A9ant_logo_(2023).jpg')],
   'Leader Price': [logo('Leader Price', '2/2d/Logo_Leader_Price_-_2017.svg/330px-Logo_Leader_Price_-_2017.svg.png', 'Logo_Leader_Price_-_2017.svg')],
+  Casino: [CASINO],
+  'Johnston Distribution Casino': [CASINO],
+  'Bamyr Yves Rocher': [logo('Yves Rocher', 'a/a5/Logo_Yves_Rocher.svg/330px-Logo_Yves_Rocher.svg.png', 'Logo_Yves_Rocher.svg')],
+  Speedy: [
+    {
+      src: 'https://upload.wikimedia.org/wikipedia/commons/f/f2/Speedy-logo-onblue.jpg',
+      alt: 'Logo Speedy',
+      logo: true,
+      credit: 'Logo : SpeedyatRocket, CC BY-SA 4.0 (Wikimedia Commons)',
+      url: FILE + 'Speedy-logo-onblue.jpg',
+    },
+  ],
+  Celio: [logo('Celio', '1/1e/Celio%27s_logo.svg/330px-Celio%27s_logo.svg.png', 'Celio%27s_logo.svg')],
+  Thiriet: [logo('Thiriet', '6/60/THIRIET-logo-060521-01.jpg/330px-THIRIET-logo-060521-01.jpg', 'THIRIET-logo-060521-01.jpg', 'Logo : Eloyaz, CC BY-SA 4.0 (Wikimedia Commons)')],
   Vival: [logo('Vival', 'b/bd/Vival_by_Casino_logo.png/330px-Vival_by_Casino_logo.png', 'Vival_by_Casino_logo.png')],
   'Sorena McDonald’s': [logo('McDonald’s', '3/36/McDonald%27s_Golden_Arches.svg/250px-McDonald%27s_Golden_Arches.svg.png', 'McDonald%27s_Golden_Arches.svg')],
   Decathlon: [logo('Decathlon', 'b/bc/Decathlon_-_logo_%28France%2C_2024%29.svg/330px-Decathlon_-_logo_%28France%2C_2024%29.svg.png', 'Decathlon_-_logo_(France,_2024).svg')],
@@ -359,8 +407,11 @@ db.exec(`CREATE TABLE IF NOT EXISTS groupes (
   nom      TEXT NOT NULL,
   court    TEXT NOT NULL,
   couleur  TEXT NOT NULL,
+  logo     TEXT,
   position INTEGER NOT NULL
 ) STRICT`)
+// Bases créées avant les logos de groupe
+if (!db.prepare('PRAGMA table_info(groupes)').all().some((c) => c.name === 'logo')) db.exec('ALTER TABLE groupes ADD COLUMN logo TEXT')
 db.exec(`CREATE TABLE IF NOT EXISTS groupe_entreprises (
   groupe_id TEXT NOT NULL REFERENCES groupes(id) ON DELETE CASCADE,
   position  INTEGER NOT NULL,
@@ -378,10 +429,10 @@ let total = 0
 transaction(db, () => {
   db.exec('DELETE FROM groupe_entreprises')
   db.exec('DELETE FROM groupes')
-  const insGroupe = db.prepare('INSERT INTO groupes (id, nom, court, couleur, position) VALUES (?, ?, ?, ?, ?)')
+  const insGroupe = db.prepare('INSERT INTO groupes (id, nom, court, couleur, logo, position) VALUES (?, ?, ?, ?, ?, ?)')
   const insEntreprise = db.prepare('INSERT INTO groupe_entreprises (groupe_id, position, nom, via, note, lieux, images) VALUES (?, ?, ?, ?, ?, ?, ?)')
   GROUPES.forEach((g, i) => {
-    insGroupe.run(g.id, g.nom, g.court, g.couleur, i)
+    insGroupe.run(g.id, g.nom, g.court, g.couleur, g.logo || null, i)
     g.entreprises.forEach(([nom, o], j) => {
       const l = lieux(o)
       total++

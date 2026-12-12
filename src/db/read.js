@@ -225,7 +225,7 @@ function readGroupes(all) {
     ),
     'groupe_id',
   )
-  return all('SELECT * FROM groupes ORDER BY position').map((g) => ({ id: g.id, nom: g.nom, court: g.court, couleur: g.couleur, entreprises: entreprises(g.id) }))
+  return all('SELECT * FROM groupes ORDER BY position').map((g) => ({ id: g.id, nom: g.nom, court: g.court, couleur: g.couleur, logo: g.logo || undefined, entreprises: entreprises(g.id) }))
 }
 
 export const readAll = (all) => ({
