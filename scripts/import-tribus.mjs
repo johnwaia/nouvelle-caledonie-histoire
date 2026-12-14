@@ -37,6 +37,12 @@ const MATCH = {
   gossanah: ['Gossanah', 'Ouvéa'],
   hwadrilla: ['Hwaadrila', 'Ouvéa'],
 }
+// Tribus que la couche officielle nomme autrement que l'usage : [nom officiel, commune, point officiel, nom affiché].
+// « St Denis » au nord de Pouébo est la tribu de Balade (église Saint-Denis), à distinguer de l'autre St Denis de Pouébo.
+const RENAME = {
+  'balade-pouebo': ['St Denis', 'Pouébo', [-20.31, 164.49964], 'Balade'],
+}
+const near = ([a, b], [c, d]) => Math.abs(a - c) < 0.01 && Math.abs(b - d) < 0.01
 
 const db = openDb()
 const old = readAll(reader(db))
@@ -63,17 +69,19 @@ for (const f of features) {
   if (!nom || !f.geometry) continue
   const communeRaw = String(a.commune || '').trim()
   const commune = COMMUNE_LABEL[plain(communeRaw)] || communeRaw
-  const docId = Object.keys(MATCH).find((id) => plain(MATCH[id][0]) === plain(nom) && plain(MATCH[id][1]) === plain(communeRaw))
+  const coords = [+f.geometry.y.toFixed(5), +f.geometry.x.toFixed(5)]
+  const renamed = Object.keys(RENAME).find((id) => plain(RENAME[id][0]) === plain(nom) && plain(RENAME[id][1]) === plain(commune) && near(RENAME[id][2], coords))
+  const docId = renamed || Object.keys(MATCH).find((id) => plain(MATCH[id][0]) === plain(nom) && plain(MATCH[id][1]) === plain(communeRaw))
   let id = docId || slug(`${nom}-${commune}`)
   let n = 2
   while (usedIds.has(id)) id = slug(`${nom}-${commune}-${n++}`) // identifiant unique en cas d'homonymes
   usedIds.add(id)
   const base = {
     id,
-    nom,
+    nom: renamed ? RENAME[renamed][3] : nom,
     nomLocal: String(a.nom_local || '').trim() || undefined,
     commune,
-    coords: [+f.geometry.y.toFixed(5), +f.geometry.x.toFixed(5)],
+    coords,
     aire: AIRE_OF[plain(communeRaw).toLowerCase()] || '',
   }
   const doc = documented.get(id)
