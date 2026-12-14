@@ -1,3 +1,5 @@
+import { linkEventsToTribus } from '../utils/rattachement.js'
+
 /*
  * Lecture de la base : lignes SQL → objets utilisés par le site.
  * Partagé par le site (sql.js), l'administration et les scripts (node:sqlite) :
@@ -196,6 +198,15 @@ function readRecensements(all) {
   return all('SELECT * FROM recensements ORDER BY annee').map((r) => compact({ annee: r.annee, population: r.population, kanak: r.kanak, note: r.note, source: r.source, url: r.url }))
 }
 
+// Villes, villages et hameaux (table absente des anciennes bases).
+function readVillages(all) {
+  if (!all("SELECT 1 FROM sqlite_master WHERE name = 'villages'").length) return []
+  return all(
+    `SELECT villages.*, communes.nom AS commune FROM villages JOIN communes ON communes.id = villages.commune_id
+     ORDER BY villages.type, villages.lat DESC`,
+  ).map((r) => compact({ id: r.id, nom: r.nom, nomLocal: r.nom_local, type: r.type, chefLieu: r.chef_lieu ? true : null, commune: r.commune, coords: coordsOf(r) }))
+}
+
 // Centres miniers et usines (table absente des anciennes bases).
 function readMines(all) {
   if (!all("SELECT 1 FROM sqlite_master WHERE name = 'mines'").length) return []
@@ -228,17 +239,29 @@ function readGroupes(all) {
   return all('SELECT * FROM groupes ORDER BY position').map((g) => ({ id: g.id, nom: g.nom, court: g.court, couleur: g.couleur, logo: g.logo || undefined, entreprises: entreprises(g.id) }))
 }
 
-export const readAll = (all) => ({
-  categories: readCategories(all),
-  periods: readPeriods(all),
-  events: readEvents(all),
-  tribus: readTribus(all),
-  communes: readCommunes(all),
-  aires: readAires(all),
-  provinces: readProvinces(all),
-  personnages: readPersonnages(all),
-  fonctions: readFonctions(all),
-  recensements: readRecensements(all),
-  mines: readMines(all),
-  groupes: readGroupes(all),
-})
+// Événements rattachés à chaque tribu (src/utils/rattachement.js) : calculés à la lecture, jamais
+// enregistrés, ils complètent l'histoire de la tribu sans qu'on ait à la recopier.
+function withLinkedEvents(tribus, events, communes) {
+  const links = linkEventsToTribus(events, tribus, communes)
+  return tribus.map((t) => (links.get(t.id)?.length ? { ...t, evenementsLies: links.get(t.id) } : t))
+}
+
+export function readAll(all) {
+  const events = readEvents(all)
+  const communes = readCommunes(all)
+  return {
+    categories: readCategories(all),
+    periods: readPeriods(all),
+    events,
+    tribus: withLinkedEvents(readTribus(all), events, communes),
+    communes,
+    aires: readAires(all),
+    provinces: readProvinces(all),
+    personnages: readPersonnages(all),
+    fonctions: readFonctions(all),
+    recensements: readRecensements(all),
+    villages: readVillages(all),
+    mines: readMines(all),
+    groupes: readGroupes(all),
+  }
+}

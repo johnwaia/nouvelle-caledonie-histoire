@@ -214,6 +214,19 @@ CREATE TABLE mandats (
   CHECK (fin IS NULL OR fin >= substr(debut, 1, length(fin))) -- « 1999 » couvre « 1999-08-24 »
 ) STRICT;
 
+-- Villages et hameaux (bouton « Carte » → « Villages et hameaux »), d'après la couche « Localités et zones
+-- bâties » (Gouvernement de la Nouvelle-Calédonie / D.I.T.T.T.) : scripts/import-villages.mjs.
+CREATE TABLE villages (
+  id         TEXT PRIMARY KEY,
+  nom        TEXT NOT NULL,
+  nom_local  TEXT,
+  type       TEXT NOT NULL CHECK (type IN ('village', 'hameau')), -- ville ou village ; hameau (lieu-dit habité)
+  chef_lieu  INTEGER NOT NULL DEFAULT 0 CHECK (chef_lieu IN (0, 1)),
+  commune_id TEXT NOT NULL REFERENCES communes(id),
+  lat        REAL NOT NULL,
+  lon        REAL NOT NULL
+) STRICT;
+
 -- Mines (bouton « Mines » de la carte) : centres miniers autorisés ou en fermeture et usines métallurgiques,
 -- d'après la couche « Exploitation minière » de la DIMENC (Licence Ouverte) : scripts/import-mines.mjs.
 CREATE TABLE mines (

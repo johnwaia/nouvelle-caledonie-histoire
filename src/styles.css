@@ -183,6 +183,16 @@ button { font: inherit; cursor: pointer; }
 .mine-pin.fermeture img { filter: grayscale(1) opacity(0.6); }
 .mine-pin svg { width: 13px; height: 13px; fill: #fff; }
 .mine-pin.usine { border-radius: 4px; background: #9b2c1f; border-color: #fff; }
+/* Villes, villages et hameaux : pastille violette (carré arrondi pour un chef-lieu), plus petite pour un hameau */
+.village-pin {
+  display: inline-block; width: 100%; height: 100%; box-sizing: border-box; border-radius: 50%; cursor: pointer;
+  background: #5b3f8c; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+.village-pin.chef-lieu { border-radius: 4px; background: #3f2a66; }
+.village-pin.hameau { background: #7a5fb0; border-width: 2px; }
+.village-dot { width: 14px; height: 14px; border-radius: 50%; background: #5b3f8c; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); }
+.lieu-badge.village { background: #5b3f8c; border-color: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); width: 28px; height: 28px; }
+.lieu-badge.village.hameau { background: #7a5fb0; }
 .lieu-dot {
   display: inline-block; width: 18px; height: 18px; border-radius: 50%; box-sizing: border-box; cursor: pointer;
   background: var(--c); border: 3px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 1px 4px rgba(0, 0, 0, 0.35);
@@ -198,7 +208,8 @@ button { font: inherit; cursor: pointer; }
 }
 .lieu-logo img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
 .leaflet-marker-icon:focus-visible .lieu-logo,
-.leaflet-marker-icon:focus-visible .mine-pin, .leaflet-marker-icon:focus-visible .lieu-dot { outline: 3px solid var(--accent); outline-offset: 2px; }
+.leaflet-marker-icon:focus-visible .mine-pin, .leaflet-marker-icon:focus-visible .lieu-dot,
+.leaflet-marker-icon:focus-visible .village-pin { outline: 3px solid var(--accent); outline-offset: 2px; }
 /* Fiche d'une mine, d'une usine ou d'un commerce (même cadre que la fiche d'une tribu) */
 .lieu-badge { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: #fff; border: 3px solid #5b3a1e; }
 .tribu-head .lieu-badge img { width: 38px; height: 38px; object-fit: contain; }
@@ -406,6 +417,7 @@ button { font: inherit; cursor: pointer; }
 .tribu-todo code { font-size: 0.82rem; }
 .tribu-note { font-size: 0.8rem; color: var(--muted); line-height: 1.5; border-top: 1px solid #eee7da; padding-top: 0.6rem; margin: 0 0 1rem; }
 .tribu-events strong { display: block; font-size: 0.85rem; color: var(--primary); }
+.tribu-events .meta-link { text-align: left; }
 
 /* Communes : point + nom */
 .commune-icon { background: none; border: 0; }

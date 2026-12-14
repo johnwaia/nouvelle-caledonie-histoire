@@ -12,6 +12,7 @@
 import { readAll } from '../src/db/read.js'
 import { formatEventDate, parseDate, toDecimal } from '../src/utils/dates.js'
 import { communePath, eventPath, personnagePath, tribuHasPage, tribuPath } from '../src/utils/pages.js'
+import { communeOfEvent, norm, wordRe } from '../src/utils/rattachement.js'
 import { listItem } from '../src/utils/text.js'
 import { DB_FILE, openDb, reader } from './db.mjs'
 import { imageSize } from './image-size.mjs'
@@ -57,52 +58,7 @@ const isLink = (url) => /^https?:\/\//.test(url)
 const latest = (dates) => dates.filter(Boolean).sort().at(-1)
 
 /* ---------- Rattachement des événements aux communes ---------- */
-// La base ne relie pas un événement à une commune : on cherche le nom de la commune (ou un autre nom
-// usuel) dans le lieu de l'événement, sinon on prend la commune la plus proche de ses coordonnées.
-// Un lieu général (« Nouvelle-Calédonie », « Grande Terre », « lagons »…) n'est rattaché à aucune commune.
-const norm = (s) =>
-  String(s || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[-'’]/g, ' ')
-const ALIASES = {
-  'ile-des-pins': ['kunie'],
-  lifou: ['drehu', 'dehu'],
-  mare: ['nengone'],
-  ouvea: ['iaai'],
-  noumea: ['ducos', 'nouville'],
-}
-const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
-const wordRe = (name) => new RegExp(`(^|[^a-z0-9])${escapeRegExp(name)}([^a-z0-9]|$)`, 'g')
-const MAX_KM = 30
-// Lieu général : l'un de ces noms n'importe où, ou « îles Loyauté » en fin de lieu.
-const GENERAL = /(?:nouvelle caledonie|grande terre|lagons)|(?:iles loyaute$)/
-
-function distanceKm([lat1, lon1], [lat2, lon2]) {
-  const rad = Math.PI / 180
-  const a = Math.sin(((lat2 - lat1) * rad) / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(((lon2 - lon1) * rad) / 2) ** 2
-  return 12742 * Math.asin(Math.sqrt(a))
-}
-
-export function communeOfEvent(e, communes) {
-  const place = norm(e.place)
-  let found = null
-  for (const c of communes) {
-    for (const name of [c.nom, ...(ALIASES[c.id] || [])]) {
-      // Première commune nommée : « Mont-Dore, près de Nouméa », « Région de Koné et Hienghène ».
-      const m = wordRe(norm(name)).exec(place)
-      if (m && (!found || m.index < found.at)) found = { commune: c, at: m.index, how: 'nom' }
-    }
-  }
-  if (found) return found
-  if (!e.coords || GENERAL.test(place)) return null
-  const near = communes
-    .filter((c) => c.coords)
-    .map((c) => ({ commune: c, km: distanceKm(e.coords, c.coords) }))
-    .sort((a, b) => a.km - b.km)[0]
-  return near && near.km <= MAX_KM ? { commune: near.commune, how: 'coordonnées', km: Math.round(near.km) } : null
-}
+// Commune et tribus d'un événement : src/utils/rattachement.js (partagé avec la carte).
 
 /* ---------- Données ---------- */
 function siteData(db) {
@@ -134,13 +90,9 @@ function context(db, siteUrl) {
   const placeOf = new Map(events.map((e) => [e.id, communeOfEvent(e, communes)]))
   const eventsOf = new Map(communes.map((c) => [c.id, events.filter((e) => placeOf.get(e.id)?.commune.id === c.id)]))
   const tribusOf = new Map(communes.map((c) => [c.id, tribus.filter((t) => t.communeId === c.id).sort((a, b) => byName(a.nom, b.nom))]))
-  // Tribu (ayant sa page) nommée dans le lieu de l'événement, dans la commune retenue.
-  const tribuOfEvent = (e) => {
-    const commune = placeOf.get(e.id)?.commune
-    if (!commune) return null
-    const place = norm(e.place)
-    return (tribusOf.get(commune.id) || []).find((t) => tribuHasPage(t) && norm(t.nom).length >= 2 && wordRe(norm(t.nom)).test(place)) || null
-  }
+  // Tribus concernées par l'événement (rattachement automatique, src/utils/rattachement.js).
+  const tribusOfEvent = new Map()
+  for (const t of tribus) for (const id of t.evenementsLies || []) tribusOfEvent.set(id, [...(tribusOfEvent.get(id) || []), t])
   const personnages = [...data.personnages].sort((a, b) => a.debut - b.debut || (a.mois || 0) - (b.mois || 0) || byName(a.nom, b.nom))
   return {
     siteUrl,
@@ -159,7 +111,7 @@ function context(db, siteUrl) {
     placeOf,
     eventsOf: (id) => eventsOf.get(id) || [],
     tribusOf: (id) => tribusOf.get(id) || [],
-    tribuOfEvent,
+    tribusOfEvent: (e) => tribusOfEvent.get(e.id) || [],
     communeById: new Map(communes.map((c) => [c.id, c])),
     size: (url) => (url && !isLink(url) ? sizes.get(url) : null),
   }
@@ -513,7 +465,7 @@ function eventPage(ctx, e, prev, next) {
   const modified = ctx.dates.events.get(e.id)
   const crumbs = [['Accueil', ''], ['Chronologie', 'evenements/'], [e.title, path]]
   const near = related(ctx, e, new Set([e.id, prev?.id, next?.id]))
-  const tribu = ctx.tribuOfEvent(e)
+  const tribusLiees = ctx.tribusOfEvent(e)
   const people = ctx.personnages.filter((p) => p.eventId === e.id)
   const ld = graph(
     ctx,
@@ -522,7 +474,7 @@ function eventPage(ctx, e, prev, next) {
   )
   const where = [
     near.commune && metaRow('Commune', `<a href="${root}${communePath(near.commune.id)}">${esc(near.commune.nom)}</a>`),
-    tribu && metaRow('Tribu', `<a href="${root}${tribuPath(tribu)}">${esc(tribu.nom)}</a>`),
+    tribusLiees.length && metaRow(tribusLiees.length > 1 ? 'Tribus' : 'Tribu', tribusLiees.map((t) => `<a href="${root}${tribuPath(t)}">${esc(t.nom)}</a>`).join(', ')),
     category && metaRow('Thème', esc(category)),
     e.chemin?.length > 1 && metaRow('Chemin', e.chemin.map((x) => esc(x.nom)).join(' → ')),
   ].filter(Boolean)
@@ -753,14 +705,14 @@ ${section("Tribus dont l'histoire est racontée", withHistory, (t) => `<li><a hr
 /* ---------- Tribus (celles dont l'histoire est connue) ---------- */
 function tribuPage(ctx, t) {
   const { siteUrl } = ctx
-  const commune = ctx.communeById.get(t.communeId)
   const path = tribuPath(t)
   const root = '../../'
   const modified = ctx.dates.tribus.get(t.id)
   const intro = `Tribu de ${t.nom}${t.nomLocal && t.nomLocal !== t.nom ? ` (${t.nomLocal})` : ''}, commune de ${t.commune}, aire coutumière ${t.aire}.`
   const description = summary(t.origines ? `${intro} ${t.origines}` : intro)
   const crumbs = [['Accueil', ''], ['Communes et tribus', 'communes/'], [t.commune, communePath(t.communeId)], [t.nom, path]]
-  const events = (commune ? ctx.eventsOf(commune.id) : []).filter((e) => ctx.tribuOfEvent(e)?.id === t.id)
+  const linked = new Set(t.evenementsLies || [])
+  const events = ctx.events.filter((e) => linked.has(e.id))
   const ld = graph(
     ctx,
     {
@@ -945,8 +897,8 @@ function accessibilityPage(ctx) {
         <li>Recherche construite comme une liste de suggestions accessible (combobox) : nombre de résultats annoncé, flèches haut et bas pour parcourir, Entrée pour choisir, Échap pour fermer ; champ doté d'une étiquette.</li>
         <li>Changement d'année annoncé aux lecteurs d'écran (année et nombre d'événements sur la carte) ; dans la galerie d'une fiche, le numéro de l'image n'est annoncé qu'après une action de l'utilisateur, et chaque image a son propre texte de remplacement.</li>
         <li>Bouton « Animations » (menu « Carte », rubrique « Mouvements », et panneau « Légendes » de l'en-tête) pour arrêter et relancer la vidéo de l'en-tête, les nuages décoratifs qui traversent la carte, la houle des vagues de la frise lors d'un passage rapide entre plusieurs années, les pulsations des points et les logos animés ; ce choix est mémorisé. Le défilement automatique de la galerie a son propre bouton pause et s'arrête dès que le focus du clavier ou la souris s'y trouve.</li>
-        <li>Bouton « Carte » placé en bas à droite de la carte : il indique s'il est ouvert, ses boutons à bascule sont annoncés comme enfoncés ou non (tribus, communes, aires coutumières, provinces, relief, mines, groupes économiques, animations), Échap ferme le menu et rend le focus au bouton. Tant qu'un calque est affiché (sauf le relief), les événements de l'année, le personnage et la barre des mois sont masqués ; ils reviennent quand on retire le calque ou qu'on change d'année. Quand l'année est affichée mois par mois, ce bouton est masqué pour alléger la carte ; le réglage « Animations » reste alors disponible dans le panneau « Légendes » de l'en-tête.</li>
-        <li>Mines et groupes économiques : chaque point (mine, usine, emplacement d'une entreprise) est un bouton accessible au clavier, avec un nom (« Mine Poum », « Leader Price (Nouméa) »…), qui ouvre sa fiche comme celle d'une tribu : le focus va au bouton Fermer, reste dans la fiche, et Échap la ferme en rendant le focus au point. Les images ont une alternative textuelle (logo, vue aérienne du lieu) et, dans la fiche d'une entreprise, les autres entreprises du groupe (y compris celles sans emplacement connu) et ses autres emplacements sont des boutons qui ouvrent leur fiche. Communes et mines ne s'affichent pas en même temps. Pendant leur affichage, les événements de la frise sont masqués.</li>
+        <li>Bouton « Carte » placé en bas à droite de la carte : il indique s'il est ouvert, ses boutons à bascule sont annoncés comme enfoncés ou non (tribus, communes, aires coutumières, provinces, relief, villages et hameaux, mines, groupes économiques, animations), Échap ferme le menu et rend le focus au bouton. Tant qu'un calque est affiché (sauf le relief), les événements de l'année, le personnage et la barre des mois sont masqués ; ils reviennent quand on retire le calque ou qu'on change d'année. Quand l'année est affichée mois par mois, ce bouton est masqué pour alléger la carte ; le réglage « Animations » reste alors disponible dans le panneau « Légendes » de l'en-tête.</li>
+        <li>Villages et hameaux, mines et groupes économiques : chaque point (village, hameau, mine, usine, emplacement d'une entreprise) est un bouton accessible au clavier, avec un nom (« Village Ouaco (Kaala-Gomen) », « Mine Poum », « Leader Price (Nouméa) »…), qui ouvre sa fiche comme celle d'une tribu : le focus va au bouton Fermer, reste dans la fiche, et Échap la ferme en rendant le focus au point. Les images ont une alternative textuelle (logo, vue aérienne du lieu) et, dans la fiche d'une entreprise, les autres entreprises du groupe (y compris celles sans emplacement connu) et ses autres emplacements sont des boutons qui ouvrent leur fiche. Dans la fiche d'un village, la commune et les événements qui s'y sont déroulés sont des boutons qui ouvrent leur fiche ; de même pour les événements de la frise dans la fiche d'une tribu. Communes et mines ne s'affichent pas en même temps ; villages, mines et groupes non plus, ni les villages avec les tribus ou les communes. Pendant leur affichage, les événements de la frise sont masqués.</li>
         <li>Informations de la carte disponibles aussi en texte : fiche de chaque événement (lieu, date, étapes du chemin parcouru), et pages de la chronologie, des communes, des tribus et des personnages.</li>
         <li>Images décoratives ignorées des lecteurs d'écran ; images d'illustration accompagnées d'un texte de remplacement et de leur crédit.</li>
         <li>Vidéo décorative de l'en-tête : sans son ; elle peut être mise en pause avec le bouton « Animations », et n'est pas lancée si le système demande de réduire les animations ou si l'économiseur de données est actif.</li>
@@ -1075,7 +1027,7 @@ export function eventPlaces(db) {
   const ctx = context(db, '')
   return ctx.events.map((e) => {
     const p = ctx.placeOf.get(e.id)
-    return { id: e.id, place: e.place, commune: p?.commune.nom || null, how: p?.how || null, km: p?.km, tribu: ctx.tribuOfEvent(e)?.nom || null }
+    return { id: e.id, place: e.place, commune: p?.commune.nom || null, how: p?.how || null, km: p?.km, tribu: ctx.tribusOfEvent(e).map((t) => t.nom).join(', ') || null }
   })
 }
 

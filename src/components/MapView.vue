@@ -20,6 +20,7 @@ const props = defineProps({
   provinces: { type: Object, default: null },        // GeoJSON des provinces à afficher (ou null)
   land: { type: Object, default: null },             // GeoJSON de la terre ferme (pour garder les points hors de la mer)
   relief: { type: Boolean, default: false },         // ombrage du relief (Esri World Hillshade)
+  villages: { type: Array, default: null },          // villes, villages et hameaux à afficher (ou null)
   mines: { type: Array, default: null },             // centres miniers et usines à afficher (ou null)
   groupe: { type: Object, default: null },           // groupe économique dont on montre les entreprises (ou null)
   selectedProvinceId: { type: String, default: null },
@@ -170,13 +171,13 @@ const TRIBU_NAMES_ZOOM = 11 // zoom à partir duquel le nom des tribus s'affiche
 
 /*
  * Crédits de la carte : un petit bouton « i » qui affiche les mentions obligatoires
- * (conditions d'Esri, licence ODbL d'OpenStreetMap, source DITTT pour les tribus).
+ * (conditions d'Esri, licence ODbL d'OpenStreetMap, source DITTT pour les tribus et les villages).
  */
 const CREDITS =
   'Fond de carte © <a href="https://www.esri.com" target="_blank" rel="noopener">Esri<span class="visually-hidden"> (nouvel onglet)</span></a>, HERE, Garmin' +
   ' · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">contributeurs OpenStreetMap<span class="visually-hidden"> (nouvel onglet)</span></a>' +
   ' · Relief : Esri, USGS, NASA, CGIAR et contributeurs' +
-  ' · Tribus : Gouvernement de la Nouvelle-Calédonie / D.I.T.T.T.' +
+  ' · Tribus, villages et hameaux : Gouvernement de la Nouvelle-Calédonie / D.I.T.T.T.' +
   ' · Tracés routiers : OSRM, © contributeurs OpenStreetMap' +
   ' · Mines : Gouvernement de la Nouvelle-Calédonie / DIMENC / SMC (Licence Ouverte) · Emplacements des entreprises : © contributeurs OpenStreetMap' +
   ' · <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet<span class="visually-hidden"> (nouvel onglet)</span></a>' +
@@ -630,7 +631,7 @@ function syncRelief() {
 }
 watch(() => props.relief, syncRelief)
 
-/* ---------- Mines et entreprises des groupes ---------- */
+/* ---------- Villages, mines et entreprises des groupes ---------- */
 // Chaque point est un bouton (clavier, nom accessible) qui ouvre sa fiche (événement « select-lieu »).
 const MINE_LOGO = import.meta.env.BASE_URL + 'images/logo_mine.jpg'
 const USINE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21V9l6 4V9l6 4V3h4v18zm4-3h2v-2H6zm5 0h2v-2h-2zm5 0h2v-2h-2z"/></svg>'
@@ -659,6 +660,17 @@ function syncLieux() {
   lieuxLayer?.remove()
   lieuxLayer = null
   const items = []
+  for (const v of props.villages || []) {
+    const kind = v.chefLieu ? 'Chef-lieu' : v.type === 'village' ? 'Village' : 'Hameau'
+    const size = v.chefLieu ? 16 : v.type === 'village' ? 14 : 12
+    items.push({
+      coords: v.coords,
+      alt: `${kind} ${v.nom} (${v.commune})`,
+      icon: L.divIcon({ className: '', html: `<span class="village-pin ${v.chefLieu ? 'chef-lieu' : v.type}"></span>`, iconSize: [size, size], iconAnchor: [size / 2, size / 2] }),
+      tip: `<strong>${esc(v.nom)}</strong><br><span>${kind} · ${esc(v.commune)}</span>`,
+      lieu: { kind: 'village', key: v.id, village: toRaw(v) },
+    })
+  }
   for (const m of props.mines || []) {
     const usine = m.type === 'usine'
     const kind = usine ? 'usine' : m.statut === 'fermeture' ? 'fermeture' : 'exploitation'
@@ -751,7 +763,7 @@ function spreadLieux() {
     if (tip) tip.options.offset = L.point(Math.round(spot[0]), Math.round(spot[1]) - 12) // infobulle au-dessus du point déplacé
   }
 }
-watch(() => [props.mines, props.groupe], syncLieux)
+watch(() => [props.villages, props.mines, props.groupe], syncLieux)
 
 /* ---------- Chemins ---------- */
 // Événement à plusieurs étapes (ex. le chemin du pardon de juillet 2004) : étapes numérotées, reliées

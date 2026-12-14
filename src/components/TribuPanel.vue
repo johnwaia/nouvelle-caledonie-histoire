@@ -6,8 +6,10 @@ import { tribuHasPage, tribuPath } from '../utils/pages.js'
 const props = defineProps({
   tribu: { type: Object, required: true },
   communeId: { type: String, default: null }, // page de la commune, où sont présentées les tribus sans page propre
+  // Événements de la frise qui concernent la tribu (rattachés automatiquement : src/utils/rattachement.js)
+  evenements: { type: Array, default: () => [] },
 })
-const emit = defineEmits(['close'])
+const emit = defineEmits(['close', 'select-event'])
 
 const closeBtn = ref(null)
 onMounted(() => closeBtn.value?.focus())
@@ -19,7 +21,7 @@ const localisation = computed(() => {
   if (!ile) return commune
   return ile.startsWith(commune) ? ile : `${commune} — ${ile}`
 })
-const hasInfos = computed(() => !!(props.tribu.origines || props.tribu.evenements?.length))
+const hasInfos = computed(() => !!(props.tribu.origines || props.tribu.evenements?.length || props.evenements.length))
 </script>
 
 <template>
@@ -47,12 +49,19 @@ const hasInfos = computed(() => !!(props.tribu.origines || props.tribu.evenement
         <p>{{ tribu.origines }}</p>
       </section>
 
-      <section v-if="tribu.evenements?.length" class="tribu-section">
+      <section v-if="tribu.evenements?.length || evenements.length" class="tribu-section">
         <h3>Événements marquants</h3>
-        <ol class="tribu-events">
+        <ol v-if="tribu.evenements?.length" class="tribu-events">
           <li v-for="(ev, i) in tribu.evenements" :key="i">
             <strong>{{ ev.date }}</strong>
             <span>{{ ev.texte }}</span>
+          </li>
+        </ol>
+        <!-- Événements de la frise : chacun ouvre sa fiche -->
+        <ol v-if="evenements.length" class="tribu-events">
+          <li v-for="ev in evenements" :key="ev.id">
+            <strong>{{ ev.dateText }}</strong>
+            <span><button type="button" class="meta-link" :aria-label="`${ev.title} : ouvrir la fiche de l'événement`" @click="emit('select-event', ev.id)">{{ ev.title }}</button></span>
           </li>
         </ol>
       </section>

@@ -1,8 +1,8 @@
 <script setup>
 /**
  * Bouton unique « Carte » : ouvre une liste des calques (tribus, communes, aires coutumières,
- * provinces, relief, mines, groupes économiques) à sélectionner (cercle plein quand le calque est affiché). Se ferme par Échap ou un clic ailleurs.
- * items : [{ key, label, icon: 'case' | 'commune' | 'aire' | 'province' | 'relief' | 'mine' | couleur, on, disabled, section, count, unit }]
+ * provinces, relief, villages et hameaux, mines, groupes économiques) à sélectionner (cercle plein quand le calque est affiché). Se ferme par Échap ou un clic ailleurs.
+ * items : [{ key, label, icon: 'case' | 'commune' | 'aire' | 'province' | 'relief' | 'village' | 'mine' | couleur, on, disabled, section, count, unit }]
  * logo : image du groupe économique, montrée à la place de sa pastille de couleur.
  * count / unit : nombre d'éléments que le calque affiche, montré à droite quand il est sélectionné (« 352 », lu « 352 tribus »).
  * Les éléments qui ont une « section » forment une rubrique à part, avec son titre et son aide (sectionHints).
@@ -25,7 +25,7 @@ const open = ref(false)
 const root = ref(null)
 const trigger = ref(null)
 const active = computed(() => props.items.filter((i) => i.on))
-const DOTS = { commune: 'commune-dot', aire: 'aire-dot', province: 'province-dot', relief: 'relief-dot' }
+const DOTS = { village: 'village-dot', commune: 'commune-dot', aire: 'aire-dot', province: 'province-dot', relief: 'relief-dot' }
 const MINE_LOGO = import.meta.env.BASE_URL + 'images/logo_mine.jpg' // même pioche que les points de la carte
 // Calques sans rubrique d'abord, puis une rubrique par « section », dans l'ordre d'apparition.
 const groups = computed(() => {
@@ -121,7 +121,7 @@ async function closeAndFocus() {
           </li>
         </ul>
         <p v-if="g.title ? sectionHints[g.title] : true" class="calques-hint">
-          {{ g.title ? sectionHints[g.title] : 'Un seul à la fois : tribus ou communes, aires ou provinces, communes ou mines. Les événements s’effacent tant qu’un calque est affiché (sauf le relief).' }}
+          {{ g.title ? sectionHints[g.title] : 'Un seul à la fois : tribus ou communes, aires ou provinces, communes ou mines ; villages sans tribus ni communes ; villages, mines ou un groupe. Les événements s’effacent tant qu’un calque est affiché (sauf le relief).' }}
         </p>
       </template>
       <p class="calques-title calques-title-2">Mouvements</p>

@@ -17,6 +17,7 @@ import PopulationBar from './components/PopulationBar.vue'
 import LieuPanel from './components/LieuPanel.vue'
 import MapLayersMenu from './components/MapLayersMenu.vue'
 import { animationsOn, reducedBySystem } from './utils/motion.js'
+import { eventsOfVillage } from './utils/rattachement.js'
 import { loadDatabase } from './db/client'
 import { parseDate, toDecimal, formatEventDate, yearLabel } from './utils/dates'
 
@@ -68,8 +69,9 @@ const personnages = ref([]) // portraits détourés affichés à côté de la ca
 const fonctions = ref([]) // fonctions politiques et titulaires (chronologie d'Isabelle Leblic)
 const recensements = ref([]) // population aux recensements (ISEE, INSEE)
 const mines = ref([]) // centres miniers et usines (DIMENC)
+const villages = ref([]) // villes, villages et hameaux (DITTT)
 const groupes = ref([]) // groupes économiques et leurs entreprises
-// Calque d'information : 'mines' ou l'identifiant d'un groupe économique (un seul à la fois).
+// Calque d'information : 'villages', 'mines' ou l'identifiant d'un groupe économique (un seul à la fois).
 const infoLayer = ref(null)
 const selectedLieu = ref(null) // fiche d'une mine, d'une usine ou d'un commerce ouverte depuis la carte
 const mapZoomed = ref(false) // carte agrandie : le personnage de l'année s'efface
@@ -116,6 +118,7 @@ async function load() {
     fonctions.value = data.fonctions || []
     recensements.value = data.recensements || []
     mines.value = data.mines || []
+    villages.value = data.villages || []
     groupes.value = data.groupes || []
   } catch (e) {
     error.value = `Impossible de charger la base de données (${e.message}).`
@@ -316,7 +319,7 @@ function toggleCommunes() {
 watch(showTribus, (on) => on && (showCommunes.value = false))
 watch(showCommunes, (on) => on && (showTribus.value = false))
 
-// Un calque affiché (tribus, communes, aires coutumières, provinces, mines, entreprises d'un groupe) :
+// Un calque affiché (tribus, communes, aires coutumières, provinces, villages, mines, entreprises d'un groupe) :
 // les événements, le personnage de l'année et la barre des mois s'effacent pour ne pas surcharger
 // la carte ; ils reviennent quand on masque le calque. (Un événement ouvert depuis la recherche reste visible.)
 // Le relief, simple fond de carte, ne masque rien.
@@ -374,22 +377,35 @@ function togglePopulation() {
     infoLayer.value = null
   }
 }
-// Mines ou entreprises d'un groupe : un seul calque à la fois ; chaque point ouvre sa fiche.
+// Villages, mines ou entreprises d'un groupe : un seul calque à la fois ; chaque point ouvre sa fiche.
 function toggleInfo(key) {
   infoLayer.value = infoLayer.value === key ? null : key
   if (infoLayer.value) showLegend.value = false
 }
-// Fiche d'un commerce : son groupe (et ses autres entreprises) accompagne le lieu cliqué.
+// Fiche d'un commerce : son groupe (et ses autres entreprises) accompagne le lieu cliqué ;
+// fiche d'un village : sa commune et les événements qui s'y sont déroulés.
 const lieuFiche = computed(() => {
   const l = selectedLieu.value
+  if (l?.kind === 'village') {
+    const communeId = communes.value.find((c) => c.nom === l.village.commune)?.id || null
+    return { ...l, communeId, evenements: eventsOfVillage(l.village, events.value, communes.value) }
+  }
   if (!l || l.kind !== 'commerce') return l
   return { ...l, groupe: groupes.value.find((g) => g.id === l.groupeId) || null }
 })
+// Communes ou mines : un seul des deux affichages à la fois. Villages et hameaux : ni tribus ni communes
+// en même temps (y compris la tribu ou la commune trouvée par la recherche).
 watch(infoLayer, (key) => {
   selectedLieu.value = null
-  if (key === 'mines') showCommunes.value = false // communes ou mines : un seul des deux affichages à la fois
+  if (key === 'mines' || key === 'villages') showCommunes.value = false
+  if (key === 'villages') {
+    showTribus.value = false
+    focus.value = null
+  }
 })
-watch(showCommunes, (on) => on && infoLayer.value === 'mines' && (infoLayer.value = null))
+watch(showCommunes, (on) => on && ['mines', 'villages'].includes(infoLayer.value) && (infoLayer.value = null))
+watch(showTribus, (on) => on && infoLayer.value === 'villages' && (infoLayer.value = null))
+watch(focus, (f) => f && infoLayer.value === 'villages' && (infoLayer.value = null))
 const shownGroupe = computed(() => groupes.value.find((g) => g.id === infoLayer.value) || null)
 // Calques de la carte, regroupés sous un seul bouton « Carte ».
 // count / unit : nombre d'éléments affichés sur la carte par le calque (montré quand il est sélectionné).
@@ -400,6 +416,7 @@ const mapLayers = computed(() => [
   { key: 'aires', label: 'Aires coutumières', icon: 'aire', on: showAires.value, disabled: !aires.value, count: aireList.value.length, unit: 'aires coutumières' },
   { key: 'provinces', label: 'Provinces', icon: 'province', on: showProvinces.value, disabled: !provinces.value, count: provinceList.value.length, unit: 'provinces' },
   { key: 'relief', label: 'Relief', icon: 'relief', on: showRelief.value },
+  { key: 'villages', label: 'Villages et hameaux', icon: 'village', on: infoLayer.value === 'villages', disabled: !villages.value.length, count: villages.value.length, unit: 'villes, villages et hameaux' },
   { key: 'mines', label: 'Mines', icon: 'mine', on: infoLayer.value === 'mines', disabled: !mines.value.length, count: mines.value.length, unit: 'mines et usines' },
   ...groupes.value.map((g) => ({
     key: 'groupe-' + g.id,
@@ -420,6 +437,7 @@ const LAYER_TOGGLES = {
   aires: toggleAires,
   provinces: toggleProvinces,
   relief: () => (showRelief.value = !showRelief.value),
+  villages: () => toggleInfo('villages'),
   mines: () => toggleInfo('mines'),
 }
 const toggleLayer = (key) => (key.startsWith('groupe-') ? toggleInfo(key.slice(7)) : LAYER_TOGGLES[key]?.())
@@ -430,6 +448,11 @@ watch([showTribus, showCommunes, showAires, showProvinces, focus], (list) => {
 /* ---------- Sélection & navigation ---------- */
 const selected = computed(() => events.value.find((e) => e.id === selectedId.value) || null)
 const communeIdOf = (tribu) => communes.value.find((c) => c.nom === tribu.commune)?.id || null
+// Événements de la frise rattachés à la tribu (dans l'ordre de la frise)
+const eventsOfTribu = (tribu) => {
+  const ids = new Set(tribu.evenementsLies || [])
+  return events.value.filter((e) => ids.has(e.id))
+}
 
 // Titre de l'onglet : celui de la fiche ou du panneau ouvert, puis celui de l'accueil à la fermeture.
 const HOME_TITLE = document.title
@@ -773,6 +796,7 @@ onBeforeUnmount(() => {
         :provinces="showProvinces ? provinces : null"
         :relief="showRelief"
         :mines="infoLayer === 'mines' ? mines : null"
+        :villages="infoLayer === 'villages' ? villages : null"
         :groupe="shownGroupe"
         :land="provinces"
         :selected-province-id="selectedProvinceId"
@@ -865,14 +889,24 @@ onBeforeUnmount(() => {
       @close="close"
     />
 
-    <LieuPanel v-if="lieuFiche" :key="lieuFiche.key" :lieu="lieuFiche" @close="selectedLieu = null" @open="(l) => (selectedLieu = l)" />
+    <LieuPanel
+      v-if="lieuFiche"
+      :key="lieuFiche.key"
+      :lieu="lieuFiche"
+      @close="selectedLieu = null"
+      @open="(l) => (selectedLieu = l)"
+      @select-commune="openCommuneFromZone"
+      @select-event="select"
+    />
 
     <TribuPanel
       v-if="selectedTribu"
       :key="selectedTribu.id"
       :tribu="selectedTribu"
       :commune-id="communeIdOf(selectedTribu)"
+      :evenements="eventsOfTribu(selectedTribu)"
       @close="selectedTribuId = null"
+      @select-event="select"
     />
 
     <CommunePanel

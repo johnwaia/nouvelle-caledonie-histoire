@@ -22,8 +22,9 @@ Toutes les informations et les images du site sont dans un seul fichier : **`dat
 | `periods` | grandes périodes historiques |
 | `images` | toutes les images : identifiant, crédit, page d'origine |
 | `image_data` | contenu des images stockées dans la base |
-| `tribus`, `tribu_evenements`, `tribu_sources` | tribus, leurs événements marquants et leurs sources |
+| `tribus`, `tribu_evenements`, `tribu_sources` | tribus, leurs événements marquants et leurs sources. Les événements de la frise qui concernent une tribu (lieu, titre ou texte qui la nomment dans sa commune, ou « tribu de X » ailleurs) s'ajoutent tout seuls à son histoire, sans être recopiés ici : `src/utils/rattachement.js` |
 | `communes`, `commune_sources` | communes et leurs sources |
+| `villages` | villes, villages et hameaux (calque « Villages et hameaux ») : couche « Localités et zones bâties » de la DITTT, `node scripts/import-villages.mjs` |
 | `aires`, `provinces` | zones de la carte (contour GeoJSON, couleur, description) |
 | `personnages` | personnages marquants : nom, biographie (complète sur sa page, `resume` facultatif plus court pour la carte), années (et mois) d'affichage, portrait, fiche liée, page Wikipédia (lien sur le nom) |
 | `fonctions`, `fonction_periodes`, `mandats` | fonctions politiques (boutons en haut à droite de la carte) : années d'existence du poste (fin vide : toujours actif) et titulaires (dates `AAAA`, `AAAA-MM` ou `AAAA-MM-JJ`, fin vide : toujours en fonction ; jusqu'en 2018, page de la chronologie d'Isabelle Leblic, 2018 ; ensuite, source et lien propres à chaque titulaire ; page Wikipédia de la personne, liée sur son nom) |
