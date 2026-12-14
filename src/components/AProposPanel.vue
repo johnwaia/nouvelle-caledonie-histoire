@@ -40,12 +40,14 @@ watch(
       </p>
       <p>
         La carte montre aussi la géographie historique et coutumière du pays :
-        <a href="./communes/">les {{ counts.tribus }} tribus, les 8 aires coutumières et les {{ counts.communes }} communes</a>,
-        réparties dans les trois provinces, chacune avec son histoire et ses événements.
+        <a href="./communes/">les {{ counts.tribus }} tribus</a>, les <a href="./aires-coutumieres/">8 aires coutumières</a> et les
+        {{ counts.communes }} communes, réparties dans les <a href="./provinces/">trois provinces</a>, chacune avec son histoire et ses événements.
       </p>
       <p>
         Pour une lecture suivie, la <a href="./evenements/">chronologie de l'histoire de la Nouvelle-Calédonie</a> présente tous les
-        événements année par année, et les <a href="./personnages/">personnages marquants</a> ont leur biographie.
+        événements année par année, et les <a href="./personnages/">personnages marquants</a> ont leur biographie. Pour une vue
+        d'ensemble, la page <a href="./comprendre/">Comprendre l'histoire</a> résume les grandes périodes ; les
+        <a href="./ressources-pedagogiques/">ressources pédagogiques</a> proposent des parcours pour la classe.
       </p>
       <h3>Utiliser la carte</h3>
       <ul>

@@ -14,6 +14,12 @@ Code : `database/seo.mjs`, appelé par `database/vite-plugin.mjs` (publication e
 | `communes/` | Les communes par province, et les tribus dont l'histoire est racontée |
 | `tribus/<identifiant>/` | Une page par tribu **dont l'histoire est connue** (origines ou événements) ; les autres n'ont pas de page propre (elle serait presque vide), elles sont présentées sur la page de leur commune |
 | `personnages/<identifiant>/`, `personnages/` | Une page par personnage marquant (portrait, biographie, événement lié) et leur liste |
+| `periodes/<slug>/` | Une page par grande période (`pre-europeenne`, `premiers-contacts`, `colonisation-et-bagne`, `guerres-mondiales`, `vers-l-emancipation`, `evenements-1984-1988`, `temps-des-accords`, `referendums-et-apres`) : introduction rédigée (`PERIOD_PAGES`), événements, communes et tribus concernées, périodes voisines. Les titres H2 de la chronologie y renvoient, comme la ligne « Période » du contexte de chaque fiche |
+| `aires-coutumieres/`, `aires-coutumieres/<identifiant>/` | Les 8 aires coutumières : présentation (`AIRE_TEXTS`), communes, tribus regroupées par commune, événements de leurs communes |
+| `provinces/`, `provinces/<identifiant>/` | Les 3 provinces : présentation (`PROVINCE_TEXTS`), contexte institutionnel, communes (avec leur aire), tribus dont l'histoire est racontée, événements. Les pages des communes renvoient à leur province et à leur aire, celles des tribus à leur aire |
+| `themes/patrimoine-culture-kanak/` | Dossier thématique : liste choisie d'événements (`THEME_GROUPS`, la catégorie « culture » mêlant d'autres sujets) ; chaque fiche de cette liste y renvoie (ligne « Dossier ») |
+| `comprendre/` | Synthèse : les 8 périodes (résumé, 3 événements clés), géographie historique, mémoire et réconciliation |
+| `ressources-pedagogiques/` | Utiliser la carte en classe, parcours chronologique et thématiques, sources citées par les fiches, crédits des images (données structurées `LearningResource`) |
 | `sitemap.xml` | Toutes ces pages, avec la date de dernière modification (`<lastmod>`) et les images publiées avec le site (`<image:image>`) |
 | `robots.txt` | Autorise tout sauf l'administration, et indique le sitemap |
 | `404.html` | Page « introuvable » servie par GitHub Pages pour toute adresse inconnue (liens absolus, `noindex`) |
@@ -37,12 +43,16 @@ La base ne relie pas un événement à une commune : le générateur la déduit.
 - Open Graph et Twitter Card : titre, description, image (la première image de la page, sinon `images/og-ci-roiko.png`, 1200 × 630).
 - Images : `width` et `height` lus dans l'en-tête de chaque image de la base (`database/image-size.mjs`), pour réserver leur place avant le chargement.
 - Données structurées JSON-LD (éditeur commun : `Organization` « CI ROIKO », logo `favicon-512.png`) :
-  - accueil : `WebSite` et `WebApplication` ;
+  - accueil : `WebSite` et `WebApplication` (sujet : la Nouvelle-Calédonie, voir plus bas) ;
   - événement : `Article` (auteur et éditeur, `dateModified`), avec la période en `temporalCoverage` (date ou intervalle ISO 8601, sinon texte comme « vers 1100 av. J.-C. ») et le lieu en `contentLocation` (coordonnées, commune), plus les sources en `citation`, le personnage lié en `mentions` et un `BreadcrumbList`. Pas de type `Event` : Google le réserve aux événements à venir (concerts, spectacles) et réclame alors date, adresse, billetterie (`offers`) et statut, ce qui signalait des erreurs dans la Search Console ;
   - commune : `WebPage` dont le sujet est un `AdministrativeArea` (coordonnées, province, tribus, lien Wikipédia) ;
   - tribu : `WebPage` et `Place` (nom en langue, coordonnées, commune) ;
   - personnage : `ProfilePage` et `Person` ;
   - chronologie, communes, personnages : `CollectionPage` avec la liste des pages (`ItemList`).
+  - période, thème, index des aires et des provinces : `CollectionPage` (`ItemList`) ;
+  - aire coutumière : `WebPage` et `Place` ; province : `WebPage` et `AdministrativeArea` (communes en `containsPlace`) ; la page d'une commune renvoie à sa province par `containedInPlace` ;
+  - ressources pédagogiques : `LearningResource` (`inLanguage` fr, gratuite) ;
+  - la Nouvelle-Calédonie, sujet du site : un seul nœud `Place` (`#nouvelle-caledonie`, nom alternatif Kanaky, `sameAs` Wikidata Q33788 et Wikipédia), en `about` de l'accueil, des périodes, du thème et de « Comprendre », et en `containedInPlace` des aires et des provinces.
 - Structure : un seul `<h1>` par page, fil d'Ariane, `<header>`, `<nav>`, `<main>`, `<article>`, `<footer>`.
 
 ## Adresse du site

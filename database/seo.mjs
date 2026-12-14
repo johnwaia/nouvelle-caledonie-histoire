@@ -6,6 +6,9 @@
  *   communes/          la liste des communes, par province
  *   tribus/<id>/       une page par tribu dont l'histoire est connue (les autres sont sur la page de leur commune)
  *   personnages/<id>/  une page par personnage marquant ; personnages/ : leur liste
+ *   periodes/<id>/     une page par grande période (introduction, événements, communes et tribus)
+ *   aires-coutumieres/, provinces/ : les aires coutumières et les provinces (index et une page chacune)
+ *   themes/patrimoine-culture-kanak/, comprendre/, ressources-pedagogiques/ : pages de synthèse
  *   sitemap.xml, robots.txt, 404.html
  * La carte interactive (index.html) reste la page principale ; chaque page renvoie vers elle.
  */
@@ -85,7 +88,7 @@ function eventTitle(e) {
 }
 // « à Lifou », « à l'Île des Pins », « au Mont-Dore » ; « de Lifou », « de l'Île des Pins », « du Mont-Dore »
 const aCommune = (nom) => (/^Île/.test(nom) ? `à l'${nom}` : nom === 'Mont-Dore' ? 'au Mont-Dore' : `à ${nom}`)
-const deCommune = (nom) => (/^Île/.test(nom) ? `de l'${nom}` : nom === 'Mont-Dore' ? 'du Mont-Dore' : `de ${nom}`)
+const deCommune = (nom) => (/^Île/.test(nom) ? `de l'${nom}` : nom === 'Mont-Dore' ? 'du Mont-Dore' : /^[AEIOUÉ]/.test(nom) ? `d'${nom}` : `de ${nom}`)
 
 // Date ISO 8601 acceptée par Schema.org (années sur quatre chiffres ; rien avant notre ère).
 function isoDate(date) {
@@ -146,6 +149,11 @@ function context(db, siteUrl) {
   // Tribus concernées par l'événement (rattachement automatique, src/utils/rattachement.js).
   const tribusOfEvent = new Map()
   for (const t of tribus) for (const id of t.evenementsLies || []) tribusOfEvent.set(id, [...(tribusOfEvent.get(id) || []), t])
+  // Grande période d'un événement (même découpage que la chronologie : date décimale)
+  const periods = data.periods || []
+  const periodOf = (e) => periods.find((p) => e.t >= p.from && (p.to == null || e.t < p.to)) || periods.at(-1)
+  const aires = (data.aires?.features || []).map((f) => f.properties)
+  const provinces = (data.provinces?.features || []).map((f) => f.properties)
   const personnages = [...data.personnages].sort((a, b) => a.debut - b.debut || (a.mois || 0) - (b.mois || 0) || byName(a.nom, b.nom))
   return {
     siteUrl,
@@ -156,7 +164,12 @@ function context(db, siteUrl) {
     tribus,
     personnages,
     fonctions: data.fonctions || [],
-    periods: data.periods || [],
+    periods,
+    periodOf,
+    aires,
+    provinces,
+    aireByName: new Map(aires.map((a) => [a.nom, a])),
+    provinceByKey: new Map(provinces.map((p) => [p.cle, p])),
     recensements: [...(data.recensements || [])].sort((a, b) => a.annee - b.annee),
     dates,
     eventById: new Map(events.map((e) => [e.id, e])),
@@ -205,6 +218,7 @@ main:focus { outline: none; }
   .site-header { padding: 0.45rem 0.8rem calc(0.45rem + var(--wave) - 8px); }
   .brand span { display: none; }
   .site-header nav { gap: 0 0.6rem; margin-top: 0.15rem; font-size: 0.75rem; }
+  .site-header nav .nav-long { display: none; }
 }
 main { max-width: 760px; margin: 0 auto; padding: 1.2rem 1.2rem 3rem; }
 .breadcrumb { font-size: 0.85rem; color: var(--muted); margin: 0 0 1rem; }
@@ -239,13 +253,19 @@ const iconLinks = (root) => `<link rel="icon" href="${root}favicon.ico" sizes="1
     <link rel="apple-touch-icon" href="${root}apple-touch-icon.png" />
     <link rel="manifest" href="${root}site.webmanifest" />`
 
+// Libellé entre crochets : partie masquée sur petit écran (« Ressources pédagogiques » → « Ressources »).
 const NAV = [
   ['', 'Carte'],
   ['evenements/', 'Chronologie'],
+  ['comprendre/', 'Comprendre'],
   ['communes/', 'Communes et tribus'],
   ['personnages/', 'Personnages'],
+  ['ressources-pedagogiques/', 'Ressources[ pédagogiques]'],
   ['accessibilite/', 'Accessibilité'],
 ]
+const SECTION_OF = { 'periodes/': 'evenements/', 'themes/': 'comprendre/', 'aires-coutumieres/': 'communes/', 'provinces/': 'communes/' }
+const navLabel = (label) => label.replace(/\[(.*)\]/, '<span class="nav-long">$1</span>')
+const navText = (label) => label.replace(/[[\]]/g, '')
 
 // indexed = false : page hors index (404), sans adresse canonique ; root : préfixe des liens (absolu pour la 404,
 // servie à n'importe quelle adresse).
@@ -255,9 +275,11 @@ function page({ siteUrl, path, title, description, image, type = 'website', body
   const ogImage = isLink(image) ? image : siteUrl + image
   // Rubrique de la page courante (et bouton blanc de l'en-tête) : aria-current="page" sur la page
   // d'accueil de la rubrique elle-même, aria-current="true" sur ses sous-pages (commune, personnage…).
-  const current = (href) => (href === path ? ' aria-current="page"' : href && path.startsWith(href) ? ' aria-current="true"' : '')
-  const nav = NAV.map(([href, label]) => `<a href="${root}${href}"${current(href)}>${label}</a>`)
-  const footerNav = NAV.filter(([href]) => href !== 'accessibilite/').map(([href, label]) => `<a href="${root}${href}">${label}</a>`)
+  // Pages rangées sous une autre rubrique : périodes → Chronologie, thème → Comprendre, aires et provinces → Communes et tribus.
+  const within = Object.entries(SECTION_OF).find(([prefix]) => path.startsWith(prefix))?.[1]
+  const current = (href) => (href === path ? ' aria-current="page"' : href && (path.startsWith(href) || href === within) ? ' aria-current="true"' : '')
+  const nav = NAV.map(([href, label]) => `<a href="${root}${href}"${current(href)}>${navLabel(label)}</a>`)
+  const footerNav = NAV.filter(([href]) => href !== 'accessibilite/').map(([href, label]) => `<a href="${root}${href}">${navText(label)}</a>`)
   return `<!doctype html>
 <html lang="fr">
   <head>
@@ -469,11 +491,12 @@ function pointDate(date) {
 function eventContext(ctx, e, root, shown) {
   const items = []
   const year = e.year
-  const per = ctx.periods.find((p) => year >= p.from && (p.to == null || year < p.to)) || ctx.periods.at(-1)
+  const per = ctx.periodOf(e)
   if (per) {
     const from = per.from < 0 ? `${-per.from} av. J.-C.` : String(Math.floor(per.from))
     const span = per.to == null ? `depuis ${from}` : `de ${from} à ${Math.floor(per.to)}`
-    items.push(`<p><strong>Période :</strong> ${esc(per.name)}, ${esc(span)}.</p>`)
+    const name = PERIOD_PAGES[per.id] ? `<a href="${root}${periodPath(per)}">${esc(per.name)}</a>` : esc(per.name)
+    items.push(`<p><strong>Période :</strong> ${name}, ${esc(span)}.</p>`)
   }
   const commune = ctx.communeOf(e)
   if (commune?.resume) {
@@ -531,6 +554,7 @@ function eventPage(ctx, e, prev, next) {
     near.commune && metaRow('Commune', `<a href="${root}${communePath(near.commune.id)}">${esc(near.commune.nom)}</a>`),
     tribusLiees.length && metaRow(tribusLiees.length > 1 ? 'Tribus' : 'Tribu', tribusLiees.map((t) => `<a href="${root}${tribuPath(t)}">${esc(t.nom)}</a>`).join(', ')),
     category && metaRow('Thème', esc(category)),
+    THEME_IDS.has(e.id) && metaRow('Dossier', `<a href="${root}${THEME_PATH}">Patrimoine et culture kanak</a>`),
     e.chemin?.length > 1 && metaRow('Chemin', e.chemin.map((x) => esc(x.nom)).join(' → ')),
   ].filter(Boolean)
   const peopleTitle = people.length > 1 ? 'Personnages' : 'Personnage'
@@ -639,7 +663,7 @@ function chronologyPage(ctx) {
       const byYear = new Map()
       for (const e of list) byYear.set(e.year, [...(byYear.get(e.year) || []), e])
       return `      <section aria-labelledby="periode-${esc(p.id)}">
-        <h2 id="periode-${esc(p.id)}">${esc(p.name)} <small class="muted">(${periodRange(p)})</small></h2>
+        <h2 id="periode-${esc(p.id)}">${PERIOD_PAGES[p.id] ? `<a href="${root}${periodPath(p)}">${esc(p.name)}</a>` : esc(p.name)} <small class="muted">(${periodRange(p)})</small></h2>
         ${PERIOD_INTROS[p.id] ? `<p>${esc(PERIOD_INTROS[p.id])} <small class="muted">(${plural(list.length, 'événement', 'événements')})</small></p>` : ''}
 ${[...byYear].map(([y, l]) => yearBlock(y, l)).join('\n')}
       </section>`
@@ -653,7 +677,7 @@ ${[...byYear].map(([y, l]) => yearBlock(y, l)).join('\n')}
       ${breadcrumbHtml(root, crumbs)}
       <h1>${esc(title)}</h1>
       <p>Les ${events.length} événements historiques de la Nouvelle-Calédonie – Kanaky, classés par grande période puis par année, des premiers peuplements austronésiens aux accords de Matignon, de Nouméa et de Bougival. Chaque événement a sa fiche, avec ses sources ; la <a href="${root}">carte interactive</a> les situe sur leur lieu.</p>
-      <p>Voir aussi : <a href="${root}communes/">l'histoire des ${ctx.communes.length} communes et de leurs tribus</a> · <a href="${root}personnages/">les personnages marquants</a>.</p>
+      <p>Voir aussi : <a href="${root}comprendre/">comprendre l'histoire du pays, période par période</a> · <a href="${root}communes/">l'histoire des ${ctx.communes.length} communes et de leurs tribus</a> · <a href="${root}personnages/">les personnages marquants</a>.</p>
       <nav aria-label="Périodes de la chronologie"><ul class="years">${toc}</ul></nav>
 ${blocks.join('\n')}
     </main>`
@@ -671,6 +695,8 @@ function communePage(ctx, c) {
   const tribus = ctx.tribusOf(c.id)
   const events = ctx.eventsOf(c.id)
   const histoire = c.histoireManuelle || c.histoire
+  const province = ctx.provinceByKey.get(c.province)
+  const aire = ctx.aireByName.get(c.aire)
   // Description rédigée à partir des données (pas la première phrase de Wikipédia, qui commence parfois
   // par une prononciation) : province, aire, nombres d'événements et de tribus.
   const counts = [events.length && plural(events.length, 'événement', 'événements'), tribus.length && plural(tribus.length, 'tribu', 'tribus')].filter(Boolean)
@@ -702,7 +728,9 @@ function communePage(ctx, c) {
       ...(c.coords && { geo: geoLd(c.coords) }),
       ...(c.image && { image: absolute(siteUrl, c.image.url) }),
       ...(c.wikipedia && { sameAs: c.wikipedia }),
-      containedInPlace: { '@type': 'AdministrativeArea', name: provinceName(c.province) },
+      containedInPlace: province
+        ? { '@type': 'AdministrativeArea', '@id': siteUrl + provincePath(province) + '#lieu', name: province.nom, url: siteUrl + provincePath(province) }
+        : { '@type': 'AdministrativeArea', name: provinceName(c.province) },
       containsPlace: tribus.map((t) => ({ '@type': 'Place', name: t.nom, url: siteUrl + tribuPath(t, c.id) })),
     },
     breadcrumbLd(siteUrl, crumbs),
@@ -717,8 +745,8 @@ function communePage(ctx, c) {
       <article>
         <h1>Histoire ${esc(deCommune(c.nom))}</h1>
         <dl class="meta">
-          <div><dt>Province</dt><dd>${esc(provinceName(c.province))}</dd></div>
-          <div><dt>Aire coutumière</dt><dd>${esc(c.aire)}</dd></div>
+          <div><dt>Province</dt><dd>${province ? `<a href="${root}${provincePath(province)}">${esc(province.nom)}</a>` : esc(provinceName(c.province))}</dd></div>
+          <div><dt>Aire coutumière</dt><dd>${aire ? `<a href="${root}${airePath(aire)}">${esc(c.aire)}</a>` : esc(c.aire)}</dd></div>
           <div><dt>Tribus</dt><dd>${tribus.length}</dd></div>
           <div><dt>Événements</dt><dd>${events.length}</dd></div>
         </dl>
@@ -856,7 +884,7 @@ function tribuPage(ctx, t) {
         <dl class="meta">
           ${t.nomLocal && t.nomLocal !== t.nom ? `<div><dt>Nom en langue</dt><dd>${esc(t.nomLocal)}</dd></div>` : ''}
           <div><dt>Commune</dt><dd><a href="${root}${communePath(t.communeId)}">${esc(t.commune)}</a></dd></div>
-          <div><dt>Aire coutumière</dt><dd>${esc(t.aire)}</dd></div>
+          <div><dt>Aire coutumière</dt><dd>${ctx.aireByName.has(t.aire) ? `<a href="${root}${airePath(ctx.aireByName.get(t.aire))}">${esc(t.aire)}</a>` : esc(t.aire)}</dd></div>
           ${t.ile ? `<div><dt>Île</dt><dd>${esc(t.ile)}</dd></div>` : ''}
         </dl>
 ${t.origines ? `      <h2>Origines</h2>\n        ${lines(t.origines).map((p) => `<p>${esc(p)}</p>`).join('\n        ')}` : ''}
@@ -990,7 +1018,7 @@ function accessibilityPage(ctx) {
       ${breadcrumbHtml(root, crumbs)}
       <h1>Déclaration d'accessibilité</h1>
       <p>${SITE_NAME} s'engage à rendre son site accessible à toutes et à tous, conformément au référentiel général d'amélioration de l'accessibilité (RGAA), version 4.1.2.</p>
-      <p>Cette déclaration s'applique au site ${esc(siteUrl)} : la carte interactive et les pages de la chronologie, des communes, des tribus et des personnages.</p>
+      <p>Cette déclaration s'applique au site ${esc(siteUrl)} : la carte interactive et les pages de la chronologie, des périodes, des communes, des tribus, des aires coutumières, des provinces, des personnages, ainsi que les pages « Comprendre » et « Ressources pédagogiques ».</p>
 
       <h2>État de conformité</h2>
       <p>Le site est <strong>non conforme</strong> au RGAA 4.1.2 : il n'a pas encore fait l'objet d'un audit complet de conformité. Les améliorations listées ci-dessous ont été vérifiées, sans évaluation de l'ensemble des 106 critères.</p>
@@ -1000,7 +1028,7 @@ function accessibilityPage(ctx) {
         <li>Langue de chaque page déclarée (français) et titre de page explicite.</li>
         <li>Lien d'évitement « Aller au contenu » en tête des pages, visible dès qu'il reçoit le focus du clavier.</li>
         <li>Zones de la page structurées : en-tête, navigation principale, fil d'Ariane, contenu principal, pied de page.</li>
-        <li>Même navigation principale sur la carte interactive et sur les pages statiques (Chronologie, Communes et tribus, Personnages, Accessibilité), avec la rubrique courante signalée.</li>
+        <li>Même navigation principale sur la carte interactive et sur les pages statiques (Chronologie, Comprendre, Communes et tribus, Personnages, Ressources pédagogiques, Accessibilité), avec la rubrique courante signalée ; sur petit écran, « Ressources pédagogiques » est abrégé en « Ressources ».</li>
         <li>Navigation complète au clavier : boutons de l'en-tête, frise des années et des mois, points de la carte (tribus, communes, événements), noms des aires coutumières et des provinces, fiches et formulaires ; focus toujours visible. Entrée ou Espace ouvre la fiche d'un point de la carte. La carte n'a pas de boutons de zoom : une fois la carte sélectionnée au clavier, les touches + et − l'agrandissent ou la réduisent et les flèches la déplacent (ou la molette, le pincement, le double-clic).</li>
         <li>Parcours au clavier raccourci : un lien « Passer les points de la carte » évite les marqueurs ; la frise ne présente qu'une année dans l'ordre de tabulation, les flèches gauche et droite (Début, Fin) passant d'une année à l'autre.</li>
         <li>Points de la carte nommés pour les lecteurs d'écran (titre de l'événement, nom de la tribu ou de la commune) ; leurs infobulles restent affichées au survol de l'infobulle elle-même et se ferment avec Échap.</li>
@@ -1047,6 +1075,660 @@ function accessibilityPage(ctx) {
   return { path, source: page({ siteUrl, path, title, description, image: OG_IMAGE, body, ld }) }
 }
 
+/* ---------- Pages de synthèse : périodes, aires coutumières, provinces, thème, comprendre, ressources ---------- */
+// La Nouvelle-Calédonie, sujet du site : un seul nœud, relié à Wikidata et à Wikipédia.
+const WIKIDATA_NC = 'https://www.wikidata.org/wiki/Q33788'
+const WIKIPEDIA_NC = 'https://fr.wikipedia.org/wiki/Nouvelle-Cal%C3%A9donie'
+const ncId = (siteUrl) => siteUrl + '#nouvelle-caledonie'
+const ncPlaceLd = (siteUrl) => ({ '@type': 'Place', '@id': ncId(siteUrl), name: 'Nouvelle-Calédonie', alternateName: 'Kanaky', sameAs: [WIKIDATA_NC, WIKIPEDIA_NC] })
+
+// Page de collection (index, période, thème) : liste ordonnée de liens.
+function collectionLd(ctx, { path, name, description, lastmod, items, about, extra = {} }) {
+  const { siteUrl } = ctx
+  return {
+    '@type': 'CollectionPage',
+    '@id': siteUrl + path,
+    url: siteUrl + path,
+    name,
+    description,
+    inLanguage: 'fr',
+    isPartOf: { '@id': siteUrl + '#website' },
+    publisher: ORG(siteUrl),
+    ...(lastmod && { dateModified: lastmod }),
+    ...(about && { about }),
+    ...extra,
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: items.length,
+      itemListElement: items.map(([url, label], i) => ({ '@type': 'ListItem', position: i + 1, url: siteUrl + url, name: label })),
+    },
+  }
+}
+const eventLine = (root, e) => `<li><a href="${root}${eventPath(e.id)}">${esc(e.title)}</a> <small class="muted">${esc(e.dateText)} · ${esc(e.place)}</small></li>`
+const eventsLastmod = (ctx, events) => latest(events.map((e) => ctx.dates.events.get(e.id)))
+const byTime = (a, b) => a.t - b.t || a.position - b.position
+const listText = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} et ${names.at(-1)}` : names[0] || '')
+// Description : la première qui tient en 160 caractères.
+const fitDescription = (...options) => options.find((d) => d.length <= 160) || summary(options.at(-1), 160)
+// Communes d'une liste d'événements, des plus concernées aux moins concernées.
+function communesOfEvents(ctx, events) {
+  const count = new Map()
+  for (const e of events) {
+    const c = ctx.communeOf(e)
+    if (c) count.set(c, (count.get(c) || 0) + 1)
+  }
+  return [...count].sort(([a, n], [b, m]) => m - n || byName(a.nom, b.nom))
+}
+const communeCountItem = (root, [c, n]) => `<li><a href="${root}${communePath(c.id)}">${esc(c.nom)}</a> <small class="muted">${plural(n, 'événement', 'événements')}</small></li>`
+const tribuLinkItem = (ctx, root) => (t) => `<li><a href="${root}${tribuPath(t)}">${esc(ctx.tribuLabel(t))}</a> <small class="muted">${esc(t.commune)}</small></li>`
+
+/* Périodes */
+const PERIOD_PAGES = {
+  pre: {
+    slug: 'pre-europeenne',
+    title: 'Peuplement de la Nouvelle-Calédonie : histoire et Lapita',
+    description: 'Le peuplement de la Nouvelle-Calédonie, de la culture Lapita vers 1100 av. J.-C. aux sociétés kanak : clans, chefferies, tarodières et arrivées polynésiennes.',
+    h1: 'Période pré-européenne',
+    text: [
+      "Vers 1100 avant notre ère, des navigateurs austronésiens atteignent l'archipel. On les reconnaît à leur poterie décorée, dite Lapita, du nom d'un site de la presqu'île de Foué, à Koné. Au fil des siècles, leurs descendants façonnent les sociétés kanak.",
+      "Celles-ci s'organisent en clans reliés par la parole, les alliances et les échanges coutumiers. Elles cultivent l'igname et le taro sur des billons et des tarodières en terrasses, dont les traces marquent encore les vallées. Des groupes venus de Polynésie s'installent plus tard aux îles Loyauté, notamment à Ouvéa, où l'on parle encore le fagauvea.",
+      "Quand les Européens arrivent, l'archipel compte des dizaines de langues et des chefferies dont les noms et les lieux structurent toujours la Grande Terre et les îles.",
+    ],
+  },
+  contacts: {
+    slug: 'premiers-contacts',
+    title: 'Premiers contacts européens en Nouvelle-Calédonie',
+    description: 'De James Cook à Balade en 1774 à la prise de possession de 1853 : navigateurs, santal, missions protestantes et catholiques et premières résistances kanak.',
+    h1: 'Premiers contacts (1774-1853)',
+    text: [
+      "En septembre 1774, James Cook mouille à Balade et donne à la Grande Terre le nom de « New Caledonia ». Viennent ensuite les navigateurs français, d'Entrecasteaux puis Dumont d'Urville, puis les baleiniers et les santaliers. Ces derniers exploitent le bois de santal des îles Loyauté et de l'île des Pins.",
+      "Les échanges apportent des outils de fer, mais aussi des épidémies qui frappent durement les populations. À partir des années 1840, des catéchistes protestants de la London Missionary Society s'installent aux Loyauté, et les maristes catholiques à Balade en 1843. Rivalités religieuses, conflits et alliances se mêlent.",
+      "Le 24 septembre 1853, à Balade, la France prend possession de l'archipel.",
+    ],
+  },
+  colonie: {
+    slug: 'colonisation-et-bagne',
+    title: 'Histoire coloniale de la Nouvelle-Calédonie (1853-1914)',
+    description: 'La colonisation de la Nouvelle-Calédonie de 1853 à 1914 : prise de possession, bagne, nickel, cantonnement, guerre de 1878, indigénat et colonisation libre.',
+    h1: 'Colonisation et bagne (1853-1914)',
+    text: [
+      "Après 1853, la colonie s'organise autour de Port-de-France, qui devient Nouméa. De 1864 à 1897, l'administration pénitentiaire envoie des milliers de forçats. Après 1872, elle déporte aussi les communards et les insurgés kabyles. L'exploitation du nickel, identifié par Jules Garnier, se développe à partir des années 1870.",
+      "La colonisation agricole repose sur la spoliation des terres : les Kanak sont cantonnés dans des réserves. En 1878, la guerre menée par Ataï dans la région de La Foa est réprimée dans le sang. Le régime de l'indigénat, appliqué à partir de 1887, soumet les Kanak au travail forcé et à l'impôt de capitation, et restreint leurs déplacements.",
+      "Des travailleurs venus d'Asie et du Pacifique arrivent sous contrat. Des colons libres s'installent, notamment avec les familles du programme Feillet.",
+    ],
+  },
+  guerres: {
+    slug: 'guerres-mondiales',
+    title: 'La Nouvelle-Calédonie dans les guerres mondiales',
+    description: 'De 1914 à 1946 : Calédoniens et Kanak dans les deux guerres mondiales, guerre de 1917, Exposition coloniale, France libre et présence américaine.',
+    h1: 'Guerres mondiales (1914-1946)',
+    text: [
+      "Pendant la Première Guerre mondiale, des volontaires calédoniens et des tirailleurs kanak partent pour l'Europe ; beaucoup n'en reviennent pas. En 1917, une guerre éclate dans le nord de la Grande Terre, autour de Koné et de Hienghène, et la répression est sévère.",
+      "En 1931, des Kanak sont exhibés à l'Exposition coloniale de Paris. En 1940, la colonie se rallie à la France libre. À partir de 1942, l'armée américaine installe dans l'archipel l'une de ses principales bases du Pacifique, ce qui transforme le pays.",
+      "En 1946, l'abolition de l'indigénat clôt la période.",
+    ],
+  },
+  emancip: {
+    slug: 'vers-l-emancipation',
+    title: "Vers l'émancipation : Nouvelle-Calédonie de 1946 à 1984",
+    description: "De l'abolition de l'indigénat en 1946 à 1984 : citoyenneté, Union calédonienne, boom du nickel, réveil kanak et montée de la revendication d'indépendance.",
+    h1: "Vers l'émancipation (1946-1984)",
+    text: [
+      "La fin de l'indigénat ouvre une période de conquête des droits. Les Kanak obtiennent la citoyenneté, puis le droit de vote, élargi par étapes. L'Union calédonienne, fondée en 1953, adopte la devise « Deux couleurs, un seul peuple ». Les lois des années 1960 reviennent sur l'autonomie de la loi-cadre.",
+      "À la fin des années 1960, le boom du nickel attire de nombreux travailleurs et transforme Nouméa. Des étudiants kanak revenus de France fondent les Foulards rouges. Le festival Mélanésia 2000, en 1975, affirme la culture kanak.",
+      "La revendication d'indépendance s'organise, jusqu'à la table ronde de Nainville-les-Roches en 1983.",
+    ],
+  },
+  evenements: {
+    slug: 'evenements-1984-1988',
+    title: 'Les Événements (1984-1988) : mémoire et histoire de Kanaky',
+    description: 'De 1984 à 1988, les Événements en Nouvelle-Calédonie – Kanaky : FLNKS, boycott actif, Tiendanite, Éloi Machoro, Ouvéa, jusqu’aux accords de Matignon.',
+    h1: 'La guerre coloniale : les « Événements » (1984-1988)',
+    text: [
+      "En septembre 1984, les indépendantistes fondent le Front de libération nationale kanak et socialiste (FLNKS). Le 18 novembre, ils lancent le boycott actif des élections, marqué à Canala par l'urne brisée par Éloi Machoro. Le Gouvernement provisoire de Kanaky est proclamé le 1er décembre. Le 5 décembre, l'embuscade de Tiendanite tue dix Kanak.",
+      "En janvier 1985, Éloi Machoro et Marcel Nonnaro sont tués par le GIGN. Les statuts se succèdent : Lemoine, Fabius-Pisani, Pons. En avril 1988, la prise d'otages de la gendarmerie de Fayaoué aboutit à l'assaut de la grotte de Gossanah, à Ouvéa. Les accords de Matignon-Oudinot mettent fin à ces années de violence.",
+      "Le terme « Événements » est l'usage courant pour désigner cette période de conflit colonial.",
+    ],
+  },
+  accords: {
+    slug: 'temps-des-accords',
+    title: 'Accords de Matignon et de Nouméa : histoire (1988-2018)',
+    description: 'Les accords de Matignon-Oudinot (1988) et de Nouméa (1998) : provinces, rééquilibrage, transferts de compétences, Sénat coutumier, jusqu’aux référendums.',
+    h1: 'Le temps des accords (1988-2018)',
+    text: [
+      "Signés en 1988, les accords de Matignon-Oudinot créent trois provinces et lancent le rééquilibrage économique. Ils créent aussi huit aires coutumières. Le 4 mai 1989, à Ouvéa, Jean-Marie Tjibaou et Yeiwéné Yeiwéné sont assassinés.",
+      "L'accord de Nouméa, signé le 5 mai 1998, reconnaît les « ombres » de la colonisation. Il organise des transferts progressifs de compétences, une citoyenneté calédonienne et des consultations sur l'accession à la pleine souveraineté.",
+      "Le Sénat coutumier, l'usine du Nord et le centre culturel Tjibaou marquent cette période. Des cérémonies de pardon et de réconciliation y ont aussi lieu.",
+    ],
+  },
+  referendums: {
+    slug: 'referendums-et-apres',
+    title: 'Référendums d’autodétermination en Nouvelle-Calédonie',
+    description: 'Les référendums de 2018, 2020 et 2021, la révolte de 2024 contre le dégel du corps électoral et le projet d’accord de Bougival : l’histoire récente du pays.',
+    h1: 'Référendums et après (depuis 2018)',
+    text: [
+      "Prévus par l'accord de Nouméa, trois référendums se tiennent en 2018, 2020 et 2021. Le « non » à l'indépendance l'emporte. La troisième consultation est boycottée par les indépendantistes, qui en contestent la légitimité.",
+      "Le projet de dégel du corps électoral provoque en mai 2024 une révolte, avec des morts, l'état d'urgence et de lourdes destructions. En 2025, le projet d'accord de Bougival est proposé, puis rejeté par le FLNKS. En 2026, un dégel partiel fait entrer les natifs dans le corps électoral.",
+    ],
+  },
+}
+const periodPath = (p) => `periodes/${PERIOD_PAGES[p.id].slug}/`
+const eventsOfPeriod = (ctx, p) => ctx.events.filter((e) => ctx.periodOf(e) === p)
+
+function periodPage(ctx, p, prev, next) {
+  const { siteUrl } = ctx
+  const info = PERIOD_PAGES[p.id]
+  const path = periodPath(p)
+  const root = '../../'
+  const events = eventsOfPeriod(ctx, p)
+  const communes = communesOfEvents(ctx, events)
+  const tribuIds = new Set()
+  const tribus = events
+    .flatMap((e) => ctx.tribusOfEvent(e))
+    .filter((t) => tribuHasPage(t) && t.communeId && !tribuIds.has(t.id) && tribuIds.add(t.id))
+    .sort((a, b) => byName(a.nom, b.nom))
+  const crumbs = [['Accueil', ''], ['Chronologie', 'evenements/'], [p.name, path]]
+  const lastmod = eventsLastmod(ctx, events)
+  const range = periodRange(p)
+  const [first, last] = [events[0], events.at(-1)]
+  const ld = graph(
+    ctx,
+    ncPlaceLd(siteUrl),
+    collectionLd(ctx, {
+      path,
+      name: info.h1,
+      description: info.description,
+      lastmod,
+      about: { '@id': ncId(siteUrl) },
+      extra: { temporalCoverage: range },
+      items: events.map((e) => [eventPath(e.id), e.title]),
+    }),
+    breadcrumbLd(siteUrl, crumbs),
+  )
+  const pagerItem = (q, rel) =>
+    q ? `<a href="${root}${periodPath(q)}" rel="${rel}">${rel === 'prev' ? '← ' : ''}${esc(PERIOD_PAGES[q.id].h1)}${rel === 'next' ? ' →' : ''}</a>` : '<span></span>'
+  const body = `    <main>
+      ${breadcrumbHtml(root, crumbs)}
+      <h1>${esc(info.h1)}</h1>
+      ${info.text.map(paragraphHtml).join('\n      ')}
+      <p>Cette page rassemble les ${events.length} événements de la période (${esc(range)})${first ? `, de « ${esc(first.title)} » à « ${esc(last.title)} »` : ''}, avec les communes et les tribus où ils se sont déroulés. Chaque événement a sa fiche, avec ses sources ; la <a href="${root}">carte interactive</a> les situe sur leur lieu, et la <a href="${root}evenements/#periode-${esc(p.id)}">chronologie</a> les replace dans l'ensemble de l'histoire du pays.</p>
+${section(`Les ${events.length} événements de la période`, events, (e) => eventLine(root, e), ' class="years"')}
+${section('Communes concernées', communes, (x) => communeCountItem(root, x), ' class="columns"')}
+${section('Tribus concernées', tribus, tribuLinkItem(ctx, root), ' class="columns"')}
+      <p>Pour une vue d'ensemble : <a href="${root}comprendre/">comprendre l'histoire de la Nouvelle-Calédonie, période par période</a>.</p>
+      <nav class="pager" aria-label="Périodes voisines">
+        ${pagerItem(prev, 'prev')}
+        ${pagerItem(next, 'next')}
+      </nav>
+    </main>`
+  return { path, lastmod, source: page({ siteUrl, path, title: info.title, description: info.description, image: OG_IMAGE, body, ld }) }
+}
+
+/* Aires coutumières */
+const airePath = (a) => `aires-coutumieres/${a.id}/`
+const AIRE_COMMON =
+  "Les aires coutumières, créées par les accords de Matignon-Oudinot en 1988 et reprises par l'accord de Nouméa, regroupent les chefferies et les tribus qui partagent des liens de langue, de parenté et d'histoire. Chacune a son conseil coutumier et ses représentants au Sénat coutumier."
+const AIRE_TEXTS = {
+  'hoot-ma-whaap':
+    "L'aire Hoot ma Whaap couvre le nord de la Grande Terre et les îles Belep, avec une dizaine de langues. C'est à Balade que James Cook aborde la Grande Terre en 1774 et que la France prend possession de l'archipel en 1853. Hienghène et la vallée de Tiendanite, où vivait Jean-Marie Tjibaou, sont au cœur de l'histoire des années 1980.",
+  'paici-cemuhi':
+    "L'aire Paicî-Cèmuhî couvre le centre-nord de la Grande Terre, de Koné à Touho, de part et d'autre de la chaîne. Le site de Foué, à Koné, a donné son nom à la poterie Lapita, trace des premiers peuplements de l'archipel.",
+  'ajie-arho':
+    "L'aire Ajië-Arhö couvre le centre de la Grande Terre, de Houaïlou à Bourail, Poya et Moindou. À Houaïlou, le missionnaire Maurice Leenhardt fonde au début du XXe siècle la mission de Do Néva, qui forme des pasteurs kanak.",
+  xaracuu:
+    "L'aire Xârâcùù couvre le centre-sud de la Grande Terre, de Canala à Thio et La Foa. La guerre de 1878 menée par Ataï s'y déclenche ; les mines de Thio y lancent l'exploitation du nickel ; l'urne brisée de Canala ouvre le boycott actif en 1984, et le kaneka y naît à Nonhoué en 1986.",
+  'drubea-kapume':
+    "L'aire Drubea-Kapumë couvre le sud de la Grande Terre, de Païta à Yaté, et l'île des Pins. Nouméa, fondée en 1854 sous le nom de Port-de-France, s'est construite sur ces terres, ce qui explique le grand nombre d'événements rattachés à l'aire.",
+  nengone:
+    "L'aire Nengone correspond à l'île de Maré, aux îles Loyauté. L'arrivée des missions protestantes et catholiques y a profondément marqué le XIXe siècle. Yeiwéné Yeiwéné, l'un des dirigeants du FLNKS assassiné en 1989, en était originaire.",
+  drehu:
+    "L'aire Drehu correspond à l'île de Lifou, la plus grande des îles Loyauté, où l'on parle le drehu, la langue kanak la plus parlée. L'évangile y arrive en 1842 ; Wé, sur la côte est, est aujourd'hui le chef-lieu de la province des îles Loyauté.",
+  iaai:
+    "L'aire Iaai correspond à l'île d'Ouvéa, où l'on parle le iaai et le fagauvea, langue d'origine polynésienne. L'île est marquée par la prise d'otages et l'assaut de la grotte de Gossanah en 1988, puis par les chemins du pardon et de la réconciliation, en 2004 et en 2014.",
+}
+function aireData(ctx, a) {
+  const communes = ctx.communes.filter((c) => c.aire === a.nom)
+  const tribus = ctx.tribus.filter((t) => t.aire === a.nom).sort((x, y) => byName(x.commune, y.commune) || byName(x.nom, y.nom))
+  const events = communes.flatMap((c) => ctx.eventsOf(c.id)).sort(byTime)
+  return { communes, tribus, events }
+}
+
+function airesIndexPage(ctx) {
+  const { siteUrl } = ctx
+  const path = 'aires-coutumieres/'
+  const root = '../'
+  const title = 'Aires coutumières de Kanaky : carte et histoire'
+  const names = ctx.aires.map((a) => a.nom)
+  const description = fitDescription(
+    `Les ${ctx.aires.length} aires coutumières de Kanaky – Nouvelle-Calédonie : ${names.slice(0, -1).join(', ')} et ${names.at(-1)}.`,
+    `Les ${ctx.aires.length} aires coutumières de Kanaky – Nouvelle-Calédonie : leurs tribus, leurs communes et leur histoire.`,
+  )
+  const crumbs = [['Accueil', ''], ['Aires coutumières', path]]
+  const ld = graph(
+    ctx,
+    ncPlaceLd(siteUrl),
+    collectionLd(ctx, { path, name: 'Aires coutumières de Kanaky – Nouvelle-Calédonie', description, about: { '@id': ncId(siteUrl) }, items: ctx.aires.map((a) => [airePath(a), `Aire ${a.nom}`]) }),
+    breadcrumbLd(siteUrl, crumbs),
+  )
+  const item = (a) => {
+    const d = aireData(ctx, a)
+    return `<li><a href="${encodeURIComponent(a.id)}/">${esc(a.nom)}</a> <small class="muted">${esc(a.description || '')} · ${plural(d.tribus.length, 'tribu', 'tribus')} · ${plural(d.communes.length, 'commune', 'communes')}</small></li>`
+  }
+  const body = `    <main>
+      ${breadcrumbHtml(root, crumbs)}
+      <h1>Les aires coutumières de Kanaky – Nouvelle-Calédonie</h1>
+      <p>${esc(AIRE_COMMON)} Le pays en compte ${ctx.aires.length} : cinq sur la Grande Terre et ses îles proches (Belep, île des Pins), trois aux îles Loyauté.</p>
+      <p>Chaque page présente l'aire, ses communes, ses tribus et les événements historiques qui s'y sont déroulés. La <a href="${root}">carte interactive</a> montre leurs limites (bouton « Carte », calque « Aires coutumières »). Voir aussi les <a href="${root}provinces/">trois provinces</a> et la <a href="${root}communes/">liste des communes et des tribus</a>.</p>
+${section(`Les ${ctx.aires.length} aires coutumières`, ctx.aires, item, ' class="years"')}
+    </main>`
+  return { path, source: page({ siteUrl, path, title, description, image: OG_IMAGE, body, ld }) }
+}
+
+function airePage(ctx, a) {
+  const { siteUrl } = ctx
+  const path = airePath(a)
+  const root = '../../'
+  const { communes, tribus, events } = aireData(ctx, a)
+  const crumbs = [['Accueil', ''], ['Aires coutumières', 'aires-coutumieres/'], [a.nom, path]]
+  const title = fitTitle(`Aire coutumière ${a.nom} : tribus, communes, histoire`, `Aire coutumière ${a.nom} : histoire`)
+  const territory = a.description ? a.description.split(/\s*[;.]/)[0] : ''
+  const where = territory ? ` (${territory[0].toLowerCase()}${territory.slice(1)})` : ''
+  const counts = `${plural(tribus.length, 'tribu', 'tribus')}, ${plural(communes.length, 'commune', 'communes')}`
+  const description = fitDescription(
+    `Aire coutumière ${a.nom}${where} : ${counts}, ses langues et ${plural(events.length, 'événement historique', 'événements historiques')}, sur la carte de Kanaky.`,
+    `Aire coutumière ${a.nom}${where} : ${counts}, ses langues et ${plural(events.length, 'événement historique', 'événements historiques')}.`,
+    `Aire coutumière ${a.nom} : ${counts} et ${plural(events.length, 'événement historique', 'événements historiques')}, sur la carte de Kanaky.`,
+  )
+  const lastmod = latest([eventsLastmod(ctx, events), ...tribus.map((t) => ctx.dates.tribus.get(t.id))])
+  const ld = graph(
+    ctx,
+    ncPlaceLd(siteUrl),
+    {
+      '@type': 'WebPage',
+      '@id': siteUrl + path,
+      url: siteUrl + path,
+      name: `Aire coutumière ${a.nom}`,
+      description,
+      inLanguage: 'fr',
+      isPartOf: { '@id': siteUrl + '#website' },
+      publisher: ORG(siteUrl),
+      ...(lastmod && { dateModified: lastmod }),
+      about: { '@id': siteUrl + path + '#lieu' },
+    },
+    {
+      '@type': 'Place',
+      '@id': siteUrl + path + '#lieu',
+      name: `Aire coutumière ${a.nom}`,
+      ...(a.description && { description: a.description }),
+      containedInPlace: { '@id': ncId(siteUrl) },
+      containsPlace: communes.map((c) => ({ '@type': 'AdministrativeArea', '@id': siteUrl + communePath(c.id) + '#lieu', name: c.nom, url: siteUrl + communePath(c.id) })),
+    },
+    breadcrumbLd(siteUrl, crumbs),
+  )
+  const byCommune = Map.groupBy(tribus, (t) => t.commune)
+  // Faits tirés des données : communes, commune qui compte le plus de tribus (les langues sont dans l'encadré).
+  const [topCommune, topTribus] = [...byCommune].sort(([, x], [, y]) => y.length - x.length)[0] || []
+  const aireFacts = [
+    communes.length > 1 ? `L'aire s'étend sur les communes de ${listText(communes.map((c) => c.nom))}.` : communes.length ? `Son territoire est celui de la commune ${deCommune(communes[0].nom)}.` : '',
+    topCommune && byCommune.size > 1 && `C'est ${aCommune(topCommune)} que se trouvent le plus grand nombre de ses tribus (${topTribus.length}).`,
+    'Sur la carte interactive, le calque « Aires coutumières » du bouton « Carte » montre ses limites.',
+  ]
+    .filter(Boolean)
+    .join(' ')
+  const tribuItem = (t) => {
+    const local = t.nomLocal && t.nomLocal !== t.nom ? ` <span class="muted">(${esc(t.nomLocal)})</span>` : ''
+    return `<li>${tribuHasPage(t) && t.communeId ? `<a href="${root}${tribuPath(t)}">${esc(t.nom)}</a>` : esc(t.nom)}${local}</li>`
+  }
+  const tribuBlocks = [...byCommune]
+    .map(([commune, list]) => `        <h3>${esc(commune)} <small class="muted">(${plural(list.length, 'tribu', 'tribus')})</small></h3>\n        <ul class="columns">${list.map(tribuItem).join('')}</ul>`)
+    .join('\n')
+  const communeItem = (c) => `<li><a href="${root}${communePath(c.id)}">${esc(c.nom)}</a> <small class="muted">${plural(ctx.eventsOf(c.id).length, 'événement', 'événements')}</small></li>`
+  const body = `    <main>
+      ${breadcrumbHtml(root, crumbs)}
+      <article>
+        <h1>Aire coutumière ${esc(a.nom)}</h1>
+        <dl class="meta">
+          ${a.description ? `<div><dt>Territoire et langues</dt><dd>${esc(a.description)}</dd></div>` : ''}
+          <div><dt>Communes</dt><dd>${communes.length}</dd></div>
+          <div><dt>Tribus</dt><dd>${tribus.length}</dd></div>
+          <div><dt>Événements</dt><dd>${events.length}</dd></div>
+        </dl>
+        <p>${esc(AIRE_TEXTS[a.id] || '')}</p>
+        <p>${esc(aireFacts)}</p>
+        <p>${esc(AIRE_COMMON)}</p>
+        <p>Cette page présente ${communes.length > 1 ? `les ${communes.length} communes` : 'la commune'} de l'aire, ses ${plural(tribus.length, 'tribu', 'tribus')} et les ${plural(events.length, 'événement historique', 'événements historiques')} qui s'y sont déroulés. Les noms en langue des tribus sont donnés entre parenthèses quand ils sont connus.</p>
+        <a class="cta" href="${root}">Voir les aires coutumières sur la carte interactive</a>
+${section(`Communes de l'aire ${esc(a.nom)}`, communes, communeItem, ' class="columns"')}
+${tribus.length ? `        <h2>Les ${tribus.length} tribus de l'aire ${esc(a.nom)}</h2>\n${tribuBlocks}` : ''}
+${section(`Événements dans l'aire ${esc(a.nom)}`, events, (e) => eventLine(root, e), ' class="years"')}
+        <p>Voir aussi : <a href="${root}aires-coutumieres/">les ${ctx.aires.length} aires coutumières</a> · <a href="${root}provinces/">les trois provinces</a> · <a href="${root}${THEME_PATH}">patrimoine et culture kanak</a>.</p>
+      </article>
+    </main>`
+  return { path, lastmod, source: page({ siteUrl, path, title, description, image: OG_IMAGE, body, ld }) }
+}
+
+/* Provinces */
+const provincePath = (p) => `provinces/${p.id}/`
+const PROVINCE_COMMON =
+  "Les trois provinces ont été créées par les accords de Matignon-Oudinot de 1988 ; les premières élections provinciales ont eu lieu le 11 juin 1989. Chaque province a son assemblée, élue au suffrage universel, et des compétences étendues : développement économique, aménagement, enseignement primaire, culture, environnement. Les élus des trois assemblées forment ensemble le Congrès de la Nouvelle-Calédonie."
+const PROVINCE_TEXTS = {
+  nord: {
+    tail: 'du nord de la Grande Terre aux îles Belep',
+    text: "La province Nord, dont le chef-lieu est Koné, couvre le nord de la Grande Terre et les îles Belep. Elle a porté la politique de rééquilibrage voulue par les accords : le protocole de Bercy (1998) lui a permis d'accéder au massif du Koniambo et de construire l'usine du Nord, mise en sommeil en 2024 avec la crise du nickel.",
+  },
+  sud: {
+    tail: "du Grand Nouméa à l'île des Pins",
+    text: "La province Sud, dont le chef-lieu est Nouméa, couvre le sud de la Grande Terre et l'île des Pins. Elle réunit le Grand Nouméa, où vit la majorité de la population, et concentre la plus grande partie des événements de la carte, de la fondation de Port-de-France en 1854 aux accords et aux révoltes récentes.",
+  },
+  iles: {
+    tail: 'de Maré, Lifou et Ouvéa à Tiga',
+    text: "La province des îles Loyauté, dont le chef-lieu est Wé, à Lifou, réunit Maré, Lifou, Ouvéa et Tiga. Ses terres sont presque entièrement coutumières. Évangélisées dès les années 1840, les îles sont aussi le lieu de grands moments de l'histoire contemporaine, de la grotte de Gossanah en 1988 à la cérémonie de pardon d'Ouvéa en 2014.",
+  },
+}
+function provinceData(ctx, p) {
+  const communes = ctx.communes.filter((c) => c.province === p.cle)
+  const ids = new Set(communes.map((c) => c.id))
+  const tribus = ctx.tribus.filter((t) => ids.has(t.communeId))
+  const events = communes.flatMap((c) => ctx.eventsOf(c.id)).sort(byTime)
+  return { communes, tribus, events }
+}
+
+function provincesIndexPage(ctx) {
+  const { siteUrl } = ctx
+  const path = 'provinces/'
+  const root = '../'
+  const title = 'Provinces de la Nouvelle-Calédonie : Nord, Sud, îles Loyauté'
+  const description = 'Les trois provinces de la Nouvelle-Calédonie, créées par les accords de Matignon : Nord, Sud et îles Loyauté, leurs communes, tribus et événements historiques.'
+  const crumbs = [['Accueil', ''], ['Provinces', path]]
+  const ld = graph(
+    ctx,
+    ncPlaceLd(siteUrl),
+    collectionLd(ctx, { path, name: 'Les provinces de la Nouvelle-Calédonie', description, about: { '@id': ncId(siteUrl) }, items: ctx.provinces.map((p) => [provincePath(p), p.nom]) }),
+    breadcrumbLd(siteUrl, crumbs),
+  )
+  const item = (p) => {
+    const d = provinceData(ctx, p)
+    return `<li><a href="${encodeURIComponent(p.id)}/">${esc(p.nom)}</a> <small class="muted">chef-lieu ${esc(p.chefLieu || '')} · ${plural(d.communes.length, 'commune', 'communes')} · ${plural(d.tribus.length, 'tribu', 'tribus')} · ${plural(d.events.length, 'événement', 'événements')}</small></li>`
+  }
+  const body = `    <main>
+      ${breadcrumbHtml(root, crumbs)}
+      <h1>Les provinces de la Nouvelle-Calédonie</h1>
+      <p>${esc(PROVINCE_COMMON)}</p>
+      <p>Chaque page présente la province, ses communes, ses tribus et les événements historiques qui s'y sont déroulés. Voir aussi les <a href="${root}aires-coutumieres/">${ctx.aires.length} aires coutumières</a>, dont les limites ne suivent pas celles des provinces, et la <a href="${root}${periodPath({ id: 'accords' })}">période des accords</a>.</p>
+${section('Les trois provinces', ctx.provinces, item, ' class="years"')}
+    </main>`
+  return { path, source: page({ siteUrl, path, title, description, image: OG_IMAGE, body, ld }) }
+}
+
+function provincePage(ctx, p) {
+  const { siteUrl } = ctx
+  const path = provincePath(p)
+  const root = '../../'
+  const { communes, tribus, events } = provinceData(ctx, p)
+  const info = PROVINCE_TEXTS[p.id] || {}
+  const crumbs = [['Accueil', ''], ['Provinces', 'provinces/'], [p.nom, path]]
+  const title = fitTitle(`${p.nom} : histoire, communes et tribus`, `${p.nom} : histoire`)
+  const chef = p.chefLieu ? ` (chef-lieu ${p.chefLieu.replace(/\s*\((.+)\)$/, ', $1')})` : ''
+  const counts = `histoire, ${plural(communes.length, 'commune', 'communes')}, ${plural(tribus.length, 'tribu', 'tribus')} et ${plural(events.length, 'événement historique', 'événements historiques')}`
+  const description = fitDescription(`${p.nom}${chef} : ${counts}, ${info.tail}.`, `${p.nom}${chef} : ${counts}.`, `${p.nom} : ${counts}.`)
+  const lastmod = latest([eventsLastmod(ctx, events), ...communes.map((c) => ctx.dates.communes.get(c.id))])
+  const ld = graph(
+    ctx,
+    ncPlaceLd(siteUrl),
+    {
+      '@type': 'WebPage',
+      '@id': siteUrl + path,
+      url: siteUrl + path,
+      name: p.nom,
+      description,
+      inLanguage: 'fr',
+      isPartOf: { '@id': siteUrl + '#website' },
+      publisher: ORG(siteUrl),
+      ...(lastmod && { dateModified: lastmod }),
+      about: { '@id': siteUrl + path + '#lieu' },
+    },
+    {
+      '@type': 'AdministrativeArea',
+      '@id': siteUrl + path + '#lieu',
+      name: p.nom,
+      ...(p.description && { description: p.description }),
+      containedInPlace: { '@id': ncId(siteUrl) },
+      containsPlace: communes.map((c) => ({ '@type': 'AdministrativeArea', '@id': siteUrl + communePath(c.id) + '#lieu', name: c.nom, url: siteUrl + communePath(c.id) })),
+    },
+    breadcrumbLd(siteUrl, crumbs),
+  )
+  const communeItem = (c) => {
+    const aire = ctx.aireByName.get(c.aire)
+    const aireLink = aire ? `<a href="${root}${airePath(aire)}">aire ${esc(c.aire)}</a>` : `aire ${esc(c.aire)}`
+    return `<li><a href="${root}${communePath(c.id)}">${esc(c.nom)}</a> <small class="muted">${aireLink} · ${plural(ctx.tribusOf(c.id).length, 'tribu', 'tribus')} · ${plural(ctx.eventsOf(c.id).length, 'événement', 'événements')}</small></li>`
+  }
+  const withHistory = tribus.filter(tribuHasPage).sort((a, b) => byName(a.nom, b.nom))
+  const body = `    <main>
+      ${breadcrumbHtml(root, crumbs)}
+      <article>
+        <h1>${esc(p.nom)}</h1>
+        <dl class="meta">
+          ${p.chefLieu ? `<div><dt>Chef-lieu</dt><dd>${esc(p.chefLieu)}</dd></div>` : ''}
+          <div><dt>Communes</dt><dd>${communes.length}</dd></div>
+          <div><dt>Tribus</dt><dd>${tribus.length}</dd></div>
+          <div><dt>Événements</dt><dd>${events.length}</dd></div>
+        </dl>
+        ${info.text ? `<p>${esc(info.text)}</p>` : ''}
+        <p>Ses ${communes.length} communes : ${esc(listText(communes.map((c) => c.nom)))}. Elles comptent ${plural(tribus.length, 'tribu', 'tribus')}, dont ${plural(withHistory.length, 'a', 'ont')} une page racontant ${withHistory.length > 1 ? 'leur' : 'son'} histoire.</p>
+        <h2>Contexte institutionnel</h2>
+        <p>${esc(PROVINCE_COMMON)}</p>
+        <p>Les communes de la province relèvent de plusieurs aires coutumières, indiquées ci-dessous avec le nombre de tribus et d'événements de chacune. Les tribus dont l'histoire est racontée ont leur propre page.</p>
+        <a class="cta" href="${root}">Voir les provinces sur la carte interactive</a>
+${section(`Les ${communes.length} communes`, communes, communeItem, ' class="years"')}
+${section("Tribus dont l'histoire est racontée", withHistory, tribuLinkItem(ctx, root), ' class="columns"')}
+${section(`Événements dans la ${esc(p.nom.replace(/^Province/, 'province'))}`, events, (e) => eventLine(root, e), ' class="years"')}
+        <p>Voir aussi : <a href="${root}provinces/">les trois provinces</a> · <a href="${root}aires-coutumieres/">les aires coutumières</a> · <a href="${root}${periodPath({ id: 'accords' })}">le temps des accords</a>.</p>
+      </article>
+    </main>`
+  return { path, lastmod, source: page({ siteUrl, path, title, description, image: OG_IMAGE, body, ld }) }
+}
+
+/* Thème : patrimoine et culture kanak (liste choisie : la catégorie « culture » mêle d'autres sujets) */
+const THEME_PATH = 'themes/patrimoine-culture-kanak/'
+const THEME_GROUPS = [
+  ['Origines et sociétés kanak', ['lapita', 'societes-kanak', 'polynesiens-ouvea', 'tribu-ro-1854']],
+  [
+    'Affirmation culturelle',
+    ['premiers-bacheliers-kanak', 'anova-1965', 'melanesia-2000', 'epk-1985', 'radio-djiido-1985', 'kaneka-1986', 'manuel-histoire-1992', 'festival-arts-2000'],
+  ],
+  ['Institutions coutumières et culturelles', ['aires-coutumieres-1988', 'conseil-coutumier-1990', 'centre-tjibaou-1998', 'senat-coutumier-1999', 'socle-valeurs-2014', 'grands-chefs-2017']],
+  [
+    'Mémoire et réconciliation',
+    ['pardon-eglise-1993', 'reconciliation-ouvea-1998', 'reconciliation-tjibaou-wea-2003', 'sentier-coutumier-2004', 'pardon-tiendanite-2004', 'retour-atai-2014', 'pardon-ouvea-2014'],
+  ],
+]
+const THEME_IDS = new Set(THEME_GROUPS.flatMap(([, ids]) => ids))
+const themeEvents = (ctx, ids) => ids.map((id) => ctx.eventById.get(id)).filter(Boolean).sort(byTime)
+
+function themePage(ctx) {
+  const { siteUrl } = ctx
+  const path = THEME_PATH
+  const root = '../../'
+  const title = 'Patrimoine et culture kanak : histoire et lieux'
+  const description = 'Le patrimoine et la culture kanak dans l’histoire de la Nouvelle-Calédonie : Lapita, chefferies, Mélanésia 2000, kaneka, centre Tjibaou, Sénat coutumier.'
+  const crumbs = [['Accueil', ''], ['Comprendre', 'comprendre/'], ['Patrimoine et culture kanak', path]]
+  const groups = THEME_GROUPS.map(([name, ids]) => [name, themeEvents(ctx, ids)]).filter(([, list]) => list.length)
+  const events = groups.flatMap(([, list]) => list)
+  const lastmod = eventsLastmod(ctx, events)
+  const ld = graph(
+    ctx,
+    ncPlaceLd(siteUrl),
+    collectionLd(ctx, {
+      path,
+      name: 'Patrimoine et culture kanak',
+      description,
+      lastmod,
+      about: [{ '@type': 'Thing', name: 'Culture kanak' }, { '@id': ncId(siteUrl) }],
+      items: events.map((e) => [eventPath(e.id), e.title]),
+    }),
+    breadcrumbLd(siteUrl, crumbs),
+  )
+  const body = `    <main>
+      ${breadcrumbHtml(root, crumbs)}
+      <h1>Patrimoine et culture kanak</h1>
+      <p>La culture kanak s'enracine dans plus de trois millénaires d'histoire, depuis l'arrivée des navigateurs porteurs de la poterie Lapita. Elle repose sur la parole et la coutume, qui relient les clans entre eux, sur les langues, parlées dans les ${ctx.aires.length} <a href="${root}aires-coutumieres/">aires coutumières</a>, et sur les lieux : tertres, chemins, tarodières, sites sacrés dont les noms portent l'histoire des clans.</p>
+      <p>La colonisation, le cantonnement et l'indigénat ont nié cette culture pendant près d'un siècle. Sa reconnaissance est le fruit d'une longue affirmation : premiers diplômés et écrivains kanak, festival Mélanésia 2000 en 1975, écoles populaires kanak et Radio Djiido pendant les Événements, naissance du kaneka. Les accords de Matignon et de Nouméa lui donnent des institutions : aires coutumières, Sénat coutumier et centre culturel Tjibaou.</p>
+      <p>Cette page rassemble ${plural(events.length, 'événement', 'événements')} de la carte qui jalonnent cette histoire, jusqu'aux gestes de pardon et de réconciliation qui ont suivi les violences du XXe siècle. Chacun a sa fiche, avec ses sources.</p>
+${groups.map(([name, list]) => section(esc(name), list, (e) => eventLine(root, e), ' class="years"')).join('\n')}
+      <p>Voir aussi : <a href="${root}${periodPath({ id: 'pre' })}">la période pré-européenne</a> · <a href="${root}comprendre/">comprendre l'histoire du pays</a> · <a href="${root}ressources-pedagogiques/">ressources pédagogiques</a>.</p>
+    </main>`
+  return { path, lastmod, source: page({ siteUrl, path, title, description, image: OG_IMAGE, body, ld }) }
+}
+
+/* Comprendre */
+const KEY_EVENTS = {
+  pre: ['lapita', 'societes-kanak', 'polynesiens-ouvea'],
+  contacts: ['cook-1774', 'arrivee-de-l-evangile-a-lifou', 'prise-possession-1853'],
+  colonie: ['bagne-1864', 'insurrection-1878', 'indigenat-1887'],
+  guerres: ['revolte-1917', 'france-libre-1940', 'americains-1942'],
+  emancip: ['tom-1946', 'uc-1953', 'melanesia-2000'],
+  evenements: ['flnks-1984', 'tiendanite-1984', 'ouvea-1988'],
+  accords: ['matignon-1988', 'tjibaou-1989', 'accord-noumea-1998'],
+  referendums: ['referendum-2018', 'emeutes-2024', 'bougival-2025'],
+}
+function comprendrePage(ctx) {
+  const { siteUrl } = ctx
+  const path = 'comprendre/'
+  const root = '../'
+  const title = 'Comprendre l’histoire de la Nouvelle-Calédonie – Kanaky'
+  const description = 'Comprendre l’histoire de la Nouvelle-Calédonie – Kanaky en huit périodes : peuplement, colonisation, bagne, Événements, accords, référendums, géographie.'
+  const crumbs = [['Accueil', ''], ['Comprendre', path]]
+  const periods = ctx.periods.filter((p) => PERIOD_PAGES[p.id])
+  const ld = graph(
+    ctx,
+    ncPlaceLd(siteUrl),
+    {
+      '@type': 'WebPage',
+      '@id': siteUrl + path,
+      url: siteUrl + path,
+      name: "Comprendre l'histoire de la Nouvelle-Calédonie – Kanaky",
+      description,
+      inLanguage: 'fr',
+      isPartOf: { '@id': siteUrl + '#website' },
+      publisher: ORG(siteUrl),
+      about: { '@id': ncId(siteUrl) },
+      hasPart: periods.map((p) => ({ '@type': 'CollectionPage', url: siteUrl + periodPath(p), name: PERIOD_PAGES[p.id].h1 })),
+    },
+    breadcrumbLd(siteUrl, crumbs),
+  )
+  const periodBlock = (p) => {
+    const key = themeEvents(ctx, KEY_EVENTS[p.id] || [])
+    const n = eventsOfPeriod(ctx, p).length
+    return `      <section aria-labelledby="comprendre-${esc(p.id)}">
+        <h3 id="comprendre-${esc(p.id)}"><a href="${root}${periodPath(p)}">${esc(PERIOD_PAGES[p.id].h1)}</a></h3>
+        <p>${esc(PERIOD_INTROS[p.id] || '')} <small class="muted">(${plural(n, 'événement', 'événements')})</small></p>
+        ${key.length ? `<ul>${key.map((e) => eventItem(root, e)).join('')}</ul>` : ''}
+      </section>`
+  }
+  const memory = themeEvents(ctx, THEME_GROUPS.find(([name]) => name === 'Mémoire et réconciliation')[1])
+  const provinceLinks = ctx.provinces.map((p) => `<a href="${root}${provincePath(p)}">${esc(p.nom)}</a>`).join(', ')
+  const aireLinks = ctx.aires.map((a) => `<a href="${root}${airePath(a)}">${esc(a.nom)}</a>`).join(', ')
+  const body = `    <main>
+      ${breadcrumbHtml(root, crumbs)}
+      <h1>Comprendre l'histoire de la Nouvelle-Calédonie – Kanaky</h1>
+      <p>L'histoire du pays se lit en huit grandes périodes, des premiers peuplements austronésiens, il y a plus de trois mille ans, aux référendums d'autodétermination et aux discussions actuelles sur l'avenir institutionnel. Chaque période a sa page, avec une introduction, la liste de ses événements et les lieux concernés ; la <a href="${root}evenements/">chronologie complète</a> les présente toutes, année par année, et la <a href="${root}">carte interactive</a> situe chaque événement sur son lieu.</p>
+      <h2>L'histoire en huit périodes</h2>
+${periods.map(periodBlock).join('\n')}
+      <h2>Géographie historique</h2>
+      <p>La Nouvelle-Calédonie – Kanaky réunit la Grande Terre, les îles Belep, l'île des Pins et les îles Loyauté. Son organisation reflète son histoire : les ${ctx.communes.length} <a href="${root}communes/">communes</a> héritées de la période coloniale, les ${ctx.tribus.length} tribus, souvent issues du cantonnement de la fin du XIXe siècle, les trois <a href="${root}provinces/">provinces</a> et les ${ctx.aires.length} <a href="${root}aires-coutumieres/">aires coutumières</a> créées par les accords de Matignon-Oudinot en 1988.</p>
+      <ul>
+        <li>Provinces : ${provinceLinks}.</li>
+        <li>Aires coutumières : ${aireLinks}.</li>
+      </ul>
+      <h2>Mémoire et réconciliation</h2>
+      <p>Après les violences de la colonisation et des Événements, des gestes de pardon et de réconciliation ont marqué les dernières décennies : entre l'Église catholique et les Kanak, entre familles, entre chefferies et entre coutumiers et gendarmes. Le retour du crâne d'Ataï en 2014 et la cérémonie de pardon d'Ouvéa la même année en sont des moments forts. Le dossier <a href="${root}${THEME_PATH}">patrimoine et culture kanak</a> les replace dans l'histoire de la culture kanak.</p>
+      ${memory.length ? `<ul class="years">${memory.map((e) => eventLine(root, e)).join('')}</ul>` : ''}
+      <p>Pour l'enseignement : <a href="${root}ressources-pedagogiques/">ressources pédagogiques</a> (parcours, sources et crédits).</p>
+    </main>`
+  return { path, source: page({ siteUrl, path, title, description, image: OG_IMAGE, body, ld }) }
+}
+
+/* Ressources pédagogiques */
+const ROUTES = [
+  ['Le bagne', ['transportation-1863', 'bagne-1864']],
+  ['Le nickel', ['nickel-garnier', 'sln-1880', 'doniambo-1910', 'boom-nickel', 'bercy-1998', 'kns-2024']],
+  ['La guerre de 1878', ['insurrection-1878', 'mort-atai-1878', 'retour-atai-2014']],
+  ['Des Événements aux accords', ['flnks-1984', 'canala-1984', 'tiendanite-1984', 'machoro-1985', 'ouvea-1988', 'matignon-1988', 'tjibaou-1989', 'accord-noumea-1998']],
+]
+function ressourcesPage(ctx) {
+  const { siteUrl } = ctx
+  const path = 'ressources-pedagogiques/'
+  const root = '../'
+  const title = 'Ressources pédagogiques : histoire de la Nouvelle-Calédonie'
+  const description = 'Carte, chronologie et fiches pour enseigner l’histoire de la Nouvelle-Calédonie – Kanaky : parcours par période et par thème, sources et crédits des images.'
+  const crumbs = [['Accueil', ''], ['Ressources pédagogiques', path]]
+  const periods = ctx.periods.filter((p) => PERIOD_PAGES[p.id])
+  // Sources citées par les fiches (une seule fois chacune) et crédits des images publiées.
+  const sources = new Map()
+  for (const e of ctx.events) for (const s of e.sources || []) if (s.label && !sources.has(s.url || s.label)) sources.set(s.url || s.label, s)
+  const sourceList = [...sources.values()].sort((a, b) => byName(a.label, b.label))
+  const credits = new Map()
+  const addCredit = (img) => {
+    if (!img?.credit) return
+    const c = credits.get(img.credit) || { credit: img.credit, source: img.source, n: 0 }
+    c.n++
+    credits.set(img.credit, c)
+  }
+  for (const e of ctx.events) [e.image, ...(e.photos || [])].forEach(addCredit)
+  for (const c of ctx.communes) addCredit(c.image)
+  const creditList = [...credits.values()].sort((a, b) => byName(a.credit, b.credit))
+  const ld = graph(
+    ctx,
+    ncPlaceLd(siteUrl),
+    {
+      '@type': 'LearningResource',
+      '@id': siteUrl + path,
+      url: siteUrl + path,
+      name: "Ressources pédagogiques sur l'histoire de la Nouvelle-Calédonie – Kanaky",
+      description,
+      inLanguage: 'fr',
+      isAccessibleForFree: true,
+      learningResourceType: ['carte interactive', 'chronologie', 'fiche'],
+      isPartOf: { '@id': siteUrl + '#website' },
+      publisher: ORG(siteUrl),
+      about: { '@id': ncId(siteUrl) },
+    },
+    breadcrumbLd(siteUrl, crumbs),
+  )
+  const route = ([name, ids]) => {
+    const list = themeEvents(ctx, ids)
+    return list.length ? `        <h3>${esc(name)}</h3>\n        <ol>${list.map((e) => eventItem(root, e)).join('')}</ol>` : ''
+  }
+  const creditItem = (c) => `<li>${c.source ? link(c.source, c.credit) : esc(c.credit)} <small class="muted">(${plural(c.n, 'image', 'images')})</small></li>`
+  const body = `    <main>
+      ${breadcrumbHtml(root, crumbs)}
+      <h1>Ressources pédagogiques sur l'histoire de la Nouvelle-Calédonie</h1>
+      <p>${SITE_NAME} rassemble ${ctx.events.length} événements de l'histoire de la Nouvelle-Calédonie – Kanaky, chacun avec sa fiche, ses sources et, souvent, une image. Cette page propose des pistes pour les utiliser en classe ou en autonomie : parcours chronologique, parcours thématiques, sources et crédits des images. Elle ne se substitue pas aux programmes officiels.</p>
+      <h2>Utiliser la carte en classe</h2>
+      <ul>
+        <li>La <a href="${root}">carte interactive</a> : la frise, en bas, choisit l'année ; chaque point ouvre la fiche de son événement. Le bouton « Carte » affiche les tribus, les communes, les aires coutumières, les provinces, les villages et le relief.</li>
+        <li>La <a href="${root}evenements/">chronologie</a> et les pages de chaque fiche sont lisibles sans la carte, au clavier ou avec un lecteur d'écran, et s'impriment facilement.</li>
+        <li>Les pages des <a href="${root}communes/">communes et des tribus</a> permettent de partir de l'histoire d'un lieu proche des élèves.</li>
+        <li>Les <a href="${root}personnages/">personnages marquants</a> ont chacun leur biographie, reliée à un événement.</li>
+      </ul>
+      <h2>Parcours chronologique</h2>
+      <ol>${periods.map((p) => `<li><a href="${root}${periodPath(p)}">${esc(PERIOD_PAGES[p.id].h1)}</a> <small class="muted">${plural(eventsOfPeriod(ctx, p).length, 'événement', 'événements')}</small></li>`).join('')}</ol>
+      <p>Une synthèse de ces périodes est proposée sur la page <a href="${root}comprendre/">Comprendre l'histoire de la Nouvelle-Calédonie</a>.</p>
+      <h2>Parcours thématiques</h2>
+${ROUTES.map(route).filter(Boolean).join('\n')}
+        <h3>Patrimoine et culture kanak</h3>
+        <p>Le dossier <a href="${root}${THEME_PATH}">patrimoine et culture kanak</a> suit l'histoire de la culture kanak, des origines aux gestes de réconciliation. Les <a href="${root}aires-coutumieres/">aires coutumières</a> et les <a href="${root}provinces/">provinces</a> ont aussi leur page.</p>
+      <h2>Sources citées</h2>
+      <p>Les ${sourceList.length} sources citées par les fiches des événements (ouvrages, articles, archives, sites institutionnels). Chaque fiche donne les siennes.</p>
+      <ul class="columns">${sourceList.map((s) => sourceItem(s, s.label)).join('')}</ul>
+      <h2>Crédits et licences des images</h2>
+      <p>Les images viennent de ${plural(creditList.length, 'source', 'sources')}. La licence de chaque image est celle de sa page d'origine, accessible par le lien de son crédit ; les textes de présentation des communes extraits de Wikipédia sont sous licence <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" rel="noopener noreferrer license">CC BY-SA 4.0</a>.</p>
+      <ul class="columns">${creditList.map(creditItem).join('')}</ul>
+      <p>Une erreur, une source à ajouter ? Utilisez le bouton « Proposer un événement » de la carte interactive ou <a href="${REPO_ISSUES}">ouvrez un signalement</a>.</p>
+    </main>`
+  return { path, source: page({ siteUrl, path, title, description, image: OG_IMAGE, body, ld }) }
+}
+
 /* ---------- Page introuvable ---------- */
 // GitHub Pages sert 404.html pour toute adresse inconnue, à n'importe quelle profondeur : liens absolus.
 function notFoundPage(siteUrl) {
@@ -1071,6 +1753,14 @@ export function seoFiles(db, siteUrl) {
     ...ctx.tribus.filter((t) => tribuHasPage(t) && t.communeId).map((t) => tribuPage(ctx, t)),
     personnagesIndexPage(ctx),
     ...ctx.personnages.map((p) => personnagePage(ctx, p)),
+    ...ctx.periods.filter((p) => PERIOD_PAGES[p.id]).map((p, i, list) => periodPage(ctx, p, list[i - 1], list[i + 1])),
+    airesIndexPage(ctx),
+    ...ctx.aires.map((a) => airePage(ctx, a)),
+    provincesIndexPage(ctx),
+    ...ctx.provinces.map((p) => provincePage(ctx, p)),
+    themePage(ctx),
+    comprendrePage(ctx),
+    ressourcesPage(ctx),
     accessibilityPage(ctx),
   ]
   const files = pages.map((p) => ({ fileName: decodeURIComponent(p.path) + 'index.html', source: p.source }))
@@ -1127,7 +1817,7 @@ function movedPage(siteUrl, to) {
 }
 
 // Page demandée au serveur de développement (evenements/…, communes/…, tribus/…, personnages/…).
-export const SEO_PREFIXES = ['evenements', 'communes', 'tribus', 'personnages', 'accessibilite']
+export const SEO_PREFIXES = ['evenements', 'communes', 'tribus', 'personnages', 'accessibilite', 'periodes', 'aires-coutumieres', 'provinces', 'themes', 'comprendre', 'ressources-pedagogiques']
 export function seoFile(db, siteUrl, path) {
   const wanted = decodeURIComponent(path.endsWith('/') ? path + 'index.html' : path)
   return seoFiles(db, siteUrl).find((f) => f.fileName === wanted)?.source ?? null
@@ -1182,7 +1872,7 @@ export function homeHead(siteUrl) {
           isAccessibleForFree: true,
           publisher: ORG(siteUrl),
           offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
-          about: { '@type': 'Place', name: 'Nouvelle-Calédonie', alternateName: 'Kanaky' },
+          about: ncPlaceLd(siteUrl),
         },
       ],
     },

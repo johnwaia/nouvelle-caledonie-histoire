@@ -741,8 +741,10 @@ onBeforeUnmount(() => {
         <nav class="site-nav" aria-label="Navigation principale">
           <a href="./" aria-current="page">Carte</a>
           <a href="./evenements/">Chronologie</a>
+          <a href="./comprendre/">Comprendre</a>
           <a href="./communes/">Communes et tribus</a>
           <a href="./personnages/">Personnages</a>
+          <a href="./ressources-pedagogiques/">Ressources<span class="nav-long"> pédagogiques</span></a>
           <button type="button" class="site-nav-btn" aria-haspopup="dialog" @click="showAPropos = true">À propos<span class="nav-long"> de la carte</span></button>
           <a href="./accessibilite/">Accessibilité</a>
         </nav>
