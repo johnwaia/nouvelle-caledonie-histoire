@@ -528,8 +528,47 @@ watch([selectedId, selectedTribuId, selectedCommuneId], ([id, tribuId, communeId
   else if (!hash && location.hash) history.replaceState(null, '', location.pathname + location.search)
 })
 
-/* ---------- À propos de la carte (lien de l'en-tête) ---------- */
+/* ---------- Menu de l'en-tête (bouton « Menu ») ---------- */
+// Menu déroulant : Échap le ferme et rend le focus au bouton ; il se ferme aussi quand le focus
+// ou un clic sort du menu.
+const siteMenuOpen = ref(false)
+const siteMenuEl = ref(null)
+const siteMenuBtn = ref(null)
+function closeSiteMenu(focusButton = false) {
+  if (!siteMenuOpen.value) return
+  siteMenuOpen.value = false
+  if (focusButton) siteMenuBtn.value?.focus()
+}
+function onSiteMenuFocusOut(e) {
+  if (e.relatedTarget && !siteMenuEl.value?.contains(e.relatedTarget)) closeSiteMenu()
+}
+// Flèches haut et bas, Début, Fin : d'une rubrique à l'autre (la flèche bas ouvre le menu depuis le bouton).
+function onSiteMenuKey(e) {
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return
+  e.preventDefault()
+  if (!siteMenuOpen.value) {
+    if (e.key !== 'ArrowDown') return
+    siteMenuOpen.value = true
+    nextTick(() => siteMenuEl.value?.querySelector('#site-menu-liste a, #site-menu-liste button')?.focus())
+    return
+  }
+  const items = [...siteMenuEl.value.querySelectorAll('#site-menu-liste a, #site-menu-liste button')]
+  const i = items.indexOf(document.activeElement)
+  const next = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: items.length - 1 }[e.key]
+  items[(next + items.length) % items.length]?.focus()
+}
+function onSiteMenuPointer(e) {
+  if (siteMenuOpen.value && !siteMenuEl.value?.contains(e.target)) closeSiteMenu()
+}
+
+/* ---------- À propos de la carte (dans le menu de l'en-tête) ---------- */
 const showAPropos = ref(false)
+// Le focus passe d'abord sur le bouton « Menu » : il y revient à la fermeture de la fiche.
+function openAPropos() {
+  siteMenuBtn.value?.focus()
+  closeSiteMenu()
+  showAPropos.value = true
+}
 const siteCounts = computed(() => ({ events: events.value.length, tribus: tribus.value.length, communes: communes.value.length }))
 
 /* ---------- Clavier ---------- */
@@ -632,7 +671,7 @@ watch([selectedYear, selectedMonth], ([year, month], [prevYear]) => {
 // Flèches : année précédente / suivante (sauf dans un champ ou sur la carte, où Leaflet les utilise).
 const YEAR_KEYS = { ArrowLeft: -1, ArrowRight: 1, Home: -Infinity, End: Infinity }
 function onYearKey(e) {
-  if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, textarea, select, .map')) return
+  if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, textarea, select, .map, .site-menu')) return
   const delta = YEAR_KEYS[e.key]
   if (!delta) return
   e.preventDefault()
@@ -706,12 +745,14 @@ onMounted(async () => {
   readHash()
   window.addEventListener('hashchange', readHash)
   window.addEventListener('keydown', onKey)
+  document.addEventListener('pointerdown', onSiteMenuPointer)
   document.addEventListener('focusin', onFocusIn)
   document.addEventListener('pointerdown', onBrandPointer)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('hashchange', readHash)
   window.removeEventListener('keydown', onKey)
+  document.removeEventListener('pointerdown', onSiteMenuPointer)
   document.removeEventListener('focusin', onFocusIn)
   document.removeEventListener('pointerdown', onBrandPointer)
   clearTimeout(yearStatusTimer)
@@ -737,16 +778,21 @@ onBeforeUnmount(() => {
           </span>
           <span class="brand-titre">Carte interactive de l'histoire de la Nouvelle-Calédonie – Kanaky</span>
         </h1>
-        <!-- Mêmes rubriques que les pages statiques (RGAA 12.3) -->
-        <nav class="site-nav" aria-label="Navigation principale">
-          <a href="./" aria-current="page">Carte</a>
-          <a href="./evenements/">Chronologie</a>
-          <a href="./comprendre/">Comprendre</a>
-          <a href="./communes/">Communes et tribus</a>
-          <a href="./personnages/">Personnages</a>
-          <a href="./ressources-pedagogiques/">Ressources<span class="nav-long"> pédagogiques</span></a>
-          <button type="button" class="site-nav-btn" aria-haspopup="dialog" @click="showAPropos = true">À propos<span class="nav-long"> de la carte</span></button>
-          <a href="./accessibilite/">Accessibilité</a>
+        <!-- Mêmes rubriques que les pages statiques (RGAA 12.3), dans un menu déroulant (bouton « Menu ») -->
+        <nav ref="siteMenuEl" class="site-menu" aria-label="Navigation principale" @keydown.esc.stop="closeSiteMenu(true)" @keydown="onSiteMenuKey" @focusout="onSiteMenuFocusOut">
+          <button ref="siteMenuBtn" type="button" class="site-menu-btn" :aria-expanded="siteMenuOpen" aria-controls="site-menu-liste" @click="siteMenuOpen = !siteMenuOpen">
+            <span class="burger" aria-hidden="true"><span></span><span></span><span></span></span>Menu
+          </button>
+          <ul id="site-menu-liste" class="site-menu-liste" :hidden="!siteMenuOpen">
+            <li><a href="./" aria-current="page">Carte</a></li>
+            <li><a href="./evenements/">Chronologie</a></li>
+            <li><a href="./comprendre/">Comprendre</a></li>
+            <li><a href="./communes/">Communes et tribus</a></li>
+            <li><a href="./personnages/">Personnages</a></li>
+            <li><a href="./ressources-pedagogiques/">Ressources pédagogiques</a></li>
+            <li><button type="button" aria-haspopup="dialog" @click="openAPropos">À propos de la carte</button></li>
+            <li><a href="./accessibilite/">Accessibilité</a></li>
+          </ul>
         </nav>
       </div>
       <div class="header-actions">
