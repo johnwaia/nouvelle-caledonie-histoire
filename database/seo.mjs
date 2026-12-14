@@ -20,8 +20,10 @@ import { imageSize } from './image-size.mjs'
 export const SITE_NAME = 'CI ROIKO'
 export const SITE_TAGLINE = 'Une histoire en carte'
 // Description du site : les nombres viennent de la base, ils restent donc justes quand elle grandit.
-export const siteDescription = ({ events, tribus, communes }) =>
-  `Carte interactive de l'histoire de la Nouvelle-Calédonie – Kanaky : ${events} événements, des premiers peuplements à aujourd'hui, avec les ${tribus} tribus et les ${communes} communes.`
+export const siteDescription = ({ events, tribus }) =>
+  `Découvrez l'histoire de la Nouvelle-Calédonie – Kanaky sur une carte interactive : ${events} événements, ${tribus} tribus, aires coutumières, du peuplement aux accords.`
+// Titre de l'accueil (≤ 60 caractères), le même que dans index.html
+export const HOME_TITLE = "Carte interactive de l'histoire de la Nouvelle-Calédonie"
 export const OG_IMAGE = 'images/og-ci-roiko.png'
 const LOGO = { path: 'favicon-512.png', size: 512 }
 
@@ -46,6 +48,44 @@ function trimPunctuation(text) {
   while (end > 0 && /[\s,;:–-]/.test(text[end - 1])) end--
   return text.slice(0, end)
 }
+
+// Titres des pages : 60 caractères au plus (au-delà, Google les coupe). Un titre trop long est raccourci
+// au dernier mot entier, sans finir sur un petit mot (« de », « la »…), puis suivi de « … ».
+const TITLE_MAX = 60
+const SMALL_WORDS = new Set(['de', 'du', 'des', 'la', 'le', 'les', "l'", "d'", 'à', 'au', 'aux', 'et', 'en', 'par', 'pour', 'sur', 'contre', 'entre', 'avec', 'dans', 'un', 'une', ':', '–', '-'])
+export function shorten(text, max) {
+  if (text.length <= max) return text
+  const words = text.slice(0, max - 1).split(' ')
+  if (words.length > 1) words.pop() // dernier mot coupé
+  const dangling = (w) => SMALL_WORDS.has(w.toLowerCase().replace(/[’]/g, "'")) || /['’«]$/.test(w)
+  while (words.length > 1 && dangling(words.at(-1))) words.pop()
+  return trimPunctuation(words.join(' ')).replace(/[(«]$/, '').trim() + '…'
+}
+// Premier titre de la liste qui tient en 60 caractères (sinon le dernier, raccourci)
+const fitTitle = (...options) => options.find((t) => t.length <= TITLE_MAX) || shorten(options.at(-1), TITLE_MAX)
+const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`
+const yearText = (y) => (y < 0 ? `${-y} av. J.-C.` : String(y))
+// Titre d'un événement : « {titre} ({année}) – Nouvelle-Calédonie » s'il tient en 60 caractères ; sinon sans
+// l'année quand le titre la contient déjà, ou sans le complément entre parenthèses ou après « : ». À défaut,
+// le titre est raccourci au dernier mot entier, à condition d'en garder au moins 85 % ; sinon on garde le
+// titre entier avec son année, sans « – Nouvelle-Calédonie » (un titre mutilé serait moins clair).
+function eventTitle(e) {
+  const year = yearText(e.year)
+  const suffix = ` (${year}) – Nouvelle-Calédonie`
+  const short = e.title.replace(/\s*\([^)]*\)\s*$/, '').replace(/\s*:.*$/, '').trim()
+  const options = [e.title + suffix]
+  if (e.title.includes(year)) options.push(`${e.title} – Nouvelle-Calédonie`)
+  if (short && short !== e.title) options.push(short + suffix, ...(short.includes(year) ? [`${short} – Nouvelle-Calédonie`] : []))
+  const fit = options.find((t) => t.length <= TITLE_MAX)
+  if (fit) return fit
+  const cut = shorten(e.title, TITLE_MAX - suffix.length)
+  if (cut.length - 1 >= e.title.length * 0.85) return cut + suffix
+  const withYear = [e.title, short].filter(Boolean).map((t) => (t.includes(year) ? t : `${t} (${year})`)).find((t) => t.length <= TITLE_MAX)
+  return withYear || shorten(e.title, TITLE_MAX - year.length - 3) + ` (${year})`
+}
+// « à Lifou », « à l'Île des Pins », « au Mont-Dore » ; « de Lifou », « de l'Île des Pins », « du Mont-Dore »
+const aCommune = (nom) => (/^Île/.test(nom) ? `à l'${nom}` : nom === 'Mont-Dore' ? 'au Mont-Dore' : `à ${nom}`)
+const deCommune = (nom) => (/^Île/.test(nom) ? `de l'${nom}` : nom === 'Mont-Dore' ? 'du Mont-Dore' : `de ${nom}`)
 
 // Date ISO 8601 acceptée par Schema.org (années sur quatre chiffres ; rien avant notre ère).
 function isoDate(date) {
@@ -90,6 +130,19 @@ function context(db, siteUrl) {
   const placeOf = new Map(events.map((e) => [e.id, communeOfEvent(e, communes)]))
   const eventsOf = new Map(communes.map((c) => [c.id, events.filter((e) => placeOf.get(e.id)?.commune.id === c.id)]))
   const tribusOf = new Map(communes.map((c) => [c.id, tribus.filter((t) => t.communeId === c.id).sort((a, b) => byName(a.nom, b.nom))]))
+  // Tribus homonymes d'une même commune (deux « Tiéti » à Poindimié) : leur nom en langue les distingue,
+  // sinon leur position (« nord », « sud ») ou un numéro, pour des titres de pages différents.
+  const tribuLabels = new Map()
+  const sameName = Map.groupBy(tribus, (t) => `${t.communeId}/${norm(t.nom)}`)
+  for (const group of sameName.values()) {
+    if (group.length < 2) continue
+    const byLat = [...group].sort((a, b) => b.coords[0] - a.coords[0])
+    for (const t of group) {
+      const local = t.nomLocal && norm(t.nomLocal) !== norm(t.nom) && group.filter((x) => x.nomLocal === t.nomLocal).length === 1
+      const where = group.length === 2 ? (byLat[0] === t ? 'nord' : 'sud') : `n° ${byLat.indexOf(t) + 1}`
+      tribuLabels.set(t.id, `${t.nom} – ${local ? t.nomLocal : where}`)
+    }
+  }
   // Tribus concernées par l'événement (rattachement automatique, src/utils/rattachement.js).
   const tribusOfEvent = new Map()
   for (const t of tribus) for (const id of t.evenementsLies || []) tribusOfEvent.set(id, [...(tribusOfEvent.get(id) || []), t])
@@ -112,6 +165,8 @@ function context(db, siteUrl) {
     eventsOf: (id) => eventsOf.get(id) || [],
     tribusOf: (id) => tribusOf.get(id) || [],
     tribusOfEvent: (e) => tribusOfEvent.get(e.id) || [],
+    aireCount: data.aires?.features?.length || 0,
+    tribuLabel: (t) => tribuLabels.get(t.id) || t.nom,
     communeById: new Map(communes.map((c) => [c.id, c])),
     size: (url) => (url && !isLink(url) ? sizes.get(url) : null),
   }
@@ -510,8 +565,7 @@ ${section(`Même thème${themeLabel}, à la même époque`, near.theme, (x) => e
     </main>`
   const image = images[0]?.url || OG_IMAGE
   // Titre court dans les résultats de recherche (~65 caractères) : le nom du site saute si le titre est long.
-  const full = `${e.title} (${e.dateText}) · ${SITE_NAME}`
-  const title = full.length <= 65 ? full : `${e.title} (${e.dateText})`
+  const title = eventTitle(e)
   return {
     path,
     lastmod: modified,
@@ -521,15 +575,26 @@ ${section(`Même thème${themeLabel}, à la même époque`, near.theme, (x) => e
 }
 
 /* ---------- Chronologie ---------- */
+// Introduction de chaque grande période de la chronologie (périodes de la base, table « periods »).
+const PERIOD_INTROS = {
+  pre: "Les navigateurs austronésiens porteurs de la culture Lapita peuplent l'archipel il y a environ 3 000 ans ; leurs descendants, les Kanak, s'organisent en clans et en chefferies.",
+  contacts: "De l'arrivée de James Cook à Balade en 1774 à la prise de possession de 1853 : navigateurs, santaliers, baleiniers et missionnaires protestants et catholiques.",
+  colonie: "Après la prise de possession par la France en 1853 : colonisation agricole et minière, bagne, cantonnement des Kanak dans des réserves, guerre de 1878 et régime de l'indigénat.",
+  guerres: "Calédoniens et Kanak dans les deux guerres mondiales, guerre de 1917 dans le Nord, ralliement à la France libre et présence américaine dans le Pacifique.",
+  emancip: "L'abolition de l'indigénat en 1946 ouvre la citoyenneté aux Kanak : naissance des partis politiques, boom du nickel et montée de la revendication d'indépendance.",
+  evenements: "De 1984 à 1988, les « Événements » : boycott des élections, affrontements, Hienghène, Ouvéa, jusqu'à la poignée de main des accords de Matignon.",
+  accords: "Des accords de Matignon-Oudinot (1988) à l'accord de Nouméa (1998) : provinces, rééquilibrage, transferts de compétences et citoyenneté calédonienne.",
+  referendums: "Les trois référendums d'autodétermination (2018, 2020, 2021), la révolte de 2024 et les discussions sur l'avenir institutionnel, dont le projet de Bougival.",
+}
+const periodRange = (p) => (p.to == null ? `depuis ${yearText(Math.floor(p.from))}` : `${yearText(Math.floor(p.from))} – ${Math.floor(p.to)}`)
+
 function chronologyPage(ctx) {
   const { siteUrl, events } = ctx
   const path = 'evenements/'
   const root = '../'
-  const byYear = new Map()
-  for (const e of events) byYear.set(e.year, [...(byYear.get(e.year) || []), e])
-  const yearTitle = (y) => (y < 0 ? `${-y} av. J.-C.` : String(y))
-  const title = `Chronologie de la Nouvelle-Calédonie – Kanaky, année par année · ${SITE_NAME}`
-  const description = `Les ${events.length} événements de l'histoire de la Nouvelle-Calédonie – Kanaky, des premiers peuplements austronésiens aux accords de Matignon, de Nouméa et de Bougival.`
+  const title = "Chronologie de l'histoire de la Nouvelle-Calédonie – Kanaky"
+  const description =
+    "La chronologie complète de l'histoire de la Nouvelle-Calédonie : peuplement kanak, colonisation, bagne, Événements, accords de Matignon et de Nouméa, Bougival."
   const crumbs = [['Accueil', ''], ['Chronologie', path]]
   const lastmod = latest([...ctx.dates.events.values()])
   const ld = graph(
@@ -538,7 +603,7 @@ function chronologyPage(ctx) {
       '@type': 'CollectionPage',
       '@id': siteUrl + path,
       url: siteUrl + path,
-      name: 'Chronologie de la Nouvelle-Calédonie – Kanaky',
+      name: title,
       description,
       inLanguage: 'fr',
       isPartOf: { '@id': siteUrl + '#website' },
@@ -552,22 +617,45 @@ function chronologyPage(ctx) {
     },
     breadcrumbLd(siteUrl, crumbs),
   )
-  const sections = [...byYear]
-    .map(
-      ([y, list]) => `      <section aria-labelledby="annee-${y}">
-        <h2 id="annee-${y}">${yearTitle(y)}</h2>
-        <ul class="years">${list
-          .map((e) => `<li><a href="${encodeURIComponent(e.id)}/">${esc(e.title)}</a> <small>${esc(e.dateText)} · ${esc(e.place)}</small></li>`)
-          .join('')}</ul>
-      </section>`,
-    )
-    .join('\n')
+  // Périodes (H2), puis années (H3). Une année partagée entre deux périodes (1988) apparaît dans les deux ;
+  // l'ancre « annee-AAAA » (liens des fiches) va à sa première apparition.
+  const periods = ctx.periods.length ? ctx.periods : [{ id: 'tout', name: 'Tous les événements', from: -Infinity, to: null }]
+  const periodOf = (e) => periods.find((p) => e.t >= p.from && (p.to == null || e.t < p.to)) || periods.at(-1)
+  const anchors = new Set()
+  const yearBlock = (y, list) => {
+    const id = anchors.has(y) ? `annee-${y}-suite` : `annee-${y}`
+    anchors.add(y)
+    return `        <section aria-labelledby="${id}">
+          <h3 id="${id}">${yearText(y)}</h3>
+          <ul class="years">${list
+            .map((e) => `<li><a href="${encodeURIComponent(e.id)}/">${esc(e.title)}</a> <small>${esc(e.dateText)} · ${esc(e.place)}</small></li>`)
+            .join('')}</ul>
+        </section>`
+  }
+  const blocks = periods
+    .map((p) => {
+      const list = events.filter((e) => periodOf(e) === p)
+      if (!list.length) return ''
+      const byYear = new Map()
+      for (const e of list) byYear.set(e.year, [...(byYear.get(e.year) || []), e])
+      return `      <section aria-labelledby="periode-${esc(p.id)}">
+        <h2 id="periode-${esc(p.id)}">${esc(p.name)} <small class="muted">(${periodRange(p)})</small></h2>
+        ${PERIOD_INTROS[p.id] ? `<p>${esc(PERIOD_INTROS[p.id])} <small class="muted">(${plural(list.length, 'événement', 'événements')})</small></p>` : ''}
+${[...byYear].map(([y, l]) => yearBlock(y, l)).join('\n')}
+      </section>`
+    })
+    .filter(Boolean)
+  const toc = periods
+    .filter((p) => events.some((e) => periodOf(e) === p))
+    .map((p) => `<li><a href="#periode-${esc(p.id)}">${esc(p.name)}</a> <small class="muted">${periodRange(p)}</small></li>`)
+    .join('')
   const body = `    <main>
       ${breadcrumbHtml(root, crumbs)}
-      <h1>Chronologie de la Nouvelle-Calédonie – Kanaky</h1>
-      <p>${esc(ctx.description)} Chaque événement a sa fiche, avec ses sources ; la <a href="${root}">carte interactive</a> les montre année par année.</p>
+      <h1>${esc(title)}</h1>
+      <p>Les ${events.length} événements historiques de la Nouvelle-Calédonie – Kanaky, classés par grande période puis par année, des premiers peuplements austronésiens aux accords de Matignon, de Nouméa et de Bougival. Chaque événement a sa fiche, avec ses sources ; la <a href="${root}">carte interactive</a> les situe sur leur lieu.</p>
       <p>Voir aussi : <a href="${root}communes/">l'histoire des ${ctx.communes.length} communes et de leurs tribus</a> · <a href="${root}personnages/">les personnages marquants</a>.</p>
-${sections}
+      <nav aria-label="Périodes de la chronologie"><ul class="years">${toc}</ul></nav>
+${blocks.join('\n')}
     </main>`
   return { path, lastmod, source: page({ siteUrl, path, title, description, image: OG_IMAGE, body, ld }) }
 }
@@ -583,7 +671,13 @@ function communePage(ctx, c) {
   const tribus = ctx.tribusOf(c.id)
   const events = ctx.eventsOf(c.id)
   const histoire = c.histoireManuelle || c.histoire
-  const description = summary(lines(c.resume)[0] || `${c.nom}, commune de la ${provinceName(c.province).toLowerCase()} (Nouvelle-Calédonie – Kanaky).`)
+  // Description rédigée à partir des données (pas la première phrase de Wikipédia, qui commence parfois
+  // par une prononciation) : province, aire, nombres d'événements et de tribus.
+  const counts = [events.length && plural(events.length, 'événement', 'événements'), tribus.length && plural(tribus.length, 'tribu', 'tribus')].filter(Boolean)
+  const description = [
+    `Histoire ${deCommune(c.nom)}, ${provinceName(c.province)} (aire ${c.aire})${counts.length ? ` : ${counts.join(', ')} et lieux historiques` : ''}, sur la carte de la Nouvelle-Calédonie.`,
+    `Histoire ${deCommune(c.nom)}, ${provinceName(c.province)}${counts.length ? ` : ${counts.join(', ')}` : ''}, sur la carte de la Nouvelle-Calédonie.`,
+  ].find((d) => d.length <= 160)
   const modified = latest([ctx.dates.communes.get(c.id), ...tribus.map((t) => ctx.dates.tribus.get(t.id))])
   const crumbs = [['Accueil', ''], ['Communes et tribus', 'communes/'], [c.nom, path]]
   const ld = graph(
@@ -592,7 +686,7 @@ function communePage(ctx, c) {
       '@type': 'WebPage',
       '@id': siteUrl + path,
       url: siteUrl + path,
-      name: `${c.nom} : histoire, tribus et événements`,
+      name: `Histoire ${deCommune(c.nom)}`,
       description,
       inLanguage: 'fr',
       isPartOf: { '@id': siteUrl + '#website' },
@@ -621,7 +715,7 @@ function communePage(ctx, c) {
   const body = `    <main>
       ${breadcrumbHtml(root, crumbs)}
       <article>
-        <h1>${esc(c.nom)}</h1>
+        <h1>Histoire ${esc(deCommune(c.nom))}</h1>
         <dl class="meta">
           <div><dt>Province</dt><dd>${esc(provinceName(c.province))}</dd></div>
           <div><dt>Aire coutumière</dt><dd>${esc(c.aire)}</dd></div>
@@ -632,13 +726,13 @@ ${c.image ? figure(ctx, root, c.image, c.image.alt || c.nom, true) : ''}
         ${lines(c.resume).map((p) => `<p>${esc(p)}</p>`).join('\n        ')}
         <a class="cta" href="${root}#commune=${encodeURIComponent(c.id)}">Voir ${esc(c.nom)} sur la carte interactive</a>
 ${histoire ? `      <h2>Histoire</h2>\n        ${lines(histoire).map(historyLine).join('\n        ')}` : ''}
-${section(`Événements à ${esc(c.nom)}`, events, (e) => eventItem(root, e))}
-${section(`Les ${tribus.length} tribus de ${esc(c.nom)}`, tribus, tribuItem, ' class="columns"')}
+${section(`Événements ${esc(aCommune(c.nom))}`, events, (e) => eventItem(root, e))}
+${section(`Les ${tribus.length} tribus ${esc(deCommune(c.nom))}`, tribus, tribuItem, ' class="columns"')}
 ${section('Sources et pour aller plus loin', [...(c.wikipedia ? [{ label: `${c.nom} sur Wikipédia`, url: c.wikipedia }] : []), ...(c.sources || [])], (s) => sourceItem(s, s.label))}
         ${c.wikipedia ? `<p class="muted"><small>Présentation et histoire extraites de l'article Wikipédia, sous licence <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" rel="noopener noreferrer license">CC BY-SA 4.0</a>.</small></p>` : ''}
       </article>
     </main>`
-  const title = `${c.nom} : histoire, tribus et événements · ${SITE_NAME}`
+  const title = fitTitle(`Histoire ${deCommune(c.nom)} (Nouvelle-Calédonie) : tribus, événements`, `Histoire ${deCommune(c.nom)} (Nouvelle-Calédonie)`, `Histoire ${deCommune(c.nom)}`)
   return {
     path,
     lastmod: modified,
@@ -651,8 +745,8 @@ function communesIndexPage(ctx) {
   const { siteUrl, communes } = ctx
   const path = 'communes/'
   const root = '../'
-  const title = `Les ${communes.length} communes et les ${ctx.tribus.length} tribus de Nouvelle-Calédonie – Kanaky · ${SITE_NAME}`
-  const description = `Histoire des ${communes.length} communes de Nouvelle-Calédonie – Kanaky, par province : tribus, aires coutumières et événements historiques de chaque commune.`
+  const title = 'Tribus, communes et aires coutumières de Kanaky – carte'
+  const description = `Les ${ctx.tribus.length} tribus, ${communes.length} communes et ${ctx.aireCount} aires coutumières de la Nouvelle-Calédonie – Kanaky, par province, avec l'histoire et les événements de chaque lieu.`
   const crumbs = [['Accueil', ''], ['Communes et tribus', path]]
   const lastmod = latest([...ctx.dates.communes.values(), ...ctx.dates.tribus.values()])
   const byProvince = new Map()
@@ -663,7 +757,7 @@ function communesIndexPage(ctx) {
       '@type': 'CollectionPage',
       '@id': siteUrl + path,
       url: siteUrl + path,
-      name: `Communes et tribus de Nouvelle-Calédonie – Kanaky`,
+      name: 'Tribus, communes et aires coutumières de Nouvelle-Calédonie – Kanaky',
       description,
       inLanguage: 'fr',
       isPartOf: { '@id': siteUrl + '#website' },
@@ -694,8 +788,8 @@ function communesIndexPage(ctx) {
     .join('\n')
   const body = `    <main>
       ${breadcrumbHtml(root, crumbs)}
-      <h1>Communes et tribus de Nouvelle-Calédonie – Kanaky</h1>
-      <p>Les ${communes.length} communes du pays, avec leurs ${ctx.tribus.length} tribus et les événements historiques qui s'y sont déroulés. La <a href="${root}">carte interactive</a> les situe toutes.</p>
+      <h1>Tribus, communes et aires coutumières de Nouvelle-Calédonie – Kanaky</h1>
+      <p>Les ${communes.length} communes du pays, réparties dans les trois provinces et les ${ctx.aireCount} aires coutumières, avec leurs ${ctx.tribus.length} tribus et les événements historiques qui s'y sont déroulés. La <a href="${root}">carte interactive</a> les situe toutes.</p>
 ${sections}
 ${section("Tribus dont l'histoire est racontée", withHistory, (t) => `<li><a href="${root}${tribuPath(t)}">${esc(t.nom)}</a> <small class="muted">${esc(t.commune)}</small></li>`, ' class="columns"')}
     </main>`
@@ -708,11 +802,28 @@ function tribuPage(ctx, t) {
   const path = tribuPath(t)
   const root = '../../'
   const modified = ctx.dates.tribus.get(t.id)
-  const intro = `Tribu de ${t.nom}${t.nomLocal && t.nomLocal !== t.nom ? ` (${t.nomLocal})` : ''}, commune de ${t.commune}, aire coutumière ${t.aire}.`
-  const description = summary(t.origines ? `${intro} ${t.origines}` : intro)
+  const label = ctx.tribuLabel(t) // nom, distingué de ses homonymes de la même commune
   const crumbs = [['Accueil', ''], ['Communes et tribus', 'communes/'], [t.commune, communePath(t.communeId)], [t.nom, path]]
   const linked = new Set(t.evenementsLies || [])
   const events = ctx.events.filter((e) => linked.has(e.id))
+  // Description : la tribu, sa commune et son aire, puis ses événements (du premier au dernier) ou ses origines.
+  const local = t.nomLocal && norm(t.nomLocal) !== norm(t.nom) ? ` (${t.nomLocal})` : ''
+  const head = `Histoire de la tribu de ${t.nom}${local}, à ${t.commune} (aire ${t.aire})`
+  const [first, last] = [events[0], events.at(-1)]
+  const quoted = (e) => `« ${e.title} » (${yearText(e.year)})`
+  const eventsText = !events.length
+    ? []
+    : events.length === 1
+      ? [`${head} : ${quoted(first)}.`]
+      : [
+          `${head} : ${events.length} événements, de ${quoted(first)} à ${quoted(last)}.`,
+          `${head} : ${events.length} événements, de ${yearText(first.year)} à ${yearText(last.year)}, dont ${quoted(first)}.`,
+          `${head} : ${events.length} événements, de ${yearText(first.year)} à ${yearText(last.year)}.`,
+        ]
+  const manual = t.evenements?.length ? [`${head} : ${plural(t.evenements.length, 'événement marquant', 'événements marquants')}, de ${t.evenements[0].date} à ${t.evenements.at(-1).date}.`] : []
+  const description =
+    [...eventsText, ...manual].find((d) => d.length <= 160) ||
+    summary(t.origines ? `${head}. ${t.origines}` : `${head}, Nouvelle-Calédonie – Kanaky.`, 160)
   const ld = graph(
     ctx,
     {
@@ -749,14 +860,14 @@ function tribuPage(ctx, t) {
           ${t.ile ? `<div><dt>Île</dt><dd>${esc(t.ile)}</dd></div>` : ''}
         </dl>
 ${t.origines ? `      <h2>Origines</h2>\n        ${lines(t.origines).map((p) => `<p>${esc(p)}</p>`).join('\n        ')}` : ''}
-${section('Histoire', t.evenements, (x) => `<li><strong>${esc(x.date)}</strong> : ${esc(x.texte)}</li>`)}
+${section('Événements marquants', t.evenements, (x) => `<li><strong>${esc(x.date)}</strong> : ${esc(x.texte)}</li>`)}
         <a class="cta" href="${root}#tribu=${encodeURIComponent(t.id)}">Voir la tribu de ${esc(t.nom)} sur la carte interactive</a>
-${section('Événements liés', events, (e) => eventItem(root, e))}
+${section(`Histoire de la tribu de ${esc(t.nom)}`, events, (e) => eventItem(root, e))}
 ${section('Sources', t.sources, (s) => sourceItem(s, s.label))}
         <p>Les autres tribus de la commune sont présentées sur la page <a href="${root}${communePath(t.communeId)}">${esc(t.commune)}</a>.</p>
       </article>
     </main>`
-  const title = `Tribu de ${t.nom} (${t.commune}) · ${SITE_NAME}`
+  const title = fitTitle(`Tribu de ${label} (${t.commune}) : histoire et événements`, `Tribu de ${label} (${t.commune}) : histoire`, `Tribu de ${label} (${t.commune})`)
   return { path, lastmod: modified, source: page({ siteUrl, path, title, description, image: OG_IMAGE, body, ld }) }
 }
 
@@ -816,7 +927,7 @@ ${section('Événements liés', mentions, (e) => eventItem(root, e))}
         <a class="cta" href="${root}${event ? `#evenement=${encodeURIComponent(event.id)}` : ''}">${event ? `Voir « ${esc(event.title)} » sur la carte interactive` : 'Ouvrir la carte interactive'}</a>
       </article>
     </main>`
-  const title = `${p.nom} (${period(p)}) · ${SITE_NAME}`
+  const title = fitTitle(`${p.nom} (${period(p)}) – Nouvelle-Calédonie`, `${p.nom} (${period(p)}) · ${SITE_NAME}`, `${p.nom} (${period(p)})`, p.nom)
   return {
     path,
     images: isLink(p.image) ? [] : [p.image],
@@ -828,7 +939,7 @@ function personnagesIndexPage(ctx) {
   const { siteUrl, personnages } = ctx
   const path = 'personnages/'
   const root = '../'
-  const title = `Personnages marquants de l'histoire de la Nouvelle-Calédonie – Kanaky · ${SITE_NAME}`
+  const title = "Personnages de l'histoire de la Nouvelle-Calédonie – Kanaky"
   const description = `${personnages.length} figures de l'histoire de la Nouvelle-Calédonie – Kanaky, de la colonisation à aujourd'hui : biographies et événements liés.`
   const crumbs = [['Accueil', ''], ['Personnages', path]]
   const ld = graph(
@@ -1033,7 +1144,7 @@ export function eventPlaces(db) {
 
 // Balises de la page d'accueil (carte interactive).
 export function homeHead(siteUrl) {
-  const title = `${SITE_NAME} · Histoire de la Nouvelle-Calédonie – Kanaky en carte`
+  const title = HOME_TITLE
   const db = openDb(DB_FILE, { readOnly: true })
   const description = siteData(db).description
   db.close()

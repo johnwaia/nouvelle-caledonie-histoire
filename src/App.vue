@@ -15,6 +15,7 @@ import MapLegend from './components/MapLegend.vue'
 import FonctionsBar from './components/FonctionsBar.vue'
 import PopulationBar from './components/PopulationBar.vue'
 import LieuPanel from './components/LieuPanel.vue'
+import AProposPanel from './components/AProposPanel.vue'
 import MapLayersMenu from './components/MapLayersMenu.vue'
 import { animationsOn, reducedBySystem } from './utils/motion.js'
 import { eventsOfVillage } from './utils/rattachement.js'
@@ -34,13 +35,24 @@ const logos = ref([]) // logos illustrés déjà utilisés, proposés pour un no
 
 const selectedYear = ref(null)
 const caseIcon = import.meta.env.BASE_URL + 'images/case_kanak_icone.png'
-// Vidéo de fond de l'en-tête (Pexels, vidéo 6003441, licence libre) : pas chargée si l'on a demandé
-// moins d'animations ou le mode économie de données ; le dégradé vert reste alors seul.
+// Vidéo de fond de l'en-tête (Pexels, vidéo 6003441, licence libre, 6 Mo) : seulement sur grand écran, sans
+// demande de moins d'animations, sans mode économie de données ni connexion lente. Elle n'est chargée
+// qu'une fois la carte affichée et le navigateur au repos ; en attendant (et sinon), l'en-tête montre une
+// image fixe extraite de la vidéo (images/entete-lagon.webp, CSS) sous le voile vert.
 const headerVideo = import.meta.env.BASE_URL + 'videos/entete-lagon.mp4'
 const showHeaderVideo =
   typeof window !== 'undefined' &&
+  !!window.matchMedia?.('(min-width: 761px)').matches &&
   !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches &&
-  !navigator.connection?.saveData
+  !navigator.connection?.saveData &&
+  !/(^|-)[23]g$/.test(navigator.connection?.effectiveType || '')
+const headerVideoReady = ref(false)
+function loadHeaderVideoLater() {
+  if (!showHeaderVideo) return
+  const start = () => (window.requestIdleCallback ? requestIdleCallback(() => (headerVideoReady.value = true), { timeout: 3000 }) : setTimeout(() => (headerVideoReady.value = true), 1500))
+  if (document.readyState === 'complete') start()
+  else window.addEventListener('load', start, { once: true })
+}
 // Réglage « Animations » (RGAA 13.8) : la vidéo s'arrête sur l'image en cours, et reprend.
 const headerVideoEl = ref(null)
 watch(animationsOn, (on) => {
@@ -516,8 +528,13 @@ watch([selectedId, selectedTribuId, selectedCommuneId], ([id, tribuId, communeId
   else if (!hash && location.hash) history.replaceState(null, '', location.pathname + location.search)
 })
 
+/* ---------- À propos de la carte (lien de l'en-tête) ---------- */
+const showAPropos = ref(false)
+const siteCounts = computed(() => ({ events: events.value.length, tribus: tribus.value.length, communes: communes.value.length }))
+
 /* ---------- Clavier ---------- */
 function closePanels() {
+  showAPropos.value = false
   selectedTribuId.value = null
   selectedCommuneId.value = null
   selectedAireId.value = null
@@ -531,7 +548,7 @@ const placePanelOpen = computed(
 // Une fiche ouverte (événement, tribu, commune, aire, province) est modale : le reste de la page
 // devient inerte (attribut inert), Tab / Maj+Tab tournent dans la fiche, et à la fermeture
 // le focus revient sur l'élément qui l'a ouverte (marqueur, bouton, résultat de recherche…).
-const modalOpen = computed(() => !!(selected.value || placePanelOpen.value))
+const modalOpen = computed(() => !!(selected.value || placePanelOpen.value || showAPropos.value))
 const inertWhenModal = computed(() => (modalOpen.value ? true : undefined)) // undefined : attribut retiré
 let triggerEl = null
 let triggerKey = null // data-focus-key : retrouver un élément redessiné (marqueurs, noms des aires / provinces)
@@ -684,6 +701,7 @@ function onKey(e) {
 
 onMounted(async () => {
   await load()
+  loadHeaderVideoLater()
   selectedYear.value = years.value[0]?.year ?? null
   readHash()
   window.addEventListener('hashchange', readHash)
@@ -709,7 +727,7 @@ onBeforeUnmount(() => {
     </nav>
     <header class="app-header" :inert="inertWhenModal">
       <div class="header-bg" aria-hidden="true">
-        <video v-if="showHeaderVideo" ref="headerVideoEl" :src="headerVideo" :autoplay="animationsOn" muted loop playsinline preload="auto" disablepictureinpicture></video>
+        <video v-if="headerVideoReady" ref="headerVideoEl" :src="headerVideo" :autoplay="animationsOn" muted loop playsinline preload="auto" disablepictureinpicture></video>
       </div>
       <div class="brand">
         <!-- Traduction de « CI ROIKO » : infobulle au survol ou au focus, qu'on peut survoler et fermer avec Échap (RGAA 10.13) -->
@@ -717,14 +735,15 @@ onBeforeUnmount(() => {
           <span class="brand-nom" :class="{ show: brandTip }" @mouseenter="brandHover(true)" @mouseleave="brandHover(false)">
             <button type="button" class="brand-btn" aria-describedby="brand-sens" @focus="brandFocus(true)" @blur="brandFocus(false)" @click="brandClick" @keydown.esc="brandEscape">CI ROIKO</button><em id="brand-sens" class="brand-sens" role="tooltip"> toujours vivant</em>
           </span>
+          <span class="brand-titre">Carte interactive de l'histoire de la Nouvelle-Calédonie – Kanaky</span>
         </h1>
-        <p>Une histoire en carte, des premiers peuplements à aujourd'hui</p>
         <!-- Mêmes rubriques que les pages statiques (RGAA 12.3) -->
         <nav class="site-nav" aria-label="Navigation principale">
           <a href="./" aria-current="page">Carte</a>
           <a href="./evenements/">Chronologie</a>
           <a href="./communes/">Communes et tribus</a>
           <a href="./personnages/">Personnages</a>
+          <button type="button" class="site-nav-btn" aria-haspopup="dialog" @click="showAPropos = true">À propos<span class="nav-long"> de la carte</span></button>
           <a href="./accessibilite/">Accessibilité</a>
         </nav>
       </div>
@@ -898,6 +917,8 @@ onBeforeUnmount(() => {
       @select-commune="openCommuneFromZone"
       @select-event="select"
     />
+
+    <AProposPanel :open="showAPropos" :counts="siteCounts" @close="showAPropos = false" />
 
     <TribuPanel
       v-if="selectedTribu"

@@ -7,8 +7,8 @@
     <meta name="color-scheme" content="only light" />
     <!-- Les sites appelés (fond de carte, images) ne reçoivent que l'adresse du site, jamais celle de la fiche ouverte -->
     <meta name="referrer" content="strict-origin-when-cross-origin" />
-    <title>CI ROIKO · Histoire de la Nouvelle-Calédonie – Kanaky en carte</title>
-    <meta name="description" content="Carte interactive de l'histoire de la Nouvelle-Calédonie – Kanaky : {{NB_EVENEMENTS}} événements, des premiers peuplements à aujourd'hui, avec les {{NB_TRIBUS}} tribus et les {{NB_COMMUNES}} communes." />
+    <title>Carte interactive de l'histoire de la Nouvelle-Calédonie</title>
+    <meta name="description" content="Découvrez l'histoire de la Nouvelle-Calédonie – Kanaky sur une carte interactive : {{NB_EVENEMENTS}} événements, {{NB_TRIBUS}} tribus, aires coutumières, du peuplement aux accords." />
     <meta name="theme-color" content="#1f4d2e" />
     <!-- Icônes carrées (multiples de 48 px) : exigées par Google pour afficher le logo dans les résultats.
          favicon.ico contient les tailles 16, 32, 48 et 96 px. -->
@@ -25,18 +25,33 @@
     <!-- Contenu affiché avant le chargement de la carte (et sans JavaScript) : remplacé par l'application. -->
     <div id="app">
       <header class="app-header">
+        <div class="header-bg" aria-hidden="true"></div>
         <div class="brand">
-          <h1><span class="brand-nom">CI ROIKO<em class="brand-sens"> toujours vivant</em></span></h1>
-          <p>Une histoire en carte, des premiers peuplements à aujourd'hui</p>
+          <h1>
+            <span class="brand-nom">CI ROIKO<em class="brand-sens"> toujours vivant</em></span>
+            <span class="brand-titre">Carte interactive de l'histoire de la Nouvelle-Calédonie – Kanaky</span>
+          </h1>
         </div>
       </header>
+      <!-- Même texte que le bloc « À propos de la carte » de l'application (src/components/AProposPanel.vue) -->
       <main class="app-intro">
         <p>
-          Carte interactive de l'histoire de la Nouvelle-Calédonie – Kanaky : {{NB_EVENEMENTS}} événements, de la culture
-          Lapita à l'accord de Bougival, avec les {{NB_TRIBUS}} tribus, les {{NB_COMMUNES}} communes, les aires coutumières et les provinces.
+          CI ROIKO est une carte interactive pour découvrir l'histoire de la Nouvelle-Calédonie – Kanaky, des premiers
+          peuplements austronésiens (culture Lapita, vers 1100 av. J.-C.) à aujourd'hui. Chacun des {{NB_EVENEMENTS}} événements
+          historiques est placé sur son lieu : premiers contacts européens à <a href="tribus/balade-pouebo/">Balade</a>, prise de
+          possession de 1853, bagne et colonisation, <a href="evenements/insurrection-1878/">guerre de 1878</a> menée par Ataï, guerres mondiales, Événements de 1984-1988,
+          <a href="evenements/matignon-1988/">accords de Matignon</a> et <a href="evenements/accord-noumea-1998/">de Nouméa</a>,
+          référendums d'autodétermination.
         </p>
-        <p><a href="evenements/">Parcourir la chronologie complète, année par année</a></p>
-        <p><a href="communes/">Les communes et les tribus</a> · <a href="personnages/">Les personnages marquants</a></p>
+        <p>
+          La carte montre aussi la géographie historique et coutumière du pays :
+          <a href="communes/">les {{NB_TRIBUS}} tribus, les 8 aires coutumières et les {{NB_COMMUNES}} communes</a>, réparties
+          dans les trois provinces, chacune avec son histoire et ses événements.
+        </p>
+        <p>
+          Pour une lecture suivie, la <a href="evenements/">chronologie de l'histoire de la Nouvelle-Calédonie</a> présente tous
+          les événements année par année, et les <a href="personnages/">personnages marquants</a> ont leur biographie.
+        </p>
         <p><a href="accessibilite/">Accessibilité : non conforme</a></p>
         <noscript><p>La carte interactive nécessite JavaScript ; la chronologie reste lisible sans.</p></noscript>
       </main>
