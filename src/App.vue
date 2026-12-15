@@ -771,17 +771,10 @@ onBeforeUnmount(() => {
         <video v-if="headerVideoReady" ref="headerVideoEl" :src="headerVideo" :autoplay="animationsOn" muted loop playsinline preload="auto" disablepictureinpicture></video>
       </div>
       <div class="brand">
-        <!-- Traduction de « CI ROIKO » : infobulle au survol ou au focus, qu'on peut survoler et fermer avec Échap (RGAA 10.13) -->
-        <h1>
-          <span class="brand-nom" :class="{ show: brandTip }" @mouseenter="brandHover(true)" @mouseleave="brandHover(false)">
-            <button type="button" class="brand-btn" aria-describedby="brand-sens" @focus="brandFocus(true)" @blur="brandFocus(false)" @click="brandClick" @keydown.esc="brandEscape">CI ROIKO</button><em id="brand-sens" class="brand-sens" role="tooltip"> toujours vivant</em>
-          </span>
-          <span class="brand-titre">Carte interactive de l'histoire de la Nouvelle-Calédonie – Kanaky</span>
-        </h1>
-        <!-- Mêmes rubriques que les pages statiques (RGAA 12.3), dans un menu déroulant (bouton « Menu ») -->
+        <!-- Mêmes rubriques que les pages statiques (RGAA 12.3), dans un menu déroulant (bouton à trois traits, à gauche du titre) -->
         <nav ref="siteMenuEl" class="site-menu" aria-label="Navigation principale" @keydown.esc.stop="closeSiteMenu(true)" @keydown="onSiteMenuKey" @focusout="onSiteMenuFocusOut">
-          <button ref="siteMenuBtn" type="button" class="site-menu-btn" :aria-expanded="siteMenuOpen" aria-controls="site-menu-liste" @click="siteMenuOpen = !siteMenuOpen">
-            <span class="burger" aria-hidden="true"><span></span><span></span><span></span></span>Menu
+          <button ref="siteMenuBtn" type="button" class="site-menu-btn" :aria-expanded="siteMenuOpen" aria-controls="site-menu-liste" aria-label="Menu" @click="siteMenuOpen = !siteMenuOpen">
+            <span class="burger" aria-hidden="true"><span></span><span></span><span></span></span>
           </button>
           <ul id="site-menu-liste" class="site-menu-liste" :hidden="!siteMenuOpen">
             <li><a href="./" aria-current="page">Carte</a></li>
@@ -794,6 +787,13 @@ onBeforeUnmount(() => {
             <li><a href="./accessibilite/">Accessibilité</a></li>
           </ul>
         </nav>
+        <!-- Traduction de « CI ROIKO » : infobulle au survol ou au focus, qu'on peut survoler et fermer avec Échap (RGAA 10.13) -->
+        <h1>
+          <span class="brand-nom" :class="{ show: brandTip }" @mouseenter="brandHover(true)" @mouseleave="brandHover(false)">
+            <button type="button" class="brand-btn" aria-describedby="brand-sens" @focus="brandFocus(true)" @blur="brandFocus(false)" @click="brandClick" @keydown.esc="brandEscape">CI ROIKO</button><em id="brand-sens" class="brand-sens" role="tooltip"> toujours vivant</em>
+          </span>
+          <span class="brand-titre">Carte interactive de l'histoire de la Nouvelle-Calédonie – Kanaky</span>
+        </h1>
       </div>
       <div class="header-actions">
         <button

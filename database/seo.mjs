@@ -208,18 +208,21 @@ main:focus { outline: none; }
 .brand .brand-sens::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 8px; }
 @media (prefers-reduced-motion: reduce) { .brand .brand-sens { transition: none; } }
 .brand span { font-size: 0.82rem; opacity: 0.8; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
-/* Rubriques : même menu déroulant que sur la carte interactive (bouton « Menu »), sans JavaScript :
-   élément details/summary, ouvert et fermé au clavier (Entrée, Espace) ; rubrique courante soulignée. */
-.site-menu { position: relative; margin-top: 0.3rem; }
-.site-menu summary { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.3rem 0.75rem 0.3rem 0.55rem; border: 1px solid rgba(255, 255, 255, 0.85); border-radius: 999px; background: rgba(0, 0, 0, 0.18); font-size: 0.85rem; font-weight: 700; cursor: pointer; list-style: none; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
+/* Rubriques : même menu déroulant que sur la carte interactive (bouton à trois traits à gauche du titre,
+   nommé « Menu » pour les lecteurs d'écran), sans JavaScript : élément details/summary, ouvert et fermé
+   au clavier (Entrée, Espace) ; rubrique courante soulignée. */
+.brand-col { display: flex; align-items: center; gap: 0.7rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.site-menu { position: relative; flex: none; }
+.site-menu summary { display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; box-sizing: border-box; border: 1px solid rgba(255, 255, 255, 0.85); border-radius: 50%; background: rgba(0, 0, 0, 0.18); cursor: pointer; list-style: none; }
 .site-menu summary::-webkit-details-marker { display: none; }
 .site-menu summary:hover, .site-menu[open] summary { background: rgba(255, 255, 255, 0.18); }
 .site-menu summary:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-.burger { display: inline-flex; flex-direction: column; justify-content: space-between; width: 16px; height: 12px; }
+.burger { display: inline-flex; flex-direction: column; justify-content: space-between; width: 18px; height: 14px; }
 .burger span { display: block; height: 2px; border-radius: 1px; background: currentColor; }
-.site-menu[open] .burger span:nth-child(1) { transform: translateY(5px) rotate(45deg); }
+.site-menu[open] .burger span:nth-child(1) { transform: translateY(6px) rotate(45deg); }
 .site-menu[open] .burger span:nth-child(2) { opacity: 0; }
-.site-menu[open] .burger span:nth-child(3) { transform: translateY(-5px) rotate(-45deg); }
+.site-menu[open] .burger span:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
 .site-menu ul { position: absolute; left: 0; top: calc(100% + 6px); z-index: 20; min-width: 15rem; margin: 0; padding: 0.35rem 0; list-style: none; background: #fff; border-radius: 10px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28); }
 .site-header .site-menu ul a { display: block; padding: 0.55rem 1rem; color: var(--primary); font-size: 0.92rem; font-weight: 600; text-shadow: none; }
 .site-header .site-menu ul a:hover { background: #eef4ef; }
@@ -229,8 +232,8 @@ main:focus { outline: none; }
 @media (max-width: 760px) {
   .site-header { padding: 0.45rem 0.8rem calc(0.45rem + var(--wave) - 8px); }
   .brand span { display: none; }
-  .site-menu { margin-top: 0.2rem; }
-  .site-menu summary { font-size: 0.78rem; padding: 0.2rem 0.6rem 0.2rem 0.45rem; }
+  .brand-col { gap: 0.5rem; }
+  .site-menu summary { width: 34px; height: 34px; }
 }
 main { max-width: 760px; margin: 0 auto; padding: 1.2rem 1.2rem 3rem; }
 .breadcrumb { font-size: 0.85rem; color: var(--muted); margin: 0 0 1rem; }
@@ -321,15 +324,15 @@ function page({ siteUrl, path, title, description, image, type = 'website', body
     <a class="skip" href="#contenu">Aller au contenu</a>
     <header class="site-header">
       <div class="brand-col">
-        <a class="brand" href="${root}"><strong class="brand-nom">${SITE_NAME}<em class="brand-sens"> toujours vivant</em></strong><span>Une histoire en carte, des premiers peuplements à aujourd'hui</span></a>
         <nav aria-label="Navigation principale">
           <details class="site-menu">
-            <summary><span class="burger" aria-hidden="true"><span></span><span></span><span></span></span>Menu</summary>
+            <summary><span class="burger" aria-hidden="true"><span></span><span></span><span></span></span><span class="sr-only">Menu</span></summary>
             <ul>
               ${nav.join('\n              ')}
             </ul>
           </details>
         </nav>
+        <a class="brand" href="${root}"><strong class="brand-nom">${SITE_NAME}<em class="brand-sens"> toujours vivant</em></strong><span>Une histoire en carte, des premiers peuplements à aujourd'hui</span></a>
       </div>
     </header>
 ${body.replace('<main>', '<main id="contenu" tabindex="-1">')}
@@ -1042,7 +1045,7 @@ function accessibilityPage(ctx) {
         <li>Langue de chaque page déclarée (français) et titre de page explicite.</li>
         <li>Lien d'évitement « Aller au contenu » en tête des pages, visible dès qu'il reçoit le focus du clavier.</li>
         <li>Zones de la page structurées : en-tête, navigation principale, fil d'Ariane, contenu principal, pied de page.</li>
-        <li>Même navigation principale sur la carte interactive et sur les pages statiques (Carte, Chronologie, Comprendre, Communes et tribus, Personnages, Ressources pédagogiques, Accessibilité ; sur la carte, aussi « À propos de la carte »), regroupée dans un menu déroulant ouvert par le bouton « Menu », avec la rubrique courante signalée (trait et soulignement, pas seulement la couleur). Le bouton annonce si le menu est ouvert ou fermé ; sur la carte, les flèches haut et bas (Début, Fin) passent d'une rubrique à l'autre, Échap ferme le menu et rend le focus au bouton, et le menu se ferme quand le focus ou un clic en sort. Sur les pages statiques, sans JavaScript, le menu s'ouvre et se ferme avec Entrée ou Espace sur le bouton.</li>
+        <li>Même navigation principale sur la carte interactive et sur les pages statiques (Carte, Chronologie, Comprendre, Communes et tribus, Personnages, Ressources pédagogiques, Accessibilité ; sur la carte, aussi « À propos de la carte »), regroupée dans un menu déroulant ouvert par le bouton à trois traits placé à gauche du titre (nommé « Menu » pour les lecteurs d'écran), avec la rubrique courante signalée (trait et soulignement, pas seulement la couleur). Le bouton annonce si le menu est ouvert ou fermé ; sur la carte, les flèches haut et bas (Début, Fin) passent d'une rubrique à l'autre, Échap ferme le menu et rend le focus au bouton, et le menu se ferme quand le focus ou un clic en sort. Sur les pages statiques, sans JavaScript, le menu s'ouvre et se ferme avec Entrée ou Espace sur le bouton.</li>
         <li>Navigation complète au clavier : boutons de l'en-tête, frise des années et des mois, points de la carte (tribus, communes, événements), noms des aires coutumières et des provinces, fiches et formulaires ; focus toujours visible. Entrée ou Espace ouvre la fiche d'un point de la carte. La carte n'a pas de boutons de zoom : une fois la carte sélectionnée au clavier, les touches + et − l'agrandissent ou la réduisent et les flèches la déplacent (ou la molette, le pincement, le double-clic).</li>
         <li>Parcours au clavier raccourci : un lien « Passer les points de la carte » évite les marqueurs ; la frise ne présente qu'une année dans l'ordre de tabulation, les flèches gauche et droite (Début, Fin) passant d'une année à l'autre.</li>
         <li>Points de la carte nommés pour les lecteurs d'écran (titre de l'événement, nom de la tribu ou de la commune) ; leurs infobulles restent affichées au survol de l'infobulle elle-même et se ferment avec Échap.</li>
