@@ -186,6 +186,12 @@ function context(db, siteUrl) {
 }
 
 /* ---------- Gabarit commun ---------- */
+// Police des titres (« CI ROIKO Gothique ») : alphabet gothique aux motifs kanak, vectorisé à partir d'un dessin.
+// Elle ne contient que les lettres, accents, chiffres et la ponctuation courante : le reste (parenthèses,
+// guillemets…) s'affiche dans la police de repli. Le chemin dépend de la profondeur de la page.
+const TITLE_FONT = "'CI ROIKO Gothique', Georgia, 'Times New Roman', serif"
+const fontFace = (root) =>
+  `@font-face { font-family: 'CI ROIKO Gothique'; src: url('${root}fonts/ciroiko-gothique.woff') format('woff'); font-weight: 400; font-style: normal; font-display: swap; }`
 const STYLE = `
 :root { color-scheme: only light; --primary: #1f4d2e; --ink: #1d2420; --muted: #5d6b62; --sand: #f6f1e7; --line: #e2dccd; --accent: #c2410c; }
 * { box-sizing: border-box; }
@@ -201,9 +207,9 @@ main:focus { outline: none; }
 .site-header::before { z-index: -2; background: #2f6b3c; opacity: 0.55; -webkit-mask-image: linear-gradient(#000, #000), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 560 26' preserveAspectRatio='none'%3E%3Cpath d='M0 15Q140 -7 280 15T560 15V0H0Z'/%3E%3C/svg%3E"); mask-image: linear-gradient(#000, #000), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 560 26' preserveAspectRatio='none'%3E%3Cpath d='M0 15Q140 -7 280 15T560 15V0H0Z'/%3E%3C/svg%3E"); -webkit-mask-size: 100% calc(100% - var(--wave) + 1px), 560px var(--wave); mask-size: 100% calc(100% - var(--wave) + 1px), 560px var(--wave); }
 .site-header a { color: #fff; text-decoration: none; }
 .brand { display: flex; flex-direction: column; line-height: 1.3; }
-.brand strong { font-size: 1.2rem; letter-spacing: 0.02em; }
+.brand strong { font-family: ${TITLE_FONT}; font-weight: 400; font-size: 1.5rem; line-height: 1.15; letter-spacing: 0.03em; text-transform: lowercase; } /* le I majuscule gothique ressemble à un J */
 .brand-nom { position: relative; align-self: flex-start; cursor: help; }
-.brand .brand-sens { position: absolute; left: 0; top: calc(100% + 6px); z-index: 1200; white-space: nowrap; padding: 0.25rem 0.6rem; border-radius: 6px; background: #fff; color: #1d4a2a; font-size: 0.8rem; font-weight: 600; font-style: italic; letter-spacing: 0; text-shadow: none; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25); opacity: 0; transform: translateY(-4px); pointer-events: none; transition: opacity 0.15s, transform 0.15s; }
+.brand .brand-sens { position: absolute; left: 0; top: calc(100% + 6px); z-index: 1200; white-space: nowrap; padding: 0.25rem 0.6rem; border-radius: 6px; background: #fff; color: #1d4a2a; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 0.8rem; font-weight: 600; font-style: italic; letter-spacing: 0; text-transform: none; text-shadow: none; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25); opacity: 0; transform: translateY(-4px); pointer-events: none; transition: opacity 0.15s, transform 0.15s; }
 .brand:hover .brand-sens, .brand:focus-visible .brand-sens { opacity: 1; transform: none; pointer-events: auto; }
 .brand .brand-sens::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 8px; }
 @media (prefers-reduced-motion: reduce) { .brand .brand-sens { transition: none; } }
@@ -244,7 +250,8 @@ main { max-width: 760px; margin: 0 auto; padding: 1.2rem 1.2rem 3rem; }
 .breadcrumb { font-size: 0.85rem; color: var(--muted); margin: 0 0 1rem; }
 .breadcrumb ol { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.3rem; }
 .breadcrumb li + li::before { content: "›"; margin-right: 0.3rem; }
-h1 { color: var(--primary); line-height: 1.25; margin: 0 0 0.8rem; font-size: 1.9rem; }
+h1 { color: var(--primary); line-height: 1.25; margin: 0 0 0.8rem; font-size: 2.1rem; font-family: ${TITLE_FONT}; font-weight: 400; letter-spacing: 0.01em; font-synthesis: none; }
+@media (max-width: 760px) { h1 { font-size: 1.75rem; } }
 h2 { color: var(--primary); font-size: 1.25rem; margin: 2rem 0 0.6rem; }
 .meta { display: flex; flex-wrap: wrap; gap: 0.4rem 1.6rem; margin: 0 0 1.2rem; padding: 0.7rem 0.9rem; background: var(--sand); border-radius: 8px; }
 .meta dt { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
@@ -258,6 +265,7 @@ figcaption { font-size: 0.8rem; color: var(--muted); margin-top: 0.3rem; }
 .pager { display: flex; justify-content: space-between; gap: 1rem; margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--line); font-size: 0.95rem; }
 .pager a { max-width: 48%; }
 .years { list-style: none; padding: 0; }
+h3.annee { font-family: ${TITLE_FONT}; font-weight: 400; font-size: 1.6rem; letter-spacing: 0.02em; font-synthesis: none; margin-bottom: 0.3rem; }
 .years li { margin: 0.35rem 0; }
 .years small, .muted { color: var(--muted); }
 .columns { columns: 2 14rem; padding-left: 1.1rem; }
@@ -322,7 +330,9 @@ function page({ siteUrl, path, title, description, image, type = 'website', body
     <meta name="twitter:title" content="${esc(title)}" />
     <meta name="twitter:description" content="${esc(description)}" />
     <meta name="twitter:image" content="${esc(ogImage)}" />
-    <style>${STYLE.trim()}</style>
+    <link rel="preload" href="${root}fonts/ciroiko-gothique.woff" as="font" type="font/woff" crossorigin />
+    <style>${fontFace(root)}
+${STYLE.trim()}</style>
     ${ld ? jsonLd(ld) : ''}
   </head>
   <body>
@@ -692,7 +702,7 @@ function chronologyPage(ctx) {
     const id = anchors.has(y) ? `annee-${y}-suite` : `annee-${y}`
     anchors.add(y)
     return `        <section aria-labelledby="${id}">
-          <h3 id="${id}">${yearText(y)}</h3>
+          <h3 id="${id}" class="annee">${yearText(y)}</h3>
           <ul class="years">${list
             .map((e) => `<li><a href="${encodeURIComponent(e.id)}/">${esc(e.title)}</a> <small>${esc(e.dateText)} · ${esc(e.place)}</small></li>`)
             .join('')}</ul>
