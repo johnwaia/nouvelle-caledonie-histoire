@@ -46,3 +46,9 @@ export function currentDecimalYear() {
   const d = new Date()
   return d.getFullYear() + d.getMonth() / 12 + (d.getDate() - 1) / 365
 }
+
+/** Événements datés au jour près (non approximatifs) survenus le même jour et le même mois que « day », par année */
+export function eventsOnDay(events, day = new Date()) {
+  const md = `-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
+  return events.filter((e) => !e.approx && /^\d{4}-\d\d-\d\d$/.test(e.date || '') && e.date.endsWith(md)).sort((a, b) => a.date.localeCompare(b.date))
+}

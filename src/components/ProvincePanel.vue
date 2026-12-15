@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, onMounted } from 'vue'
+import PopulationTable from './PopulationTable.vue'
 
 const props = defineProps({
   province: { type: Object, required: true }, // { id, nom, couleur, chefLieu, description }
@@ -9,9 +10,15 @@ const props = defineProps({
 })
 const emit = defineEmits(['close', 'select-commune'])
 
+// La commune de Poya est partagée entre deux provinces : les chiffres sont ceux de l'ISEE, pas la somme des communes.
+const POYA = computed(() =>
+  props.province.id === 'iles' ? '' : 'La commune de Poya est partagée entre la province Nord et la province Sud : chacune compte les habitants de sa partie.',
+)
 // Logo officiel de chaque province (public/images)
 const LOGOS = { nord: 'Logo-Province-Nord.jpg', sud: 'logo_p_Sud.jpg', iles: 'logo_p_iles.webp' }
 const logo = computed(() => LOGOS[props.province.id] && import.meta.env.BASE_URL + 'images/' + LOGOS[props.province.id])
+
+const population = computed(() => props.province.populations?.at(-1) || null)
 
 const closeBtn = ref(null)
 onMounted(() => closeBtn.value?.focus())
@@ -36,6 +43,7 @@ onMounted(() => closeBtn.value?.focus())
         <div><dt>Chef-lieu</dt><dd>{{ province.chefLieu }}</dd></div>
         <div><dt>Communes</dt><dd>{{ communes.length }}</dd></div>
         <div v-if="tribuCount"><dt>Tribus</dt><dd>{{ tribuCount }}</dd></div>
+        <div v-if="population"><dt>Population ({{ population.annee }})</dt><dd>{{ population.municipale.toLocaleString('fr-FR') }} habitants</dd></div>
       </dl>
 
       <section class="tribu-section">
@@ -47,6 +55,8 @@ onMounted(() => closeBtn.value?.focus())
           des membres siège au Congrès de la Nouvelle-Calédonie.
         </p>
       </section>
+
+      <PopulationTable :populations="province.populations || []" zone="province" :note="POYA" />
 
       <section v-if="aires.length" class="tribu-section">
         <h3>Aires coutumières</h3>

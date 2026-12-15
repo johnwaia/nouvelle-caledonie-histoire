@@ -270,6 +270,23 @@ CREATE TABLE groupe_entreprises (
   PRIMARY KEY (groupe_id, position)
 ) STRICT;
 
+-- Population des communes et des provinces aux recensements ISEE de 1996, 2004, 2009, 2014, 2019 et 2025
+-- (populations légales, population de référence en 2025) : fiches commune et province, scripts/import-populations.mjs
+CREATE TABLE commune_populations (
+  commune_id TEXT NOT NULL REFERENCES communes(id),
+  annee      INTEGER NOT NULL,
+  municipale INTEGER NOT NULL, -- personnes qui ont leur résidence habituelle dans la commune
+  totale     INTEGER NOT NULL, -- avec doubles comptes : municipale + population comptée à part (rattachement à une tribu, internes…)
+  PRIMARY KEY (commune_id, annee)
+) STRICT;
+CREATE TABLE province_populations (
+  province_id TEXT NOT NULL REFERENCES provinces(id),
+  annee       INTEGER NOT NULL,
+  municipale  INTEGER NOT NULL,
+  totale      INTEGER NOT NULL, -- Poya est partagée entre Nord et Sud : chiffres de l'ISEE, pas la somme des communes
+  PRIMARY KEY (province_id, annee)
+) STRICT;
+
 -- Population aux recensements : coloniaux (1887-1951, Malignac 1957) puis INSEE-ISEE (depuis 1956) ; panneau « Population » de la carte
 CREATE TABLE recensements (
   annee      INTEGER PRIMARY KEY,

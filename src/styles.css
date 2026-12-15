@@ -1117,3 +1117,32 @@ a[target='_blank']::after { content: '\2197'; content: '\2197' / ''; display: in
 @media (max-width: 760px) {
   .fonctions { top: 125px; max-height: calc(100% - 180px); }
 }
+
+/* Population d'une commune ou d'une province (fiches) : chiffres ISEE de 1996 à 2025 */
+.pop-lead { margin: 0 0 0.5rem; }
+.pop-lead strong { color: var(--primary); font-variant-numeric: tabular-nums; }
+.pop-lead .pop-down { color: #8a2b1a; }
+.pop-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.pop-table caption { text-align: left; font-size: 0.75rem; color: var(--muted); padding-bottom: 0.3rem; }
+.pop-table th, .pop-table td { padding: 0.28rem 0.4rem; border-bottom: 1px solid var(--line); text-align: right; vertical-align: bottom; }
+.pop-table thead th { font-size: 0.7rem; font-weight: 600; color: var(--muted); line-height: 1.2; }
+.pop-table th[scope='row'], .pop-table thead th:first-child { text-align: left; }
+.pop-table tbody th { font-weight: 700; }
+.pop-renvoi { font-weight: 400; }
+.pop-notes { margin: 0.45rem 0 0; font-size: 0.72rem; color: var(--muted); line-height: 1.4; }
+
+/* « Ce jour-là » : événements survenus le même jour, les années passées (bulle à la place de la légende) */
+.cejour-intro { margin: 0 0 0.5rem; color: var(--muted); }
+.cejour-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.7rem; }
+.cejour-list li { padding-left: 0.6rem; border-left: 3px solid var(--primary); }
+.cejour-date { margin: 0; }
+.cejour-date strong { color: var(--primary); font-size: 1rem; }
+.cejour-date span { color: var(--muted); }
+.cejour-list h3 { margin: 0.1rem 0 0.25rem; font-size: 0.88rem; line-height: 1.3; }
+.cejour-texte { margin: 0 0 0.35rem; }
+.cejour-open {
+  border: 1px solid var(--primary); border-radius: 999px; background: #fff; color: var(--primary);
+  padding: 0.2rem 0.7rem; font: inherit; font-weight: 600; cursor: pointer;
+}
+.cejour-open:hover { background: var(--primary); color: #fff; }
+.cejour-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

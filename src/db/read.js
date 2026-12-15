@@ -118,8 +118,15 @@ function readTribus(all) {
   )
 }
 
+// Population aux recensements ISEE de 1996 à 2025, par commune ou par province (tables absentes des anciennes bases).
+function populationsOf(all, table, key) {
+  if (!all(`SELECT 1 FROM sqlite_master WHERE name = '${table}'`).length) return () => []
+  return groupBy(all(`SELECT ${key}, annee, municipale, totale FROM ${table} ORDER BY ${key}, annee`), key)
+}
+
 function readCommunes(all) {
   const sources = groupBy(all('SELECT * FROM commune_sources ORDER BY commune_id, position'), 'commune_id')
+  const populations = populationsOf(all, 'commune_populations', 'commune_id')
   const rows = all(
     `SELECT communes.*, provinces.cle AS province, aires.nom AS aire, ${WITH_IMAGE} FROM communes
      JOIN provinces ON provinces.id = communes.province_id
@@ -140,6 +147,7 @@ function readCommunes(all) {
       wikipedia: r.wikipedia,
       image: imageOf(r),
       sources: sources(r.id),
+      populations: populations(r.id),
     }),
   )
 }
@@ -156,7 +164,7 @@ const readAires = (all) =>
     couleur: r.couleur,
     description: r.description,
   }))
-const readProvinces = (all) =>
+const readProvinces = (all, populations = populationsOf(all, 'province_populations', 'province_id')) =>
   collection(all('SELECT * FROM provinces ORDER BY position'), (r) => ({
     id: r.id,
     nom: r.nom,
@@ -164,6 +172,7 @@ const readProvinces = (all) =>
     couleur: r.couleur,
     chefLieu: r.chef_lieu,
     description: r.description,
+    populations: populations(r.id),
   }))
 
 // Personnages affichés à côté de la carte selon l'année (table absente des anciennes bases).

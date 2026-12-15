@@ -18,6 +18,7 @@ Toutes les informations et les images du site sont dans un seul fichier : **`dat
 | `event_videos` | vidéos d'un événement |
 | `event_chemins` | étapes d'un chemin tracé sur la carte (nom, lat, lon, dans l'ordre), ex. le chemin du pardon de juillet 2004 ; à remplir dans la base (le formulaire d'administration ne les modifie pas) |
 | `recensements` | population aux recensements (année, population totale, population kanak, note, source, lien) : recensements coloniaux arrondis de 1887 à 1951 (Malignac, ORSTOM 1957), puis INSEE-ISEE depuis 1956 ; panneau « Population » de la carte |
+| `commune_populations`, `province_populations` | population de chaque commune et de chaque province aux recensements ISEE de 1996, 2004, 2009, 2014, 2019 et 2025 (population municipale et population totale avec doubles comptes) ; fiches commune et province : `node scripts/import-populations.mjs` (chiffres du tableau ISEE « Populations aux différents recensements », mis à jour le 22/07/2025) |
 | `categories` | catégories (nom, couleur, ordre) |
 | `periods` | grandes périodes historiques |
 | `images` | toutes les images : identifiant, crédit, page d'origine |

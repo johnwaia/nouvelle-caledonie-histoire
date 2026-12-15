@@ -14,13 +14,14 @@ import PersonnageFigure from './components/PersonnageFigure.vue'
 import MapLegend from './components/MapLegend.vue'
 import FonctionsBar from './components/FonctionsBar.vue'
 import PopulationBar from './components/PopulationBar.vue'
+import CeJourPanel from './components/CeJourPanel.vue'
 import LieuPanel from './components/LieuPanel.vue'
 import AProposPanel from './components/AProposPanel.vue'
 import MapLayersMenu from './components/MapLayersMenu.vue'
 import { animationsOn, reducedBySystem } from './utils/motion.js'
 import { eventsOfVillage } from './utils/rattachement.js'
 import { loadDatabase } from './db/client'
-import { parseDate, toDecimal, formatEventDate, yearLabel } from './utils/dates'
+import { parseDate, toDecimal, formatEventDate, yearLabel, eventsOnDay } from './utils/dates'
 
 // Les images de la base sont publiées comme des fichiers du site (« images/evenements/… »).
 const resolveUrl = (u) => (/^https?:\/\//.test(u) ? u : import.meta.env.BASE_URL + u.replace(/^\//, ''))
@@ -35,14 +36,13 @@ const logos = ref([]) // logos illustrés déjà utilisés, proposés pour un no
 
 const selectedYear = ref(null)
 const caseIcon = import.meta.env.BASE_URL + 'images/case_kanak_icone.png'
-// Vidéo de fond de l'en-tête (Pexels, vidéo 6003441, licence libre, 6 Mo) : seulement sur grand écran, sans
+// Vidéo de fond de l'en-tête (Pexels, vidéo 6003441, licence libre, 6 Mo) : sur ordinateur comme sur mobile, sans
 // demande de moins d'animations, sans mode économie de données ni connexion lente. Elle n'est chargée
 // qu'une fois la carte affichée et le navigateur au repos ; en attendant (et sinon), l'en-tête montre une
 // image fixe extraite de la vidéo (images/entete-lagon.webp, CSS) sous le voile vert.
 const headerVideo = import.meta.env.BASE_URL + 'videos/entete-lagon.mp4'
 const showHeaderVideo =
   typeof window !== 'undefined' &&
-  !!window.matchMedia?.('(min-width: 761px)').matches &&
   !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches &&
   !navigator.connection?.saveData &&
   !/(^|-)[23]g$/.test(navigator.connection?.effectiveType || '')
@@ -367,7 +367,7 @@ function toggleLegend() {
   }
   showLegend.value = next
   if (next) {
-    showFonctions.value = showPopulation.value = false
+    showFonctions.value = showPopulation.value = showCeJour.value = false
     infoLayer.value = null
   }
 }
@@ -376,7 +376,7 @@ const showFonctions = ref(false)
 function toggleFonctions() {
   showFonctions.value = !showFonctions.value
   if (showFonctions.value) {
-    showLegend.value = showPopulation.value = false
+    showLegend.value = showPopulation.value = showCeJour.value = false
     infoLayer.value = null
   }
 }
@@ -385,9 +385,25 @@ const showPopulation = ref(false)
 function togglePopulation() {
   showPopulation.value = !showPopulation.value
   if (showPopulation.value) {
-    showLegend.value = showFonctions.value = false
+    showLegend.value = showFonctions.value = showCeJour.value = false
     infoLayer.value = null
   }
+}
+// « Ce jour-là » : événements survenus le même jour et le même mois qu'aujourd'hui, même place que la population.
+const showCeJour = ref(false)
+const ceJourEvents = computed(() => eventsOnDay(events.value)) // vide : pas de bouton
+function toggleCeJour() {
+  showCeJour.value = !showCeJour.value
+  if (showCeJour.value) {
+    showLegend.value = showFonctions.value = showPopulation.value = false
+    infoLayer.value = null
+  }
+}
+// La bulle se ferme en ouvrant la fiche : le focus reviendra sur le bouton « Ce jour-là » (RGAA 12.8).
+function openCeJour(id) {
+  document.querySelector('[data-cejour-toggle]')?.focus()
+  showCeJour.value = false
+  select(id)
 }
 // Villages, mines ou entreprises d'un groupe : un seul calque à la fois ; chaque point ouvre sa fiche.
 function toggleInfo(key) {
@@ -835,6 +851,20 @@ onBeforeUnmount(() => {
           <span class="long">Population</span>
           <span class="short">Population</span>
         </button>
+        <button
+          v-if="ceJourEvents.length"
+          class="tribus-toggle"
+          :class="{ on: showCeJour }"
+          :aria-pressed="showCeJour"
+          data-cejour-toggle
+          @click="toggleCeJour"
+        >
+          <svg class="fonction-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7 2v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2zM5 9h14v11H5zm2 2v4h4v-4z" />
+          </svg>
+          <span class="long">Ce jour-là</span>
+          <span class="short">Ce jour</span>
+        </button>
         <ProposeEventButton
           :categories="categories"
           :communes="communes"
@@ -928,6 +958,7 @@ onBeforeUnmount(() => {
       />
       <FonctionsBar v-if="showFonctions" :fonctions="fonctions" :year="selectedYear" @close="showFonctions = false" />
       <PopulationBar v-if="showPopulation" :recensements="recensements" :year="selectedYear" @close="showPopulation = false" />
+      <CeJourPanel v-if="showCeJour && ceJourEvents.length" :events="ceJourEvents" @close="showCeJour = false" @select="openCeJour" />
       <div class="app-notices">
         <output v-if="offline" class="queue-notice">
           <span class="notice-line">Site injoignable : voici la version enregistrée lors de votre dernière visite.</span>

@@ -212,6 +212,11 @@ main:focus { outline: none; }
    nommé « Menu » pour les lecteurs d'écran), sans JavaScript : élément details/summary, ouvert et fermé
    au clavier (Entrée, Espace) ; rubrique courante soulignée. */
 .brand-col { display: flex; align-items: center; gap: 0.7rem; }
+.pop-table { width: 100%; max-width: 40rem; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums; margin: 0.4rem 0 0.6rem; }
+.pop-table caption { text-align: left; font-size: 0.85rem; color: var(--muted); padding-bottom: 0.3rem; }
+.pop-table th, .pop-table td { padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--line); text-align: right; vertical-align: bottom; }
+.pop-table thead th { font-size: 0.78rem; font-weight: 600; color: var(--muted); line-height: 1.2; }
+.pop-table th[scope='row'], .pop-table thead th:first-child { text-align: left; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .site-menu { position: relative; flex: none; }
 .site-menu summary { display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; box-sizing: border-box; border: 1px solid rgba(255, 255, 255, 0.85); border-radius: 50%; background: rgba(0, 0, 0, 0.18); cursor: pointer; list-style: none; }
@@ -405,6 +410,26 @@ function figure(ctx, root, img, alt, first, className = '') {
 const section = (title, items, render, attrs = '') =>
   items?.length ? `      <h2>${title}</h2>\n      <ul${attrs}>${items.map(render).join('')}</ul>` : ''
 const sourceItem = (l, label) => (l.url ? `<li><a href="${esc(l.url)}" rel="noopener noreferrer">${esc(label)}</a></li>` : `<li>${esc(label)}</li>`)
+// Population aux recensements ISEE (1996-2025) d'une commune ou d'une province : chiffres, évolution, tableau.
+const nombre = (n) => n.toLocaleString('fr-FR')
+const ecart = (n) => `<span aria-hidden="true">${n > 0 ? '+' : n < 0 ? '−' : ''}${nombre(Math.abs(n))}</span><span class="sr-only">${n > 0 ? 'hausse de ' : n < 0 ? 'baisse de ' : 'stable, '}${nombre(Math.abs(n))}</span>`
+const populationMeta = (pops) => (pops?.length ? `<div><dt>Population (${pops.at(-1).annee})</dt><dd>${nombre(pops.at(-1).municipale)} habitants</dd></div>` : '')
+function populationHtml(pops, zone, note = '') {
+  if (!pops?.length) return ''
+  const first = pops[0], last = pops.at(-1), total = last.municipale - first.municipale
+  const pct = (total / first.municipale).toLocaleString('fr-FR', { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' }).replace('-', '−')
+  const rows = pops
+    .map((p, i) => `<tr><th scope="row">${p.annee}${p.annee === 2025 ? '<span aria-hidden="true">**</span>' : ''}</th><td>${nombre(p.municipale)}</td><td>${i ? ecart(p.municipale - pops[i - 1].municipale) : '<span aria-hidden="true">–</span><span class="sr-only">premier recensement du tableau</span>'}</td><td>${nombre(p.totale)}</td></tr>`)
+    .join('')
+  return `      <h2>Population</h2>
+        <p><strong>${nombre(last.municipale)}</strong> habitants en ${last.annee} ; de ${first.annee} à ${last.annee} : <strong>${ecart(total)} habitants</strong> (${pct}).</p>
+        <table class="pop-table">
+          <caption>Population de la ${zone} aux recensements de ${first.annee} à ${last.annee}</caption>
+          <thead><tr><th scope="col">Recensement</th><th scope="col">Population municipale</th><th scope="col">Évolution depuis le recensement précédent</th><th scope="col">Population totale<span aria-hidden="true">*</span></th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+        <p class="muted"><small>Population municipale : personnes qui ont leur résidence habituelle dans la ${zone}. <span aria-hidden="true">*</span> Population totale : population municipale et personnes « comptées à part » (personnes rattachées à une tribu de la ${zone} qui résident ailleurs, élèves internes, militaires…), qui sont aussi comptées dans leur commune de résidence. <span aria-hidden="true">**</span> 2025 : population de référence ; les années précédentes : populations légales.${note ? ' ' + esc(note) : ''} Source : <a href="https://www.isee.nc/population/recensement" rel="noopener noreferrer">ISEE, recensements de la population</a>.</small></p>`
+}
 const eventItem = (root, e) => `<li><a href="${root}${eventPath(e.id)}">${esc(e.title)}</a> <small class="muted">${esc(e.dateText)}</small></li>`
 
 // Texte des biographies : lignes « - … » en liste, **…** en gras (comme sur la carte).
@@ -766,10 +791,12 @@ function communePage(ctx, c) {
           <div><dt>Aire coutumière</dt><dd>${aire ? `<a href="${root}${airePath(aire)}">${esc(c.aire)}</a>` : esc(c.aire)}</dd></div>
           <div><dt>Tribus</dt><dd>${tribus.length}</dd></div>
           <div><dt>Événements</dt><dd>${events.length}</dd></div>
+          ${populationMeta(c.populations)}
         </dl>
 ${c.image ? figure(ctx, root, c.image, c.image.alt || c.nom, true) : ''}
         ${lines(c.resume).map((p) => `<p>${esc(p)}</p>`).join('\n        ')}
         <a class="cta" href="${root}#commune=${encodeURIComponent(c.id)}">Voir ${esc(c.nom)} sur la carte interactive</a>
+${populationHtml(c.populations, 'commune', c.id === 'poya' ? 'Poya est partagée entre la province Nord et la province Sud (décret du 26 avril 1989).' : '')}
 ${histoire ? `      <h2>Histoire</h2>\n        ${lines(histoire).map(historyLine).join('\n        ')}` : ''}
 ${section(`Événements ${esc(aCommune(c.nom))}`, events, (e) => eventItem(root, e))}
 ${section(`Les ${tribus.length} tribus ${esc(deCommune(c.nom))}`, tribus, tribuItem, ' class="columns"')}
@@ -1529,9 +1556,11 @@ function provincePage(ctx, p) {
           <div><dt>Communes</dt><dd>${communes.length}</dd></div>
           <div><dt>Tribus</dt><dd>${tribus.length}</dd></div>
           <div><dt>Événements</dt><dd>${events.length}</dd></div>
+          ${populationMeta(p.populations)}
         </dl>
         ${info.text ? `<p>${esc(info.text)}</p>` : ''}
         <p>Ses ${communes.length} communes : ${esc(listText(communes.map((c) => c.nom)))}. Elles comptent ${plural(tribus.length, 'tribu', 'tribus')}, dont ${plural(withHistory.length, 'a', 'ont')} une page racontant ${withHistory.length > 1 ? 'leur' : 'son'} histoire.</p>
+${populationHtml(p.populations, 'province', p.id === 'iles' ? '' : 'La commune de Poya est partagée entre la province Nord et la province Sud : chacune compte les habitants de sa partie.')}
         <h2>Contexte institutionnel</h2>
         <p>${esc(PROVINCE_COMMON)}</p>
         <p>Les communes de la province relèvent de plusieurs aires coutumières, indiquées ci-dessous avec le nombre de tribus et d'événements de chacune. Les tribus dont l'histoire est racontée ont leur propre page.</p>

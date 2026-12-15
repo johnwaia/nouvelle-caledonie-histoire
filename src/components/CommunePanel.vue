@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import PhotoFigure from './PhotoFigure.vue'
+import PopulationTable from './PopulationTable.vue'
 import ProposeButton from './ProposeButton.vue'
 import { communePath } from '../utils/pages.js'
 
@@ -25,6 +26,8 @@ const paragraphs = (text) =>
     .map((p) => ({ text: p, title: p.length < 70 && /^[^.]+\.$/.test(p) }))
 const histoire = computed(() => paragraphs(props.commune.histoireManuelle || props.commune.histoire))
 const resume = computed(() => paragraphs(props.commune.resume))
+const POYA = 'Poya est partagée entre la province Nord et la province Sud (décret du 26 avril 1989).'
+const population = computed(() => props.commune.populations?.at(-1) || null)
 </script>
 
 <template>
@@ -59,12 +62,15 @@ const resume = computed(() => paragraphs(props.commune.resume))
           </dd>
         </div>
         <div v-if="tribus.length"><dt>Tribus</dt><dd>{{ tribus.length }}</dd></div>
+        <div v-if="population"><dt>Population ({{ population.annee }})</dt><dd>{{ population.municipale.toLocaleString('fr-FR') }} habitants</dd></div>
       </dl>
 
       <section v-if="resume.length" class="tribu-section">
         <h3>Présentation</h3>
         <p v-for="(p, i) in resume" :key="i">{{ p.text }}</p>
       </section>
+
+      <PopulationTable :populations="commune.populations || []" zone="commune" :note="commune.id === 'poya' ? POYA : ''" />
 
       <section v-if="tribus.length" class="tribu-section">
         <h3>Tribus de la commune</h3>
