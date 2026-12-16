@@ -347,7 +347,7 @@ ${STYLE.trim()}</style>
             </ul>
           </details>
         </nav>
-        <a class="brand" href="${root}"><strong class="brand-nom">${SITE_NAME}<em class="brand-sens"> toujours vivant</em></strong><span>Une histoire en carte, des premiers peuplements à aujourd'hui</span></a>
+        <a class="brand" href="${root}"><strong class="brand-nom">${SITE_NAME}<em class="brand-sens"> toujours vivant</em></strong><span class="sr-only"> – </span><span>Une histoire en carte, des premiers peuplements à aujourd'hui</span></a>
       </div>
     </header>
 ${body.replace('<main>', '<main id="contenu" tabindex="-1">')}

@@ -806,6 +806,8 @@ onBeforeUnmount(() => {
           <span class="brand-nom" :class="{ show: brandTip }" @mouseenter="brandHover(true)" @mouseleave="brandHover(false)">
             <button type="button" class="brand-btn" aria-describedby="brand-sens" @focus="brandFocus(true)" @blur="brandFocus(false)" @click="brandClick" @keydown.esc="brandEscape">CI ROIKO</button><em id="brand-sens" class="brand-sens" role="tooltip"> toujours vivant</em>
           </span>
+          <!-- Séparateur lu par les moteurs de recherche et les lecteurs d'écran (sinon « vivantCarte ») -->
+          <span class="visually-hidden"> – </span>
           <span class="brand-titre">Carte interactive de l'histoire de la Nouvelle-Calédonie – Kanaky</span>
         </h1>
       </div>
