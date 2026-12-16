@@ -170,6 +170,8 @@ export const saveCommune = dated('communes', (db, c) => {
     resume: c.resume,
     histoire: c.histoire,
     histoire_manuelle: c.histoireManuelle,
+    nom_kanak: c.nomKanak,
+    nom_kanak_source: c.nomKanakSource,
     wikipedia: c.wikipedia,
     image_id: useImage(db, c.image),
     image_alt: c.image?.alt,

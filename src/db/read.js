@@ -144,6 +144,8 @@ function readCommunes(all) {
       resume: r.resume,
       histoire: r.histoire,
       histoireManuelle: r.histoire_manuelle,
+      nomKanak: r.nom_kanak,
+      nomKanakSource: r.nom_kanak_source,
       wikipedia: r.wikipedia,
       image: imageOf(r),
       sources: sources(r.id),

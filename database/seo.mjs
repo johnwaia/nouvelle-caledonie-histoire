@@ -740,6 +740,12 @@ ${blocks.join('\n')}
 // Ligne courte terminée par un point (« Époque précoloniale. ») : intertitre, comme sur la carte.
 const historyLine = (p) => (p.length < 70 && /^[^.]+\.$/.test(p) ? `<h3>${esc(p.slice(0, -1))}</h3>` : `<p>${esc(p)}</p>`)
 
+// Nom kanak d'une commune : source (« libellé|adresse ») et mention dans les listes
+const nomKanakSourceOf = (c) => {
+  const [label, url] = c.nomKanakSource.split('|')
+  return { label: `Nom kanak (${c.nomKanak}) : ${label}`, url }
+}
+const kanakOf = (c) => (c.nomKanak ? ` <span class="muted">(${esc(c.nomKanak)})</span>` : '')
 function communePage(ctx, c) {
   const { siteUrl } = ctx
   const path = communePath(c.id)
@@ -777,6 +783,7 @@ function communePage(ctx, c) {
       '@id': siteUrl + path + '#lieu',
       name: c.nom,
       description,
+      ...(c.nomKanak && { alternateName: c.nomKanak }),
       ...(c.coords && { geo: geoLd(c.coords) }),
       ...(c.image && { image: absolute(siteUrl, c.image.url) }),
       ...(c.wikipedia && { sameAs: c.wikipedia }),
@@ -797,6 +804,7 @@ function communePage(ctx, c) {
       <article>
         <h1>Histoire ${esc(deCommune(c.nom))}</h1>
         <dl class="meta">
+          ${c.nomKanak ? `<div><dt>Nom kanak</dt><dd>${esc(c.nomKanak)}</dd></div>` : ''}
           <div><dt>Province</dt><dd>${province ? `<a href="${root}${provincePath(province)}">${esc(province.nom)}</a>` : esc(provinceName(c.province))}</dd></div>
           <div><dt>Aire coutumière</dt><dd>${aire ? `<a href="${root}${airePath(aire)}">${esc(c.aire)}</a>` : esc(c.aire)}</dd></div>
           <div><dt>Tribus</dt><dd>${tribus.length}</dd></div>
@@ -810,7 +818,7 @@ ${populationHtml(c.populations, 'commune', c.id === 'poya' ? 'Poya est partagée
 ${histoire ? `      <h2>Histoire</h2>\n        ${lines(histoire).map(historyLine).join('\n        ')}` : ''}
 ${section(`Événements ${esc(aCommune(c.nom))}`, events, (e) => eventItem(root, e))}
 ${section(`Les ${tribus.length} tribus ${esc(deCommune(c.nom))}`, tribus, tribuItem, ' class="columns"')}
-${section('Sources et pour aller plus loin', [...(c.wikipedia ? [{ label: `${c.nom} sur Wikipédia`, url: c.wikipedia }] : []), ...(c.sources || [])], (s) => sourceItem(s, s.label))}
+${section('Sources et pour aller plus loin', [...(c.wikipedia ? [{ label: `${c.nom} sur Wikipédia`, url: c.wikipedia }] : []), ...(c.nomKanakSource ? [nomKanakSourceOf(c)] : []), ...(c.sources || [])], (s) => sourceItem(s, s.label))}
         ${c.wikipedia ? `<p class="muted"><small>Présentation et histoire extraites de l'article Wikipédia, sous licence <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" rel="noopener noreferrer license">CC BY-SA 4.0</a>.</small></p>` : ''}
       </article>
     </main>`
@@ -862,7 +870,7 @@ function communesIndexPage(ctx) {
         <ul class="years">${list
           .map(
             (c) =>
-              `<li><a href="${encodeURIComponent(c.id)}/">${esc(c.nom)}</a> <small>aire ${esc(c.aire)} · ${ctx.tribusOf(c.id).length} tribus · ${ctx.eventsOf(c.id).length} événements</small></li>`,
+              `<li><a href="${encodeURIComponent(c.id)}/">${esc(c.nom)}</a>${kanakOf(c)} <small>aire ${esc(c.aire)} · ${ctx.tribusOf(c.id).length} tribus · ${ctx.eventsOf(c.id).length} événements</small></li>`,
           )
           .join('')}</ul>
       </section>`,
@@ -1173,7 +1181,7 @@ function communesOfEvents(ctx, events) {
   }
   return [...count].sort(([a, n], [b, m]) => m - n || byName(a.nom, b.nom))
 }
-const communeCountItem = (root, [c, n]) => `<li><a href="${root}${communePath(c.id)}">${esc(c.nom)}</a> <small class="muted">${plural(n, 'événement', 'événements')}</small></li>`
+const communeCountItem = (root, [c, n]) => `<li><a href="${root}${communePath(c.id)}">${esc(c.nom)}</a>${kanakOf(c)} <small class="muted">${plural(n, 'événement', 'événements')}</small></li>`
 const tribuLinkItem = (ctx, root) => (t) => `<li><a href="${root}${tribuPath(t)}">${esc(ctx.tribuLabel(t))}</a> <small class="muted">${esc(t.commune)}</small></li>`
 
 /* Périodes */
@@ -1436,7 +1444,7 @@ function airePage(ctx, a) {
   const tribuBlocks = [...byCommune]
     .map(([commune, list]) => `        <h3>${esc(commune)} <small class="muted">(${plural(list.length, 'tribu', 'tribus')})</small></h3>\n        <ul class="columns">${list.map(tribuItem).join('')}</ul>`)
     .join('\n')
-  const communeItem = (c) => `<li><a href="${root}${communePath(c.id)}">${esc(c.nom)}</a> <small class="muted">${plural(ctx.eventsOf(c.id).length, 'événement', 'événements')}</small></li>`
+  const communeItem = (c) => `<li><a href="${root}${communePath(c.id)}">${esc(c.nom)}</a>${kanakOf(c)} <small class="muted">${plural(ctx.eventsOf(c.id).length, 'événement', 'événements')}</small></li>`
   const body = `    <main>
       ${breadcrumbHtml(root, crumbs)}
       <article>
@@ -1554,7 +1562,7 @@ function provincePage(ctx, p) {
   const communeItem = (c) => {
     const aire = ctx.aireByName.get(c.aire)
     const aireLink = aire ? `<a href="${root}${airePath(aire)}">aire ${esc(c.aire)}</a>` : `aire ${esc(c.aire)}`
-    return `<li><a href="${root}${communePath(c.id)}">${esc(c.nom)}</a> <small class="muted">${aireLink} · ${plural(ctx.tribusOf(c.id).length, 'tribu', 'tribus')} · ${plural(ctx.eventsOf(c.id).length, 'événement', 'événements')}</small></li>`
+    return `<li><a href="${root}${communePath(c.id)}">${esc(c.nom)}</a>${kanakOf(c)} <small class="muted">${aireLink} · ${plural(ctx.tribusOf(c.id).length, 'tribu', 'tribus')} · ${plural(ctx.eventsOf(c.id).length, 'événement', 'événements')}</small></li>`
   }
   const withHistory = tribus.filter(tribuHasPage).sort((a, b) => byName(a.nom, b.nom))
   const body = `    <main>

@@ -119,6 +119,8 @@ CREATE TABLE communes (
   resume            TEXT,
   histoire          TEXT,
   histoire_manuelle TEXT, -- remplace « histoire » si elle est remplie
+  nom_kanak         TEXT, -- nom de la commune en langue kanak (scripts/noms-kanak.mjs)
+  nom_kanak_source  TEXT, -- source de ce nom : « libellé|adresse »
   wikipedia         TEXT,
   image_id          TEXT REFERENCES images(id),
   image_alt         TEXT,

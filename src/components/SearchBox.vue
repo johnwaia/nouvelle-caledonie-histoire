@@ -34,7 +34,7 @@ const items = computed(() => {
   if (mode.value === 'tribu')
     return props.tribus.map((t) => ({ id: t.id, label: t.nom, sub: [t.nomLocal, t.commune].filter(Boolean).join(' · '), keys: norm(`${t.nom} ${t.nomLocal || ''}`) }))
   if (mode.value === 'commune')
-    return props.communes.map((c) => ({ id: c.id, label: c.nom, sub: `Province ${c.province === 'Îles Loyauté' ? 'des îles Loyauté' : c.province}`, keys: norm(c.nom) }))
+    return props.communes.map((c) => ({ id: c.id, label: c.nom, sub: [c.nomKanak, `Province ${c.province === 'Îles Loyauté' ? 'des îles Loyauté' : c.province}`].filter(Boolean).join(' · '), keys: norm(`${c.nom} ${c.nomKanak || ''}`) }))
   // Événements : titre, lieu ou année ; résultats dans l'ordre chronologique.
   return props.events.map((e, i) => ({ id: e.id, label: e.title, sub: `${e.dateText} · ${e.place}`, keys: norm(`${e.title} ${e.place} ${e.year}`), order: i }))
 })

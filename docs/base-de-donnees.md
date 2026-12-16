@@ -24,7 +24,7 @@ Toutes les informations et les images du site sont dans un seul fichier : **`dat
 | `images` | toutes les images : identifiant, crédit, page d'origine |
 | `image_data` | contenu des images stockées dans la base |
 | `tribus`, `tribu_evenements`, `tribu_sources` | tribus, leurs événements marquants et leurs sources. Les événements de la frise qui concernent une tribu (lieu, titre ou texte qui la nomment dans sa commune, ou « tribu de X » ailleurs) s'ajoutent tout seuls à son histoire, sans être recopiés ici : `src/utils/rattachement.js` |
-| `communes`, `commune_sources` | communes et leurs sources |
+| `communes`, `commune_sources` | communes et leurs sources ; nom kanak de la commune et sa source (`nom_kanak`, `nom_kanak_source` : J.-C. Gay, IRD 2014, Province Nord, DITTT), `node scripts/noms-kanak.mjs` |
 | `villages` | villes, villages et hameaux (calque « Villages et hameaux ») : couche « Localités et zones bâties » de la DITTT, `node scripts/import-villages.mjs` |
 | `aires`, `provinces` | zones de la carte (contour GeoJSON, couleur, description) |
 | `personnages` | personnages marquants : nom, biographie (complète sur sa page, `resume` facultatif plus court pour la carte), années (et mois) d'affichage, portrait, fiche liée, page Wikipédia (lien sur le nom) |

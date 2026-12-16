@@ -27,6 +27,12 @@ const paragraphs = (text) =>
 const histoire = computed(() => paragraphs(props.commune.histoireManuelle || props.commune.histoire))
 const resume = computed(() => paragraphs(props.commune.resume))
 const POYA = 'Poya est partagée entre la province Nord et la province Sud (décret du 26 avril 1989).'
+// Source du nom kanak : « libellé|adresse »
+const nomKanakSource = computed(() => {
+  if (!props.commune.nomKanakSource) return null
+  const [label, url] = props.commune.nomKanakSource.split('|')
+  return { label, url }
+})
 const population = computed(() => props.commune.populations?.at(-1) || null)
 </script>
 
@@ -43,6 +49,7 @@ const population = computed(() => props.commune.populations?.at(-1) || null)
         <div>
           <p class="tribu-kicker">Commune</p>
           <h2 id="commune-title">{{ commune.nom }}</h2>
+          <p v-if="commune.nomKanak" class="tribu-local"><span class="visually-hidden">Nom kanak : </span>{{ commune.nomKanak }}</p>
         </div>
       </header>
 
@@ -97,6 +104,11 @@ const population = computed(() => props.commune.populations?.at(-1) || null)
             <a :href="commune.wikipedia" target="_blank" rel="noopener noreferrer">{{ commune.nom }} (Wikipédia)<span class="visually-hidden"> (nouvel onglet)</span></a>
             — extraits sous licence
             <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0<span class="visually-hidden"> (nouvel onglet)</span></a>
+          </li>
+          <li v-if="nomKanakSource">
+            Nom kanak :
+            <a v-if="nomKanakSource.url" :href="nomKanakSource.url" target="_blank" rel="noopener noreferrer">{{ nomKanakSource.label }}<span class="visually-hidden"> (nouvel onglet)</span></a>
+            <template v-else>{{ nomKanakSource.label }}</template>
           </li>
           <li v-for="(s, i) in commune.sources || []" :key="i">
             <a v-if="s.url" :href="s.url" target="_blank" rel="noopener noreferrer">{{ s.label }}<span class="visually-hidden"> (nouvel onglet)</span></a>

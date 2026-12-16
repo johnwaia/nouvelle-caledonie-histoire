@@ -35,7 +35,7 @@ const hasInfos = computed(() => !!(props.tribu.origines || props.tribu.evenement
         <div>
           <p class="tribu-kicker">Tribu</p>
           <h2 id="tribu-title">{{ tribu.nom }}</h2>
-          <p v-if="tribu.nomLocal && tribu.nomLocal !== tribu.nom" class="tribu-local">{{ tribu.nomLocal }}</p>
+          <p v-if="tribu.nomLocal && tribu.nomLocal !== tribu.nom" class="tribu-local"><span class="visually-hidden">Nom en langue : </span>{{ tribu.nomLocal }}</p>
         </div>
       </header>
 
