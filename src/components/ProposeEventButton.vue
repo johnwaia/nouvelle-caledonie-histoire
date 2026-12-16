@@ -2,7 +2,8 @@
 import { nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import L from 'leaflet'
 import { placeField } from '../../admin/place.js'
-import { cleanProposal } from '../db/proposals'
+import { FILE_LIMITS, cleanProposal } from '../db/proposals'
+import { formatSize, readImage, readPdf } from '../utils/files'
 import { DEMANDES_URL as API, sendDemande } from '../utils/demandes'
 import { readDraft, removeDraft, writeDraft } from '../utils/storage'
 import { DATE_FORMAT, isWebLink, useFieldErrors } from '../utils/fieldErrors'
@@ -15,7 +16,6 @@ const props = defineProps({
   categories: { type: Object, required: true }, // { id: { label } }
   communes: { type: Array, required: true },
   tribus: { type: Array, required: true },
-  logos: { type: Array, required: true },
   disabled: { type: Boolean, default: false },
 })
 const LINK_LISTS = [
@@ -32,6 +32,12 @@ const restored = ref(false) // formulaire rempli avec un brouillon
 const error = ref('')
 const form = reactive({})
 const formEl = ref(null)
+// Fichiers joints : gardés à part (trop lourds pour le brouillon du navigateur)
+const imageFile = ref(null)
+const pdfs = ref([])
+const reading = ref(false)
+const imageInput = ref(null)
+const removeImageBtn = ref(null)
 const err = useFieldErrors()
 const REQUIRED = 'Ce champ est obligatoire.'
 const LINK = 'Le lien doit commencer par https:// (ou http://).'
@@ -51,7 +57,6 @@ function reset() {
       approx: false,
       auSud: false,
       description: '',
-      logo: '',
       image: { url: '', alt: '', credit: '', source: '' },
       sources: [emptyLink()],
       videos: [],
@@ -64,6 +69,49 @@ function reset() {
   sent.value = ''
   error.value = ''
   err.reset()
+  clearFiles()
+}
+function clearFiles() {
+  if (imageFile.value) URL.revokeObjectURL(imageFile.value.preview)
+  imageFile.value = null
+  pdfs.value = []
+}
+
+/* ---------- Fichiers joints ---------- */
+async function readFiles(field, label, work) {
+  delete err.errors[field]
+  reading.value = true
+  try {
+    await work()
+  } catch (e) {
+    err.add(field, label, e.message)
+  } finally {
+    reading.value = false
+  }
+}
+function pickImage(e) {
+  const file = e.target.files[0]
+  if (!file) return
+  return readFiles('image-file', 'Image', async () => {
+    imageFile.value = await readImage(file)
+    form.event.image.url = '' // le fichier remplace le lien
+    await nextTick()
+    removeImageBtn.value?.focus()
+  })
+}
+async function removeImage() {
+  URL.revokeObjectURL(imageFile.value.preview)
+  imageFile.value = null
+  await nextTick()
+  imageInput.value?.focus()
+}
+function pickPdfs(e) {
+  const files = [...e.target.files]
+  e.target.value = ''
+  return readFiles('pdf-files', 'Sources en PDF', async () => {
+    if (pdfs.value.length + files.length > FILE_LIMITS.pdfs) throw new Error(`${FILE_LIMITS.pdfs} fichiers PDF au maximum.`)
+    for (const file of files) pdfs.value.push(await readPdf(file))
+  })
 }
 function destroyPlace() {
   place?.destroy()
@@ -108,6 +156,7 @@ async function startOver() {
   removeDraft(DRAFT)
 }
 function close() {
+  clearFiles()
   destroyPlace()
   isOpen.value = false
 }
@@ -151,9 +200,12 @@ async function submit() {
       throw new Error(`Lieu : ${e.message}`, { cause: e })
     }
     const event = { ...form.event, ...lieu }
+    if (imageFile.value) event.image = { ...event.image, url: '', fichier: true }
+    const fichiers = [imageFile.value, ...pdfs.value].filter(Boolean).map(({ role, nom, mime, data }) => ({ role, nom, mime, data }))
     const result = await sendDemande(
       cleanProposal({ type: 'events', action: 'creation', event, comment: form.comment, author: form.author }),
       form.website,
+      fichiers,
     )
     destroyPlace()
     sent.value = result
@@ -234,18 +286,22 @@ async function submit() {
           <textarea v-model="form.event.description" data-field="description" v-bind="err.attrs('description')" name="description" rows="8" maxlength="8000" required></textarea>
         </label>
         <p v-if="err.errors.description" :id="err.msgId('description')" class="field-error">{{ err.errors.description }}</p>
-        <label>
-          Logo sur la carte
-          <select v-model="form.event.logo">
-            <option value="">Icône de la catégorie</option>
-            <option v-for="id in logos" :key="id" :value="id">{{ id.split('/').pop() }}</option>
-          </select>
-        </label>
-
         <fieldset>
           <legend>Image <small>(facultatif)</small></legend>
-          <label>Lien de l’image <input v-model="form.event.image.url" data-field="image-url" v-bind="err.attrs('image-url')" type="url" maxlength="1000" placeholder="https://…" /></label>
-          <p v-if="err.errors['image-url']" :id="err.msgId('image-url')" class="field-error">{{ err.errors['image-url'] }}</p>
+          <div v-if="imageFile" class="propose-image">
+            <img :src="imageFile.preview" alt="" />
+            <p>{{ imageFile.nom }} — {{ formatSize(imageFile.taille) }} après réduction</p>
+            <button ref="removeImageBtn" type="button" :aria-label="`Retirer l’image ${imageFile.nom}`" @click="removeImage">Retirer l’image</button>
+          </div>
+          <template v-else>
+            <label>
+              Envoyer une image <small>(JPEG, PNG ou WebP ; réduite automatiquement avant l’envoi)</small>
+              <input ref="imageInput" type="file" accept="image/jpeg,image/png,image/webp" v-bind="err.attrs('image-file')" @change="pickImage" />
+            </label>
+            <p v-if="err.errors['image-file']" :id="err.msgId('image-file')" class="field-error">{{ err.errors['image-file'] }}</p>
+            <label>Ou lien de l’image <input v-model="form.event.image.url" data-field="image-url" v-bind="err.attrs('image-url')" type="url" maxlength="1000" placeholder="https://…" /></label>
+            <p v-if="err.errors['image-url']" :id="err.msgId('image-url')" class="field-error">{{ err.errors['image-url'] }}</p>
+          </template>
           <label>Description de l’image <input v-model="form.event.image.alt" maxlength="400" /></label>
           <label>Crédit <input v-model="form.event.image.credit" maxlength="400" placeholder="auteur, licence" /></label>
           <label>Page d’origine <input v-model="form.event.image.source" data-field="image-source" v-bind="err.attrs('image-source')" type="url" maxlength="1000" placeholder="https://…" /></label>
@@ -263,6 +319,21 @@ async function submit() {
           <button v-if="form.event[key].length < 20" type="button" class="btn-add" @click="form.event[key].push(emptyLink())">Ajouter une ligne</button>
         </fieldset>
 
+        <fieldset>
+          <legend>Sources en PDF <small>(facultatif ; {{ FILE_LIMITS.pdfs }} fichiers de 1,5 Mo au maximum, lus par l’administration et non publiés)</small></legend>
+          <ul v-if="pdfs.length" class="propose-files">
+            <li v-for="(f, i) in pdfs" :key="i">
+              {{ f.nom }} <small>({{ formatSize(f.taille) }})</small>
+              <button type="button" :aria-label="`Retirer le fichier ${f.nom}`" @click="pdfs.splice(i, 1)">Retirer</button>
+            </li>
+          </ul>
+          <label v-if="pdfs.length < FILE_LIMITS.pdfs">
+            Ajouter un fichier PDF
+            <input type="file" accept="application/pdf,.pdf" multiple v-bind="err.attrs('pdf-files')" @change="pickPdfs" />
+          </label>
+          <p v-if="err.errors['pdf-files']" :id="err.msgId('pdf-files')" class="field-error">{{ err.errors['pdf-files'] }}</p>
+        </fieldset>
+
         <label>Message à l'administration <small>(facultatif)</small><textarea v-model="form.comment" rows="2" maxlength="2000"></textarea></label>
         <label>
           Votre nom ou contact <small>(facultatif, visible seulement par l'administration)</small>
@@ -275,10 +346,11 @@ async function submit() {
         </label>
 
         <p class="propose-note">Votre événement sera relu avant d'être publié.</p>
+        <p class="visually-hidden" role="status">{{ reading ? 'Préparation du fichier…' : '' }}</p>
         <p v-if="error" class="propose-error" role="alert">{{ error }}</p>
         <div class="propose-actions">
           <button type="button" @click="close">Annuler</button>
-          <button type="submit" class="propose-send" :disabled="sending">{{ sending ? 'Envoi…' : 'Envoyer la demande' }}</button>
+          <button type="submit" class="propose-send" :disabled="sending || reading">{{ sending ? 'Envoi…' : 'Envoyer la demande' }}</button>
         </div>
       </form>
     </dialog>

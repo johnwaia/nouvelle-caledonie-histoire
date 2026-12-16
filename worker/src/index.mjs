@@ -1,14 +1,15 @@
 /*
  * Réception des demandes de modification (Cloudflare Worker + base D1).
- *   POST   /demandes        visiteur : envoie une demande
- *   GET    /demandes        administration : liste
+ *   POST   /demandes        visiteur : envoie une demande (avec ses fichiers joints, en base64)
+ *   GET    /demandes        administration : liste (fichiers joints : nom, type et taille seulement)
+ *   GET    /demandes/<id>/fichiers/<n>  administration : un fichier joint { nom, mime, data (base64) }
  *   PATCH  /demandes/<id>   administration : { status }
  *   DELETE /demandes/<id>   administration : supprime
  * L'administration s'identifie avec un jeton GitHub, transmis à GitHub pour vérification et jamais conservé.
  */
-import { cleanProposal } from '../../src/db/proposals.js'
+import { cleanFiles, cleanProposal } from '../../src/db/proposals.js'
 
-const MAX_BODY = 60_000
+const MAX_BODY = 8_000_000 // texte de la demande et fichiers joints (base64)
 const MAX_PER_HOUR = 5 // par visiteur
 const MAX_PENDING = 1000
 const HOUR = 3_600_000
@@ -69,8 +70,10 @@ async function create(request, env) {
   const body = await readJson(request)
   if (body?.website) return { ok: true } // champ invisible, rempli seulement par les robots
   let proposal
+  let files
   try {
     proposal = cleanProposal(body)
+    files = cleanFiles(body.fichiers, proposal)
   } catch (e) {
     throw new HttpError(422, e.message)
   }
@@ -88,9 +91,12 @@ async function create(request, env) {
   const pending = await env.DB.prepare("SELECT count(*) AS n FROM demandes WHERE status = 'en_attente'").first('n')
   if (pending >= MAX_PENDING) throw new HttpError(503, 'Trop de demandes en attente : réessayez plus tard.')
 
-  await env.DB.prepare('INSERT OR IGNORE INTO demandes (id, created_at, type, target_name, payload, ip_hash) VALUES (?, ?, ?, ?, ?, ?)')
-    .bind(id, iso(now), proposal.type, proposal.targetName, JSON.stringify(proposal), ip)
-    .run()
+  const fichiers = files.map(({ role, nom, mime, bytes }) => ({ role, nom, mime, taille: bytes.length }))
+  await env.DB.batch([
+    env.DB.prepare('INSERT OR IGNORE INTO demandes (id, created_at, type, target_name, payload, ip_hash) VALUES (?, ?, ?, ?, ?, ?)')
+      .bind(id, iso(now), proposal.type, proposal.targetName, JSON.stringify({ ...proposal, fichiers }), ip),
+    ...files.map((file, n) => env.DB.prepare('INSERT OR IGNORE INTO fichiers (demande_id, n, data) VALUES (?, ?, ?)').bind(id, n, file.bytes.buffer)),
+  ])
   return { ok: true }
 }
 
@@ -108,16 +114,33 @@ async function setStatus(id, request, env) {
 }
 
 async function remove(id, env) {
-  const { meta } = await env.DB.prepare('DELETE FROM demandes WHERE id = ?').bind(id).run()
+  const [, { meta }] = await env.DB.batch([
+    env.DB.prepare('DELETE FROM fichiers WHERE demande_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM demandes WHERE id = ?').bind(id),
+  ])
   if (!meta.changes) throw new HttpError(404, 'Demande introuvable')
   return { ok: true }
 }
 
+async function file(id, n, env) {
+  const payload = await env.DB.prepare('SELECT payload FROM demandes WHERE id = ?').bind(id).first('payload')
+  const info = payload && JSON.parse(payload).fichiers?.[n]
+  const data = info && (await env.DB.prepare('SELECT data FROM fichiers WHERE demande_id = ? AND n = ?').bind(id, n).first('data'))
+  if (!data) throw new HttpError(404, 'Fichier introuvable')
+  let binary = ''
+  for (const byte of new Uint8Array(data)) binary += String.fromCharCode(byte)
+  return { nom: info.nom, mime: info.mime, data: btoa(binary) }
+}
+
 async function route(request, env) {
-  const [, resource, id] = new URL(request.url).pathname.split('/')
-  if (resource !== 'demandes') throw new HttpError(404, 'Adresse inconnue')
+  const [, resource, id, sub, n, ...rest] = new URL(request.url).pathname.split('/')
+  if (resource !== 'demandes' || rest.length) throw new HttpError(404, 'Adresse inconnue')
   if (request.method === 'POST' && !id) return create(request, env)
   await requireAdmin(request, env)
+  if (sub || n) {
+    if (request.method === 'GET' && sub === 'fichiers' && /^\d$/.test(n || '')) return file(id, Number(n), env)
+    throw new HttpError(404, 'Adresse inconnue')
+  }
   if (request.method === 'GET' && !id) return list(env)
   if (request.method === 'PATCH' && id) return setStatus(id, request, env)
   if (request.method === 'DELETE' && id) return remove(id, env)

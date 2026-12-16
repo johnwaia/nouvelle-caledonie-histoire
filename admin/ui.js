@@ -2,7 +2,7 @@
  * Interface d'administration, commune à la version locale (local.js) et à la version en ligne (online.js).
  * backend.call(method, path, body) exécute une action ; backend.imageUrl(id) donne l'adresse d'une image de la base ;
  * backend.onChange() (facultatif) est appelé après chaque modification enregistrée ;
- * backend.publish() (facultatif) publie le site ; backend.demandes : { list, setStatus, remove } ; backend.L : Leaflet.
+ * backend.publish() (facultatif) publie le site ; backend.demandes : { list, setStatus, remove, file } ; backend.L : Leaflet.
  */
 
 import { $, attempt, attemptWithProgress, el, norm, slug, toast } from './dom.js'
@@ -107,8 +107,9 @@ let type = 'events'
 let currentId = null
 let dirty = false
 
-// Un lien est affiché tel quel.
-const src = (id) => (/^https?:\/\//.test(id) ? id : backend.imageUrl(id))
+// Un lien est affiché tel quel. Image jointe à une demande, pas encore dans la base : son aperçu local.
+const previews = new Map()
+const src = (id) => previews.get(id) || (/^https?:\/\//.test(id) ? id : backend.imageUrl(id))
 
 async function call(method, path, body) {
   const data = await backend.call(method, path, body)
@@ -305,17 +306,20 @@ async function upload(file, folder, id) {
 
 /* ---------- Formulaire ---------- */
 const SAVED = () => (backend.publish ? 'Enregistré — cliquez sur « Publier » pour mettre le site à jour' : 'Enregistré')
-function renderForm(item) {
-  const t = TYPES[type]
-  const value = item || t.defaults || {}
+// demande : formulaire prérempli avec une demande (values), enregistré puis publié avec elle
+function renderForm(item, { values, demande } = {}) {
+  const kind = demande?.type || type
+  const t = TYPES[kind]
+  const value = values || item || t.defaults || {}
   const form = el('form')
-  form.append(el('h2', { textContent: item ? t.title(item) : 'Nouvel élément' }))
-  const idInput = el('input', { value: item?.id ?? '', disabled: !!item })
+  form.append(el('h2', { textContent: demande ? `Modifier avant de publier : ${demandeTitle(demande)}` : item ? t.title(item) : 'Nouvel élément' }))
+  if (demande) form.append(el('p', { className: 'hint', textContent: 'Le formulaire reprend la fiche telle qu’elle serait après la demande. Corrigez ce qui doit l’être, puis enregistrez : la demande sera publiée avec vos corrections.' }))
+  const idInput = el('input', { value: item?.id ?? value.id ?? '', disabled: !!item })
   form.append(labelled('Identifiant', item ? 'non modifiable' : 'a-z, 0-9 et tirets ; proposé automatiquement', idInput))
 
   const getters = {}
   t.fields.forEach(([key, label, o = {}], i) => {
-    const f = FIELDS[o.kind || 'input'](o.whole ? value : value[key], label, { ...o, isNew: !item })
+    const f = FIELDS[o.kind || 'input'](o.whole ? value : value[key], label, { ...o, isNew: !item && !values })
     if (o.half) f.node.classList.add('half')
     getters[key] = o.whole ? f.get : () => ({ [key]: f.get() })
     form.append(f.node)
@@ -328,12 +332,14 @@ function renderForm(item) {
   })
   idInput.addEventListener('input', () => (idInput.dataset.edited = '1'))
 
-  const actions = el('div', { className: 'actions' }, el('button', { className: 'primary', textContent: 'Enregistrer' }))
-  if (item && !t.fixed) actions.append(deleteButton(item.id, t.title(item)))
+  const actions = el('div', { className: 'actions' }, el('button', { className: 'primary', textContent: demande ? 'Enregistrer et publier la demande' : 'Enregistrer' }))
+  if (demande) actions.append(el('button', { type: 'button', textContent: 'Annuler', onclick: () => mayLeave() && ((dirty = false), renderDemande(demande)) }))
+  else if (item && !t.fixed) actions.append(deleteButton(item.id, t.title(item)))
   form.append(actions)
   form.addEventListener('input', () => (dirty = true))
   form.onsubmit = (e) => {
     e.preventDefault()
+    if (demande) return saveDemande(demande, () => Object.assign({ id: idInput.value.trim() }, ...Object.values(getters).map((get) => get())), !!item)
     attemptWithProgress('Enregistrement…', async () => {
       const data = Object.assign({ id: idInput.value.trim() }, ...Object.values(getters).map((get) => get()))
       const { warnings } = await call(item ? 'PUT' : 'POST', `${type}/${encodeURIComponent(data.id)}`, data)
@@ -415,14 +421,75 @@ function renderDemande(d) {
       categories: state.categories,
       duplicate: state.events.find((e) => norm(e.title) === norm(d.targetName)),
       onPublish: () => publishDemande(d),
+      onEdit: () => editDemande(d),
       onDelete: () => deleteDemande(d),
+      file: (n) => fileOf(d, n),
     }),
   )
 }
-function applyDemande(d) {
-  if (d.action !== 'creation') return call('PUT', `${d.type}/${encodeURIComponent(d.targetId)}`, applyProposal(targetOf(d), d))
+
+// Fichier joint à une demande (Blob), lu une seule fois
+const files = new Map()
+function fileOf(d, n) {
+  const key = `${d.id}/${n}`
+  if (!files.has(key)) {
+    const loading = backend.demandes.file(d.id, n).then(({ mime, data }) => new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type: mime }))
+    loading.catch(() => files.delete(key)) // nouvel essai possible
+    files.set(key, loading)
+  }
+  return files.get(key)
+}
+// Nouvel événement d'une demande ; une image jointe reçoit un nom libre dans la base : { event, image: { id, blob } }
+async function creationOf(d) {
   const event = createdEvent(d, state.events)
+  if (!event.image?.fichier) return { event }
+  const n = d.fichiers?.findIndex((f) => f.role === 'image') ?? -1
+  if (n < 0) throw new Error('Image jointe introuvable')
+  const blob = await fileOf(d, n)
+  const taken = new Set(state.images.map((i) => i.id))
+  let id = `images/evenements/${event.id}.jpg`
+  for (let i = 2; taken.has(id); i++) id = `images/evenements/${event.id}-${i}.jpg`
+  const { fichier, ...meta } = event.image
+  return { event: { ...event, image: { url: id, ...meta } }, image: { id, blob } }
+}
+const addImage = ({ id, blob }) => call('POST', `images/${encodeURIComponent(id)}`, blob)
+
+async function applyDemande(d) {
+  if (d.action !== 'creation') return call('PUT', `${d.type}/${encodeURIComponent(d.targetId)}`, applyProposal(targetOf(d), d))
+  const { event, image } = await creationOf(d)
+  if (image) await addImage(image)
   return call('POST', `events/${encodeURIComponent(event.id)}`, event)
+}
+// Formulaire habituel, prérempli avec la fiche telle qu'elle serait après la demande
+function editDemande(d) {
+  if (!mayLeave()) return
+  attemptWithProgress('Préparation du formulaire…', async () => {
+    if (d.action !== 'creation') {
+      dirty = false
+      return renderForm(targetOf(d), { values: applyProposal(targetOf(d), d), demande: d })
+    }
+    const { event, image } = await creationOf(d)
+    if (image) previews.set(image.id, URL.createObjectURL(image.blob))
+    dirty = false
+    renderForm(null, { values: event, demande: { ...d, image } })
+  })
+}
+// Enregistre la fiche corrigée, puis publie la demande
+function saveDemande(d, read, exists) {
+  if (!confirm('Enregistrer cette fiche et publier la demande ?')) return
+  attemptWithProgress('Enregistrement…', async () => {
+    const data = read()
+    if (!applied.has(d.id)) {
+      // Image jointe gardée dans le formulaire : elle est ajoutée à la base.
+      if (d.image && data.image?.url === d.image.id && !state.images.some((i) => i.id === d.image.id)) await addImage(d.image)
+      const { warnings } = await call(exists ? 'PUT' : 'POST', `${d.type}/${encodeURIComponent(data.id)}`, data)
+      if (warnings.length) toast(warnings.map((w) => `Attention : ${w}`).join('\n'))
+      applied.add(d.id)
+      dirty = false
+      await refresh()
+    }
+    return finishDemande(d)
+  })
 }
 function publishDemande(d) {
   const others = backend.pending?.() && !applied.has(d.id)
@@ -435,11 +502,14 @@ function publishDemande(d) {
       applied.add(d.id)
       await refresh()
     }
-    await backend.publish?.()
-    await backend.demandes.setStatus(d.id, 'publiee')
-    await showDemandes()
-    return backend.publish ? 'Demande publiée — le site sera à jour dans une à deux minutes' : 'Demande appliquée à la base — committez et poussez pour publier'
+    return finishDemande(d)
   })
+}
+async function finishDemande(d) {
+  await backend.publish?.()
+  await backend.demandes.setStatus(d.id, 'publiee')
+  await showDemandes()
+  return backend.publish ? 'Demande publiée — le site sera à jour dans une à deux minutes' : 'Demande appliquée à la base — committez et poussez pour publier'
 }
 function deleteDemande(d) {
   if (!confirm('Supprimer définitivement cette demande ?')) return

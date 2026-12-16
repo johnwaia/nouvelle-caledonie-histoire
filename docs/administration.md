@@ -65,6 +65,8 @@ L'onglet **« Demande de modifications »** liste les propositions envoyées dep
 - Chaque demande montre les **différences mot à mot** entre la fiche actuelle et la proposition.
 - Un avertissement apparaît si la fiche a changé depuis l'envoi de la demande.
 - **Publier** applique la demande à la fiche (ou crée le nouvel événement) ; la demande passe alors au statut « Publiée ».
+- **Modifier avant de publier** ouvre le formulaire habituel de la fiche, prérempli avec la fiche telle qu'elle serait après la demande : on corrige ce qui doit l'être (texte, date, lieu, image, sources…), puis **Enregistrer et publier la demande** enregistre la fiche corrigée et publie la demande. **Annuler** revient à la demande sans rien changer.
+- **Fichiers joints** (nouvel événement) : l'image proposée est affichée en aperçu ; elle est ajoutée à la base (`images/evenements/<identifiant>.jpg`) seulement à la publication, si elle est gardée. Les PDF de sources se téléchargent avec leur bouton ; ils servent à vérifier la proposition et ne sont pas publiés.
 - **Supprimer** l'efface.
 
 Les demandes sont gardées dans le service Cloudflare, pas dans la base du site. L'administration s'y identifie avec le jeton GitHub (en ligne) ou le compte `gh` (en local). En local, la commande `gh` n'est cherchée que dans son dossier d'installation standard (`C:\Program Files\GitHub CLI` sous Windows, `/usr/local/bin`, `/opt/homebrew/bin` ou `/usr/bin` ailleurs) ; si elle est installée ailleurs, définir la variable d'environnement `GITHUB_TOKEN`.

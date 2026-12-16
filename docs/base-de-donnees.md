@@ -50,16 +50,21 @@ Les événements d'une même date sont départagés par leur ordre d'enregistrem
 | Catégorie | Couleur |
 |---|---|
 | Peuplement & sociétés kanak | ocre |
-| Explorations & missions | bleu |
+| Explorations | bleu |
+| Religions & croyances | brun (logo bible sur la carte) |
 | Colonisation & bagne | violet |
+| Migrations & communautés | indigo |
 | Conflits & violences | rouge |
 | Politique & institutions | rose |
 | Économie & nickel | orange |
+| Transports & communications | gris |
+| Éducation & savoirs | vert foncé |
 | Culture & patrimoine | vert d'eau |
 | Environnement | vert |
+| Catastrophes naturelles | ardoise |
 | Santé | bleu ciel |
 
-Nom et couleur se modifient dans l'onglet « Catégories » de l'administration.
+Nom et couleur se modifient dans l'onglet « Catégories » de l'administration. L'icône de chaque catégorie est dessinée dans `src/utils/icons.js` : une nouvelle catégorie sans icône y reçoit un simple rond.
 
 ## Vérifier la base
 

@@ -32,7 +32,6 @@ const offline = ref(false) // copie enregistrée affichée : site injoignable
 const reload = () => location.reload()
 const categories = ref({})
 const events = ref([])
-const logos = ref([]) // logos illustrés déjà utilisés, proposés pour un nouvel événement
 
 const selectedYear = ref(null)
 const caseIcon = import.meta.env.BASE_URL + 'images/case_kanak_icone.png'
@@ -120,7 +119,6 @@ async function load() {
     const data = await loadDatabase()
     offline.value = data.offline
     categories.value = data.categories
-    logos.value = [...new Set(data.events.map((e) => e.logo).filter(Boolean))].sort((a, b) => a.localeCompare(b))
     events.value = data.events.map(normalize).filter(Boolean).sort((a, b) => a.t - b.t)
     tribus.value = data.tribus
     communes.value = data.communes.map((c) => (c.image ? { ...c, image: { ...c.image, url: resolveUrl(c.image.url) } } : c))
@@ -869,7 +867,6 @@ onBeforeUnmount(() => {
           :categories="categories"
           :communes="communes"
           :tribus="tribus"
-          :logos="logos"
           :disabled="loading || !!error"
         />
       </div>

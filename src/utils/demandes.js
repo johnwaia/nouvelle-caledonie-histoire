@@ -46,9 +46,11 @@ function update(change) {
 export const discard = (id) => update((list) => list.filter((d) => d.id !== id))
 
 // Renvoie 'sent', ou 'queued' si la demande est gardée pour plus tard.
-export async function sendDemande(proposal, website) {
+// fichiers : fichiers joints [{ role, nom, mime, data (base64) }]. Une demande gardée pour plus tard les garde
+// aussi, si le navigateur a la place ; sinon l'erreur est montrée au visiteur.
+export async function sendDemande(proposal, website, fichiers = []) {
   // L'identifiant évite un doublon si la demande est reçue mais que la réponse se perd.
-  const body = { ...proposal, id: crypto.randomUUID(), website }
+  const body = { ...proposal, id: crypto.randomUUID(), website, ...(fichiers.length && { fichiers }) }
   try {
     await post(body)
     return 'sent'

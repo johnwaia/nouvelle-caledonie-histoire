@@ -16,3 +16,27 @@ export function listItem(line) {
   if ((text[0] !== '-' && text[0] !== '•') || !/\s/.test(text[1] ?? '')) return null
   return text.slice(1).trimStart()
 }
+
+// Mise en forme légère d'un texte (événements, biographies) : lignes « - … » ou « • … » en liste,
+// **texte** en gras (noms de personnes). Renvoie des blocs { list, parts } ou { list, items }, où chaque
+// morceau de rang impair est en gras. Texte découpé, sans HTML : rien n'est interprété.
+const boldParts = (text) => text.split(/\*\*(.+?)\*\*/)
+export function richBlocks(text) {
+  const out = []
+  for (const line of String(text || '').split('\n')) {
+    const item = listItem(line)
+    if (item !== null) {
+      const last = out.at(-1)
+      if (last?.list) last.items.push(boldParts(item))
+      else out.push({ list: true, items: [boldParts(item)] })
+    } else if (line.trim()) out.push({ list: false, parts: boldParts(line.trim()) })
+  }
+  return out
+}
+// Même texte, brut : sans astérisques ni puces (résumés, recherche).
+export const plainText = (text) =>
+  String(text || '')
+    .replaceAll('**', '')
+    .split('\n')
+    .map((line) => listItem(line) ?? line)
+    .join('\n')

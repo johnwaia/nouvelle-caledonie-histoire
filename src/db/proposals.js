@@ -6,7 +6,8 @@
  *  - action « modification » : changes = nouvelles valeurs des champs, before = valeurs vues par le visiteur
  *    sourceEdits = [{ before, after }] : sources corrigées, ou supprimées si after est absent
  *  - action « creation » (événement seulement) : event = nouvelle fiche complète, sans identifiant ;
- *    targetId = identifiant souhaité, tiré du titre
+ *    targetId = identifiant souhaité, tiré du titre ; event.image.fichier = image envoyée avec la demande
+ *  - fichiers joints (création seulement, voir cleanFiles) : une image et des PDF de sources, gardés à part
  *  - action « ajout » : text = informations à ajouter (date facultative pour une tribu)
  */
 import { checkEvent } from './checks.js'
@@ -81,15 +82,22 @@ const isHttp = (url) => /^https?:\/\//.test(url)
 const isHttps = (url) => /^https:\/\//.test(url)
 const orUndefined = (v) => v || undefined
 
-// Image d'un nouvel événement : seulement un lien (un visiteur n'envoie pas de fichier).
+// Image d'un nouvel événement : un lien, ou un fichier envoyé avec la demande (fichier: true).
 function cleanImage(image) {
   const url = clean(image?.url, LIMITS.url)
-  if (!url) return undefined
+  const fichier = image?.fichier === true
+  if (!url && !fichier) return undefined
+  if (url && fichier) throw new Error("Image : donnez un lien ou un fichier, pas les deux.")
   const source = clean(image.source, LIMITS.url)
   // Image affichée dans la page : https obligatoire (sinon contenu non sécurisé, bloqué par le navigateur).
-  if (!isHttps(url)) throw new Error("Le lien de l'image doit commencer par https://")
+  if (url && !isHttps(url)) throw new Error("Le lien de l'image doit commencer par https://")
   if (source && !isHttp(source)) throw new Error("La page d'origine de l'image doit commencer par https://")
-  return { url, alt: orUndefined(clean(image.alt, LIMITS.label)), credit: orUndefined(clean(image.credit, LIMITS.label)), source: orUndefined(source) }
+  return {
+    ...(url ? { url } : { fichier }),
+    alt: orUndefined(clean(image.alt, LIMITS.label)),
+    credit: orUndefined(clean(image.credit, LIMITS.label)),
+    source: orUndefined(source),
+  }
 }
 const cleanLinks = (list, cleanLink) => (Array.isArray(list) ? list.slice(0, MAX_LINKS).map((link) => cleanLink(link)).filter(Boolean) : [])
 function cleanVideo(video) {
@@ -101,8 +109,6 @@ function cleanVideo(video) {
 }
 
 function cleanEvent(raw) {
-  const logo = clean(raw?.logo, LIMITS.name)
-  if (logo && !/^images\/logos\/[^/\\]+$/.test(logo)) throw new Error('Logo inconnu')
   const event = {
     title: clean(raw?.title, LIMITS.name),
     date: clean(raw?.date, LIMITS.date),
@@ -114,7 +120,6 @@ function cleanEvent(raw) {
     place: clean(raw?.place, LIMITS.name),
     coords: Array.isArray(raw?.coords) ? raw.coords : null,
     description: clean(raw?.description, LIMITS.field),
-    logo: orUndefined(logo),
     image: cleanImage(raw?.image),
     sources: cleanLinks(raw?.sources, cleanSource),
     videos: cleanLinks(raw?.videos, cleanVideo),
@@ -171,6 +176,52 @@ export function cleanProposal(raw) {
   const missing = names.find((f) => PROPOSAL_FIELDS[type][f].required && !p.changes[f])
   if (missing) throw new Error(`Le champ « ${PROPOSAL_FIELDS[type][missing].label} » ne peut pas être vide.`)
   return p
+}
+
+/* ---------- Fichiers joints ---------- */
+// Une image (réduite dans le navigateur avant l'envoi) et quelques PDF de sources, envoyés en base64.
+export const FILE_LIMITS = { image: 1_000_000, pdf: 1_500_000, pdfs: 3 }
+export const PDF_MIME = 'application/pdf'
+const SIGNATURES = {
+  'image/jpeg': (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+  'image/png': (b) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47,
+  'image/webp': (b) => String.fromCharCode(...b.subarray(0, 4)) === 'RIFF' && String.fromCharCode(...b.subarray(8, 12)) === 'WEBP',
+  [PDF_MIME]: (b) => String.fromCharCode(...b.subarray(0, 5)) === '%PDF-',
+}
+const fromBase64 = (data) => {
+  try {
+    return Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
+  } catch {
+    throw new Error('Fichier joint illisible.')
+  }
+}
+
+// Vérifie les fichiers joints d'une demande déjà vérifiée : [{ role, nom, mime, bytes }].
+// Le contenu est contrôlé (signature du format), pas seulement le type annoncé.
+export function cleanFiles(list, proposal) {
+  if (list === undefined || list === null) list = []
+  if (!Array.isArray(list)) throw new Error('Fichiers joints invalides.')
+  const wantsImage = proposal.event?.image?.fichier === true
+  if (list.length && proposal.action !== 'creation') throw new Error('Fichiers joints acceptés seulement pour un nouvel événement.')
+  const files = list.map((f) => {
+    const role = f?.role
+    const mime = String(f?.mime || '')
+    const bytes = fromBase64(String(f?.data || ''))
+    const nom = clean(f?.nom, LIMITS.label) || (role === 'image' ? 'image' : 'source.pdf')
+    if (role === 'image') {
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime)) throw new Error('Image : format JPEG, PNG ou WebP attendu.')
+      if (bytes.length > FILE_LIMITS.image) throw new Error('Image trop lourde.')
+    } else if (role === 'source') {
+      if (mime !== PDF_MIME) throw new Error('Sources : seuls les fichiers PDF sont acceptés.')
+      if (bytes.length > FILE_LIMITS.pdf) throw new Error(`« ${nom} » est trop lourd (1,5 Mo au maximum).`)
+    } else throw new Error('Fichier joint invalide.')
+    if (!bytes.length || !SIGNATURES[mime](bytes)) throw new Error(`« ${nom} » n’est pas un fichier ${role === 'image' ? 'image' : 'PDF'} valide.`)
+    return { role, nom, mime, bytes }
+  })
+  const images = files.filter((f) => f.role === 'image').length
+  if (images > 1 || images !== (wantsImage ? 1 : 0)) throw new Error('Image jointe manquante ou en trop.')
+  if (files.length - images > FILE_LIMITS.pdfs) throw new Error(`${FILE_LIMITS.pdfs} fichiers PDF au maximum.`)
+  return files
 }
 
 /* ---------- Application ---------- */
@@ -249,8 +300,7 @@ export function describeCreation({ event }, categories) {
     ['Lieu', event.place],
     ['Point sur la carte', event.coords ? event.coords.join(', ') : 'Aucun (hors de l’archipel)'],
     ['Description', event.description],
-    ['Logo sur la carte', event.logo?.split('/').pop()],
-    ['Image', event.image && [event.image.url, event.image.alt, event.image.credit, event.image.source].filter(Boolean).join('\n')],
+    ['Image', event.image && [event.image.url || (event.image.fichier && 'Fichier joint (voir ci-dessous)'), event.image.alt, event.image.credit, event.image.source].filter(Boolean).join('\n')],
     ['Sources', event.sources.map(sourceText).join('\n')],
     ['Vidéos', event.videos.map(sourceText).join('\n')],
   ]

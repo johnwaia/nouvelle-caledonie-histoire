@@ -30,6 +30,7 @@ attempt(() =>
       list: () => request('GET', 'demandes'),
       setStatus: (id, status) => request('PATCH', 'demandes/' + id, { status }),
       remove: (id) => request('DELETE', 'demandes/' + id),
+      file: (id, n) => request('GET', `demandes/${id}/fichiers/${n}`),
     },
   }),
 )

@@ -591,7 +591,7 @@ function eventPage(ctx, e, prev, next) {
   const root = '../../'
   const images = [e.image, ...(e.photos || [])].filter((i) => i?.url)
   const category = ctx.categories[e.category]?.label
-  const description = summary(e.description)
+  const description = summary(plain(e.description))
   const modified = ctx.dates.events.get(e.id)
   const crumbs = [['Accueil', ''], ['Chronologie', 'evenements/'], [e.title, path]]
   const near = related(ctx, e, new Set([e.id, prev?.id, next?.id]))
@@ -623,7 +623,7 @@ function eventPage(ctx, e, prev, next) {
           ${where.join('\n          ')}
         </dl>
 ${images.map((img, i) => figure(ctx, root, img, img.alt || e.title, i === 0)).join('\n')}
-        ${paragraphs(e.description).map(paragraphHtml).join('\n        ')}
+        ${richText(e.description)}
         <a class="cta" href="${root}#evenement=${encodeURIComponent(e.id)}">Voir « ${esc(e.title)} » sur la carte interactive</a>
 ${section(peopleTitle, people, personItem)}
 ${section('Vidéos', e.videos, (v) => sourceItem(v, v.label || v.url))}
@@ -738,7 +738,9 @@ ${blocks.join('\n')}
 
 /* ---------- Communes ---------- */
 // Ligne courte terminée par un point (« Époque précoloniale. ») : intertitre, comme sur la carte.
-const historyLine = (p) => (p.length < 70 && /^[^.]+\.$/.test(p) ? `<h3>${esc(p.slice(0, -1))}</h3>` : `<p>${esc(p)}</p>`)
+// Noms de personnes **en gras** dans les textes des fiches
+const boldHtml = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+const historyLine = (p) => (p.length < 70 && /^[^.]+\.$/.test(p) ? `<h3>${esc(p.slice(0, -1))}</h3>` : `<p>${boldHtml(p)}</p>`)
 
 // Nom kanak d'une commune : source (« libellé|adresse ») et mention dans les listes
 const nomKanakSourceOf = (c) => {
@@ -812,7 +814,7 @@ function communePage(ctx, c) {
           ${populationMeta(c.populations)}
         </dl>
 ${c.image ? figure(ctx, root, c.image, c.image.alt || c.nom, true) : ''}
-        ${lines(c.resume).map((p) => `<p>${esc(p)}</p>`).join('\n        ')}
+        ${lines(c.resume).map((p) => `<p>${boldHtml(p)}</p>`).join('\n        ')}
         <a class="cta" href="${root}#commune=${encodeURIComponent(c.id)}">Voir ${esc(c.nom)} sur la carte interactive</a>
 ${populationHtml(c.populations, 'commune', c.id === 'poya' ? 'Poya est partagée entre la province Nord et la province Sud (décret du 26 avril 1989).' : '')}
 ${histoire ? `      <h2>Histoire</h2>\n        ${lines(histoire).map(historyLine).join('\n        ')}` : ''}
@@ -913,7 +915,7 @@ function tribuPage(ctx, t) {
   const manual = t.evenements?.length ? [`${head} : ${plural(t.evenements.length, 'événement marquant', 'événements marquants')}, de ${t.evenements[0].date} à ${t.evenements.at(-1).date}.`] : []
   const description =
     [...eventsText, ...manual].find((d) => d.length <= 160) ||
-    summary(t.origines ? `${head}. ${t.origines}` : `${head}, Nouvelle-Calédonie – Kanaky.`, 160)
+    summary(t.origines ? `${head}. ${plain(t.origines)}` : `${head}, Nouvelle-Calédonie – Kanaky.`, 160)
   const ld = graph(
     ctx,
     {
@@ -949,8 +951,8 @@ function tribuPage(ctx, t) {
           <div><dt>Aire coutumière</dt><dd>${ctx.aireByName.has(t.aire) ? `<a href="${root}${airePath(ctx.aireByName.get(t.aire))}">${esc(t.aire)}</a>` : esc(t.aire)}</dd></div>
           ${t.ile ? `<div><dt>Île</dt><dd>${esc(t.ile)}</dd></div>` : ''}
         </dl>
-${t.origines ? `      <h2>Origines</h2>\n        ${lines(t.origines).map((p) => `<p>${esc(p)}</p>`).join('\n        ')}` : ''}
-${section('Événements marquants', t.evenements, (x) => `<li><strong>${esc(x.date)}</strong> : ${esc(x.texte)}</li>`)}
+${t.origines ? `      <h2>Origines</h2>\n        ${lines(t.origines).map((p) => `<p>${boldHtml(p)}</p>`).join('\n        ')}` : ''}
+${section('Événements marquants', t.evenements, (x) => `<li><strong>${esc(x.date)}</strong> : ${boldHtml(x.texte)}</li>`)}
         <a class="cta" href="${root}#tribu=${encodeURIComponent(t.id)}">Voir la tribu de ${esc(t.nom)} sur la carte interactive</a>
 ${section(`Histoire de la tribu de ${esc(t.nom)}`, events, (e) => eventItem(root, e))}
 ${section('Sources', t.sources, (s) => sourceItem(s, s.label))}

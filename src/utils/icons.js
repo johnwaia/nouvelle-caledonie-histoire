@@ -20,6 +20,16 @@ export const CATEGORY_SHAPES = {
   environnement: [['path', { d: 'M5 19c0-9 6-14 15-14 0 9-5 15-14 15' }], ['path', { d: 'M5 19l8-8' }]],
   // Croix de santé
   sante: [['path', { d: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z' }]],
+  // Livre ouvert
+  religion: [['path', { d: 'M3 5c3-1.5 6-1.5 9 1 3-2.5 6-2.5 9-1v14c-3-1.5-6-1.5-9 1-3-2.5-6-2.5-9-1z' }], ['path', { d: 'M12 6v14' }]],
+  // Flèches aller et retour
+  migrations: [['path', { d: 'M4 8h15' }], ['path', { d: 'M15 4l4 4-4 4' }], ['path', { d: 'M20 16H5' }], ['path', { d: 'M9 12l-4 4 4 4' }]],
+  // Antenne qui émet
+  communications: [['circle', { cx: 12, cy: 9, r: 2 }], ['path', { d: 'M12 11v10' }], ['path', { d: 'M8 21h8' }], ['path', { d: 'M8 5a6 6 0 0 0 0 8' }], ['path', { d: 'M16 5a6 6 0 0 1 0 8' }]],
+  // Toque de diplômé
+  education: [['path', { d: 'M2 9l10-5 10 5-10 5z' }], ['path', { d: 'M6 11v5c3 2.5 9 2.5 12 0v-5' }], ['path', { d: 'M22 9v6' }]],
+  // Vague
+  catastrophe: [['path', { d: 'M3 14c0-6 4-10 10-10 3 0 6 2 6 5-2-1.5-5-1-5 2' }], ['path', { d: 'M2 18c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2' }]],
 }
 const DEFAULT_SHAPES = [['circle', { cx: 12, cy: 12, r: 4 }]]
 

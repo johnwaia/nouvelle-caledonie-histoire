@@ -246,6 +246,7 @@ $('login').onsubmit = (e) => {
           list: () => demandes('GET', ''),
           setStatus: (id, status) => demandes('PATCH', `/${id}`, { status }),
           remove: (id) => demandes('DELETE', `/${id}`),
+          file: (id, n) => demandes('GET', `/${id}/fichiers/${n}`),
         },
         pending: () => changes > 0,
         onChange() {

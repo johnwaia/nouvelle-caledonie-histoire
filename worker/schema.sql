@@ -9,3 +9,11 @@ CREATE TABLE IF NOT EXISTS demandes (
   ip_hash     TEXT           -- limite d'envois ; effacé après 24 h
 );
 CREATE INDEX IF NOT EXISTS demandes_date ON demandes(created_at);
+
+-- Fichiers joints à une demande (image de l'événement, PDF de sources) ; détail dans demandes.payload.fichiers[n]
+CREATE TABLE IF NOT EXISTS fichiers (
+  demande_id TEXT NOT NULL,
+  n          INTEGER NOT NULL,
+  data       BLOB NOT NULL,
+  PRIMARY KEY (demande_id, n)
+);

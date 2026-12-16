@@ -83,3 +83,6 @@ legend { padding: 0 0.4rem; font-weight: 600; }
 .badge.edit { background: #fdeec8; color: #7c4a03; }
 .warning { color: #991b1b; font-weight: 600; }
 .badge.remove { background: #fbdada; color: #991b1b; }
+.demande .files { margin: 0.3rem 0; padding-left: 1.2rem; display: grid; gap: 0.6rem; }
+.demande .files li { overflow-wrap: anywhere; }
+.demande .files .preview { display: block; margin-top: 0.4rem; width: 240px; height: 170px; }

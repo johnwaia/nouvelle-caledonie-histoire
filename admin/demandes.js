@@ -80,13 +80,48 @@ function demandeRows(d, item, categories) {
   return describeProposal(seen, d)
 }
 
+/* ---------- Fichiers joints ---------- */
+const size = (bytes) => (bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} ko` : `${(bytes / 1_000_000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Mo`)
+// file(n) : promesse du fichier n (Blob), lu auprès du service seulement quand on le demande
+function filesNode(d, file) {
+  if (!d.fichiers?.length) return null
+  const items = d.fichiers.map((f, n) => {
+    const status = el('span', { className: 'hint', role: 'status' })
+    const download = el('button', { type: 'button', textContent: `Télécharger « ${f.nom} »` })
+    download.onclick = async () => {
+      status.textContent = 'Téléchargement…'
+      try {
+        const url = URL.createObjectURL(await file(n))
+        const a = el('a', { href: url, download: f.nom })
+        document.body.append(a)
+        a.click()
+        a.remove()
+        setTimeout(() => URL.revokeObjectURL(url), 60_000)
+        status.textContent = ''
+      } catch (e) {
+        status.textContent = `Échec : ${e.message}`
+      }
+    }
+    const li = el('li', {}, el('strong', { textContent: f.role === 'image' ? 'Image de l’événement' : 'Source (PDF)' }), ` — ${f.nom} (${size(f.taille)}) `, download, ' ', status)
+    if (f.role === 'image') {
+      const img = el('img', { className: 'preview', alt: d.event?.image?.alt ? `Image proposée : ${d.event.image.alt}` : 'Image proposée' })
+      file(n).then((blob) => (img.src = URL.createObjectURL(blob)), (e) => (status.textContent = `Aperçu indisponible : ${e.message}`))
+      li.append(img)
+    }
+    return li
+  })
+  return el('section', { className: 'change' }, el('h3', { textContent: 'Fichiers joints' }), el('ul', { className: 'files' }, ...items))
+}
+
 // item : fiche actuelle (absente si elle a été supprimée) ; duplicate : événement portant déjà le titre proposé
-export function demandeNode(d, item, { categories, duplicate, onPublish, onDelete }) {
+// onEdit : ouvre le formulaire de la fiche, prérempli avec la demande, pour la corriger avant de la publier
+export function demandeNode(d, item, { categories, duplicate, onPublish, onEdit, onDelete, file }) {
   const pending = d.status === 'en_attente'
   const creation = d.action === 'creation'
   const publishable = pending && (creation || item)
   const remove = el('button', { type: 'button', className: 'danger', textContent: 'Supprimer', onclick: onDelete })
   const publish = el('button', { type: 'button', className: 'primary', textContent: 'Publier', onclick: onPublish })
+  const edit = el('button', { type: 'button', textContent: 'Modifier avant de publier', onclick: onEdit })
   return el(
     'div',
     { className: 'demande' },
@@ -100,6 +135,7 @@ export function demandeNode(d, item, { categories, duplicate, onPublish, onDelet
     creation && pending && duplicate && el('p', { className: 'warning', textContent: `Attention : un événement du même nom existe déjà (${duplicate.date}).` }),
     publishable && !creation && el('p', { className: 'hint', textContent: 'En vert : ce qui est ajouté. En rouge barré : ce qui est retiré.' }),
     ...demandeRows(d, item, categories).map(changeNode),
-    el('div', { className: 'actions' }, publishable && publish, remove),
+    filesNode(d, file),
+    el('div', { className: 'actions' }, publishable && publish, publishable && edit, remove),
   )
 }

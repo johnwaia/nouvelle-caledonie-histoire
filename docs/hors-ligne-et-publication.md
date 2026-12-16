@@ -32,10 +32,13 @@ Les propositions des visiteurs (voir [contributions.md](contributions.md)) sont 
 
 | Requête | Qui | Rôle |
 |---|---|---|
-| `POST /demandes` | visiteur | envoie une demande (5 par heure au maximum) |
+| `POST /demandes` | visiteur | envoie une demande (5 par heure au maximum), avec ses fichiers joints |
 | `GET /demandes` | administration | liste les demandes |
+| `GET /demandes/<id>/fichiers/<n>` | administration | un fichier joint (image ou PDF) |
 | `PATCH /demandes/<id>` | administration | change le statut (publiée) |
 | `DELETE /demandes/<id>` | administration | supprime |
+
+Fichiers joints (nouvel événement seulement) : une image, réduite dans le navigateur avant l'envoi (1 Mo au maximum), et jusqu'à 3 PDF de sources (1,5 Mo chacun). Ils sont gardés dans la table `fichiers` de la base D1 ; leur contenu est vérifié (signature du format), pas seulement leur type annoncé.
 
 L'administration s'identifie avec son jeton GitHub, vérifié par GitHub et jamais conservé. L'adresse du visiteur n'est gardée que sous forme d'empreinte, pour limiter le nombre d'envois.
 
@@ -55,6 +58,12 @@ Après une modification de `src/db/proposals.js` (règles des demandes), redépl
 
 ```bash
 npx wrangler@4.171.0 deploy --config worker/wrangler.toml
+```
+
+Après une modification de `worker/schema.sql` (nouvelle table, comme `fichiers`), l'appliquer à la base avant de redéployer (les tables existantes ne sont pas touchées) :
+
+```bash
+npx wrangler@4.171.0 d1 execute kanaky-demandes --remote --config worker/wrangler.toml --file worker/schema.sql
 ```
 
 ## Disponibilité

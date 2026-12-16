@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import ProposeButton from './ProposeButton.vue'
+import BoldText from './BoldText.vue'
 import { tribuHasPage, tribuPath } from '../utils/pages.js'
 
 const props = defineProps({
@@ -46,7 +47,7 @@ const hasInfos = computed(() => !!(props.tribu.origines || props.tribu.evenement
 
       <section v-if="tribu.origines" class="tribu-section">
         <h3>Origines</h3>
-        <p>{{ tribu.origines }}</p>
+        <p><BoldText :text="tribu.origines" /></p>
       </section>
 
       <section v-if="tribu.evenements?.length || evenements.length" class="tribu-section">
@@ -54,7 +55,7 @@ const hasInfos = computed(() => !!(props.tribu.origines || props.tribu.evenement
         <ol v-if="tribu.evenements?.length" class="tribu-events">
           <li v-for="(ev, i) in tribu.evenements" :key="i">
             <strong>{{ ev.date }}</strong>
-            <span>{{ ev.texte }}</span>
+            <span><BoldText :text="ev.texte" /></span>
           </li>
         </ol>
         <!-- Événements de la frise : chacun ouvre sa fiche -->

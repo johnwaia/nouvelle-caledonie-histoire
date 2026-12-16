@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import PhotoFigure from './PhotoFigure.vue'
+import BoldText from './BoldText.vue'
 import PopulationTable from './PopulationTable.vue'
 import ProposeButton from './ProposeButton.vue'
 import { communePath } from '../utils/pages.js'
@@ -74,7 +75,7 @@ const population = computed(() => props.commune.populations?.at(-1) || null)
 
       <section v-if="resume.length" class="tribu-section">
         <h3>Présentation</h3>
-        <p v-for="(p, i) in resume" :key="i">{{ p.text }}</p>
+        <p v-for="(p, i) in resume" :key="i"><BoldText :text="p.text" /></p>
       </section>
 
       <PopulationTable :populations="commune.populations || []" zone="commune" :note="commune.id === 'poya' ? POYA : ''" />
@@ -92,7 +93,7 @@ const population = computed(() => props.commune.populations?.at(-1) || null)
         <h3>Histoire</h3>
         <template v-for="(p, i) in histoire" :key="i">
           <h4 v-if="p.title" class="commune-subtitle">{{ p.text.slice(0, -1) }}</h4>
-          <p v-else>{{ p.text }}</p>
+          <p v-else><BoldText :text="p.text" /></p>
         </template>
       </section>
       <p v-else class="tribu-todo">L'histoire de cette commune n'est pas encore disponible.</p>

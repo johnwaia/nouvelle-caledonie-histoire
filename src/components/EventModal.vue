@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import CategoryIcon from './CategoryIcon.vue'
+import RichText from './RichText.vue'
 import ProposeButton from './ProposeButton.vue'
 import { cssUrl } from '../utils/text.js'
 import { eventPath } from '../utils/pages.js'
@@ -15,7 +16,6 @@ const emit = defineEmits(['close'])
 const dialog = ref(null)
 onMounted(() => dialog.value?.focus())
 
-const paragraphs = computed(() => String(props.event.description || '').split(/\n\s*\n/).filter(Boolean))
 const videos = computed(() => (props.event.videos || []).filter((v) => v?.url))
 
 // Image principale puis images supplémentaires, en défilement horizontal.
@@ -150,7 +150,7 @@ onBeforeUnmount(() => clearInterval(autoTimer))
           <div><dt>Lieu</dt><dd>{{ event.place }}</dd></div>
           <div v-if="event.chemin?.length"><dt>Chemin (tracé sur la carte)</dt><dd>{{ event.chemin.map((s) => s.nom).join(' → ') }}</dd></div>
         </dl>
-        <p v-for="(para, i) in paragraphs" :key="i">{{ para }}</p>
+        <RichText :text="event.description || ''" />
 
         <section v-if="videos.length" class="sources videos">
           <h3>Vidéos</h3>

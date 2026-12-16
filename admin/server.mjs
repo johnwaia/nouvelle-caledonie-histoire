@@ -98,7 +98,7 @@ async function relayDemandes(req, path) {
 
 async function api(req, url) {
   const path = url.pathname.slice('/api/'.length) + url.search
-  if (/^demandes(\/[\w-]+)?$/.test(path)) return relayDemandes(req, path)
+  if (/^demandes(\/[\w-]+(\/fichiers\/\d)?)?$/.test(path)) return relayDemandes(req, path)
   return handle(db, req.method, path, await readPayload(req, path))
 }
 

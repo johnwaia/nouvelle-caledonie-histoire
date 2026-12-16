@@ -35,7 +35,7 @@ Les **sources actuelles** peuvent être corrigées ou supprimées (bouton « Sup
 
 ## Bouton « Ajouter un événement » de l'en-tête
 
-Code : `src/components/ProposeEventButton.vue`. Il ouvre le même formulaire que l'administration : titre, date, catégorie, lieu (choix d'une commune ou d'une tribu, ou clic sur une carte), description, logo, image (par lien seulement), sources et vidéos. Le nouvel événement n'est créé que lorsque l'administration publie la demande.
+Code : `src/components/ProposeEventButton.vue`. Il ouvre le même formulaire que l'administration : titre, date, catégorie, lieu (choix d'une commune ou d'une tribu, ou clic sur une carte), description, image (fichier envoyé, réduit dans le navigateur à 1600 pixels et 1 Mo au plus, ou lien https://), sources et vidéos, et jusqu'à 3 PDF de sources (1,5 Mo chacun, lus par l'administration et non publiés). Le logo sur la carte n'est plus proposé : l'administration le choisit si besoin. Les fichiers ne sont pas gardés dans le brouillon du navigateur. Le nouvel événement n'est créé que lorsque l'administration publie la demande.
 
 ## Brouillons et envois différés
 
