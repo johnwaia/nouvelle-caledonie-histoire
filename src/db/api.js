@@ -100,6 +100,12 @@ function saveItem(db, type, item, creating) {
 function removeItem(db, type, id) {
   if (type.fixed) throw new ApiError(400, 'Suppression impossible')
   if (!exists(db, type, id)) throw new ApiError(404, 'Élément introuvable')
+  // Un événement cité dans une coïncidence de l'histoire n'est pas supprimé : la coïncidence n'aurait plus de sens.
+  if (type === TYPES.events) {
+    const hasTable = db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'coincidence_evenements'").get()
+    const used = hasTable && db.prepare('SELECT c.titre FROM coincidence_evenements l JOIN coincidences c ON c.id = l.coincidence_id WHERE l.event_id = ?').get(id)
+    if (used) throw new ApiError(409, `Cet événement est cité dans la coïncidence « ${used.titre} » : retirez-le d'abord de la coïncidence.`)
+  }
   db.prepare(type.remove).run(id)
   return {}
 }

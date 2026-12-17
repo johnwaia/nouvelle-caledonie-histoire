@@ -1162,3 +1162,38 @@ a[target='_blank']::after { content: '\2197'; content: '\2197' / ''; display: in
 .propose-dialog .propose-image button, .propose-files button { justify-self: start; padding: 0.3rem 0.7rem; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--primary); }
 .propose-files { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.4rem; }
 .propose-files li { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; overflow-wrap: anywhere; }
+
+/* Coïncidences de l'histoire : bouton doré de l'en-tête, brillant et animé (reflet, balancement, halo), affiché
+   seulement à l'année d'une coïncidence ; bulle à la place des panneaux Fonctions et Population (CoincidencePanel.vue) */
+.tribus-toggle.coincidence-toggle {
+  border-color: #fff; color: #3a2700; font-weight: 700;
+  background: linear-gradient(110deg, #f2b82e 0%, #f2b82e 38%, #fff1bf 50%, #f2b82e 62%, #f2b82e 100%) 0 0 / 300% 100%;
+  box-shadow: 0 0 0 2px rgba(242, 184, 46, 0.4), 0 2px 8px rgba(0, 0, 0, 0.3);
+  animation: coincidence-reflet 2.8s linear infinite, coincidence-balance 3.2s ease-in-out infinite, coincidence-halo 2.2s ease-in-out infinite;
+}
+.tribus-toggle.coincidence-toggle:hover { background: #ffd866; color: #000; border-color: #fff; }
+.tribus-toggle.coincidence-toggle.on { animation: none; background: #fff1bf; color: #3a2700; border-color: #f2b82e; }
+.coincidence-star { font-size: 1rem; line-height: 1; }
+@keyframes coincidence-reflet { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes coincidence-balance { 0%, 100% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-2px) rotate(-2deg); } 75% { transform: translateY(-1px) rotate(2deg); } }
+@keyframes coincidence-halo {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(242, 184, 46, 0.4), 0 2px 8px rgba(0, 0, 0, 0.3); }
+  50% { box-shadow: 0 0 0 5px rgba(242, 184, 46, 0.25), 0 0 16px 5px rgba(255, 214, 102, 0.8), 0 2px 8px rgba(0, 0, 0, 0.3); }
+}
+/* Réglage « Animations » ou préférence du système (RGAA 13.8) : bouton immobile, reflet au milieu */
+html.motion-off .tribus-toggle.coincidence-toggle { animation: none; background-position: 50% 0; }
+@media (prefers-reduced-motion: reduce) { .tribus-toggle.coincidence-toggle { animation: none; background-position: 50% 0; } }
+.coincidence-panel { border-top: 4px solid #f2b82e; font-size: 0.9rem; line-height: 1.45; }
+.coincidence-panel h2:focus { outline: none; }
+.coincidence-panel h2:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.coincidence-panel h3 { margin: 0.2rem 0 0.35rem; font-size: 1rem; }
+.coincidence-panel article + article { margin-top: 0.8rem; padding-top: 0.7rem; border-top: 1px solid var(--line); }
+.coincidence-panel p { margin: 0 0 0.6rem; }
+.coincidence-liens { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.35rem; }
+.coincidence-liens button {
+  width: 100%; text-align: left; padding: 0.4rem 0.6rem; border: 1px solid var(--line); border-radius: 8px; background: #fff;
+  color: var(--primary); font: inherit; font-size: 0.85rem; cursor: pointer;
+}
+.coincidence-liens button:hover { border-color: var(--primary); background: var(--sand); }
+.coincidence-liens button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.coincidence-annee { font-weight: 700; margin-right: 0.3rem; }

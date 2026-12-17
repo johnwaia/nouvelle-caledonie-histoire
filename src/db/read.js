@@ -257,6 +257,19 @@ function withLinkedEvents(tribus, events, communes) {
   return tribus.map((t) => (links.get(t.id)?.length ? { ...t, evenementsLies: links.get(t.id) } : t))
 }
 
+// Coïncidences de l'histoire (tables absentes des anciennes bases) : { id, annee, titre, texte, evenements: [id…] }
+function readCoincidences(all) {
+  if (!all("SELECT 1 FROM sqlite_master WHERE name = 'coincidences'").length) return []
+  const links = groupBy(all('SELECT coincidence_id, position, event_id FROM coincidence_evenements ORDER BY position'), 'coincidence_id')
+  return all('SELECT * FROM coincidences ORDER BY annee, position').map((c) => ({
+    id: c.id,
+    annee: c.annee,
+    titre: c.titre,
+    texte: c.texte,
+    evenements: links(c.id).map((l) => l.event_id),
+  }))
+}
+
 export function readAll(all) {
   const events = readEvents(all)
   const communes = readCommunes(all)
@@ -274,5 +287,6 @@ export function readAll(all) {
     villages: readVillages(all),
     mines: readMines(all),
     groupes: readGroupes(all),
+    coincidences: readCoincidences(all),
   }
 }

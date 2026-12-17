@@ -15,6 +15,7 @@ import MapLegend from './components/MapLegend.vue'
 import FonctionsBar from './components/FonctionsBar.vue'
 import PopulationBar from './components/PopulationBar.vue'
 import CeJourPanel from './components/CeJourPanel.vue'
+import CoincidencePanel from './components/CoincidencePanel.vue'
 import LieuPanel from './components/LieuPanel.vue'
 import AProposPanel from './components/AProposPanel.vue'
 import MapLayersMenu from './components/MapLayersMenu.vue'
@@ -79,6 +80,7 @@ const selectedProvinceId = ref(null)
 const personnages = ref([]) // portraits détourés affichés à côté de la carte selon l'année
 const fonctions = ref([]) // fonctions politiques et titulaires (chronologie d'Isabelle Leblic)
 const recensements = ref([]) // population aux recensements (ISEE, INSEE)
+const coincidences = ref([]) // coïncidences de l'histoire : bouton affiché à leur année
 const mines = ref([]) // centres miniers et usines (DIMENC)
 const villages = ref([]) // villes, villages et hameaux (DITTT)
 const groupes = ref([]) // groupes économiques et leurs entreprises
@@ -127,6 +129,7 @@ async function load() {
     personnages.value = (data.personnages || []).map((p) => ({ ...p, image: resolveUrl(p.image) }))
     fonctions.value = data.fonctions || []
     recensements.value = data.recensements || []
+    coincidences.value = data.coincidences || []
     mines.value = data.mines || []
     villages.value = data.villages || []
     groupes.value = data.groupes || []
@@ -146,6 +149,7 @@ const years = computed(() => {
   return [...counts].map(([year, count]) => ({ year, count })).sort((a, b) => a.year - b.year)
 })
 const yearEvents = computed(() => events.value.filter((e) => e.year === selectedYear.value))
+const yearCoincidences = computed(() => coincidences.value.filter((c) => c.annee === selectedYear.value))
 
 // Année chargée (au moins MONTHS_FROM événements, ou choisie dans MONTH_YEARS) : la carte montre un mois à la fois.
 const MONTHS_FROM = 10
@@ -365,7 +369,7 @@ function toggleLegend() {
   }
   showLegend.value = next
   if (next) {
-    showFonctions.value = showPopulation.value = showCeJour.value = false
+    showFonctions.value = showPopulation.value = showCeJour.value = showCoincidence.value = false
     infoLayer.value = null
   }
 }
@@ -374,7 +378,7 @@ const showFonctions = ref(false)
 function toggleFonctions() {
   showFonctions.value = !showFonctions.value
   if (showFonctions.value) {
-    showLegend.value = showPopulation.value = showCeJour.value = false
+    showLegend.value = showPopulation.value = showCeJour.value = showCoincidence.value = false
     infoLayer.value = null
   }
 }
@@ -383,7 +387,7 @@ const showPopulation = ref(false)
 function togglePopulation() {
   showPopulation.value = !showPopulation.value
   if (showPopulation.value) {
-    showLegend.value = showFonctions.value = showCeJour.value = false
+    showLegend.value = showFonctions.value = showCeJour.value = showCoincidence.value = false
     infoLayer.value = null
   }
 }
@@ -393,9 +397,25 @@ const ceJourEvents = computed(() => eventsOnDay(events.value)) // vide : pas de 
 function toggleCeJour() {
   showCeJour.value = !showCeJour.value
   if (showCeJour.value) {
-    showLegend.value = showFonctions.value = showPopulation.value = false
+    showLegend.value = showFonctions.value = showPopulation.value = showCoincidence.value = false
     infoLayer.value = null
   }
+}
+// Coïncidences de l'histoire de l'année : bouton doré de l'en-tête (seulement s'il y en a), même place que « Ce jour-là ».
+const showCoincidence = ref(false)
+function toggleCoincidence() {
+  showCoincidence.value = !showCoincidence.value
+  if (showCoincidence.value) {
+    showLegend.value = showFonctions.value = showPopulation.value = showCeJour.value = false
+    infoLayer.value = null
+  }
+}
+watch(selectedYear, () => (showCoincidence.value = false))
+// Comme pour « Ce jour-là » : le focus est rendu au bouton avant d'ouvrir la fiche (s'il disparaît, il va sur la carte).
+function openCoincidence(id) {
+  document.querySelector('[data-coincidence-toggle]')?.focus()
+  showCoincidence.value = false
+  select(id)
 }
 // La bulle se ferme en ouvrant la fiche : le focus reviendra sur le bouton « Ce jour-là » (RGAA 12.8).
 function openCeJour(id) {
@@ -678,7 +698,9 @@ watch([selectedYear, selectedMonth], ([year, month], [prevYear]) => {
     if (modalOpen.value) return
     const n = visibleEvents.value.length
     const when = month ? `${MONTH_FULL[month - 1]} ${yearLabel(year)}` : months.value.length ? `${yearLabel(year)}, autres mois` : yearLabel(year)
-    yearStatus.value = `${when} : ${n ? `${n} événement${n > 1 ? 's' : ''}` : 'aucun événement'} sur la carte`
+    const c = yearCoincidences.value.length
+    const extra = c ? (c > 1 ? `, et ${c} coïncidences de l’histoire` : ', et une coïncidence de l’histoire') : ''
+    yearStatus.value = `${when} : ${n ? `${n} événement${n > 1 ? 's' : ''}` : 'aucun événement'} sur la carte${extra}`
   }, 600)
 })
 
@@ -865,6 +887,19 @@ onBeforeUnmount(() => {
           <span class="long">Ce jour-là</span>
           <span class="short">Ce jour</span>
         </button>
+        <button
+          v-if="yearCoincidences.length && !loading && !error"
+          type="button"
+          class="tribus-toggle coincidence-toggle"
+          :class="{ on: showCoincidence }"
+          :aria-pressed="showCoincidence"
+          data-coincidence-toggle
+          @click="toggleCoincidence"
+        >
+          <span class="coincidence-star" aria-hidden="true">✦</span>
+          <span class="long">{{ yearCoincidences.length > 1 ? 'Coïncidences' : 'Coïncidence' }}</span>
+          <span class="short">{{ yearCoincidences.length > 1 ? 'Coïncidences' : 'Coïncidence' }}</span>
+        </button>
         <ProposeEventButton
           :categories="categories"
           :communes="communes"
@@ -957,6 +992,13 @@ onBeforeUnmount(() => {
       />
       <FonctionsBar v-if="showFonctions" :fonctions="fonctions" :year="selectedYear" @close="showFonctions = false" />
       <PopulationBar v-if="showPopulation" :recensements="recensements" :year="selectedYear" @close="showPopulation = false" />
+      <CoincidencePanel
+        v-if="showCoincidence && yearCoincidences.length"
+        :coincidences="yearCoincidences"
+        :events="events"
+        @close="showCoincidence = false"
+        @select="openCoincidence"
+      />
       <CeJourPanel v-if="showCeJour && ceJourEvents.length" :events="ceJourEvents" @close="showCeJour = false" @select="openCeJour" />
       <div class="app-notices">
         <output v-if="offline" class="queue-notice">

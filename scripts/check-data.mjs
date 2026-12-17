@@ -47,6 +47,14 @@ check('aire', data.aires.features.map((f) => f.properties), checkZone)
 check('province', data.provinces.features.map((f) => f.properties), checkZone)
 check('fonction', data.fonctions, checkFonction)
 check('personnage', data.personnages, checkPersonnage)
+// Coïncidence : au moins deux événements, bouton à l'année du plus récent
+const yearOf = new Map(data.events.map((e) => [e.id, Number.parseInt(e.date, 10)]))
+for (const c of data.coincidences) {
+  if (!c.titre?.trim() || !c.texte?.trim()) errors.push(`coïncidence ${c.id} : titre et texte obligatoires`)
+  if (c.evenements.length < 2) errors.push(`coïncidence ${c.id} : au moins deux événements`)
+  const last = Math.max(...c.evenements.map((id) => yearOf.get(id) ?? -Infinity))
+  if (c.evenements.length >= 2 && last !== c.annee) errors.push(`coïncidence ${c.id} : année ${c.annee}, mais l'événement le plus récent date de ${last}`)
+}
 if (!data.events.length) errors.push('aucun événement')
 if (data.tribus.length !== tribuTotal) errors.push('des tribus ne sont rattachées à aucune commune ou aire')
 

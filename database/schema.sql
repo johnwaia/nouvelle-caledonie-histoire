@@ -298,3 +298,18 @@ CREATE TABLE recensements (
   kanak      INTEGER,          -- communauté kanak ; vide si la question n'a pas été posée (2004) ou pas encore publiée
   note       TEXT              -- précision affichée (ex. recensement colonial, chiffres arrondis)
 ) STRICT;
+
+-- Coïncidences de l'histoire : bouton brillant affiché à l'année la plus récente des événements liés
+CREATE TABLE coincidences (
+  id       TEXT PRIMARY KEY,
+  annee    INTEGER NOT NULL, -- année où le bouton apparaît : celle de l'événement le plus récent
+  titre    TEXT NOT NULL,
+  texte    TEXT NOT NULL,    -- « **Nom** » en gras, comme les descriptions d'événements
+  position INTEGER NOT NULL  -- ordre dans l'année
+) STRICT;
+CREATE TABLE coincidence_evenements (
+  coincidence_id TEXT NOT NULL REFERENCES coincidences(id) ON DELETE CASCADE,
+  event_id       TEXT NOT NULL REFERENCES events(id),
+  position       INTEGER NOT NULL,
+  PRIMARY KEY (coincidence_id, position)
+) STRICT;
