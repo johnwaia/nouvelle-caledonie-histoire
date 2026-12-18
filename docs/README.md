@@ -12,7 +12,7 @@ Chaque fichier ci-dessous décrit une fonctionnalité : ce que voit le visiteur,
 | [frise-annees-mois.md](frise-annees-mois.md) | La frise chronologique, le choix de l'année et les boutons de mois |
 | [fiches.md](fiches.md) | Les fiches (événement, tribu, commune, aire, province), la galerie d'images, les liens partageables |
 | [tribus-communes-aires-provinces.md](tribus-communes-aires-provinces.md) | Les boutons d'affichage de l'en-tête |
-| [recherche.md](recherche.md) | La recherche de tribus, de communes et d'événements |
+| [recherche.md](recherche.md) | La recherche dans tout le site : noms, lieux, événements et textes |
 | [contributions.md](contributions.md) | Les boutons « Ajouter », « Modifier » et « Ajouter un événement » |
 | [clavier-et-accessibilite.md](clavier-et-accessibilite.md) | Raccourcis clavier et accessibilité |
 

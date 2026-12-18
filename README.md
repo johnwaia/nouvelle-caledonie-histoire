@@ -13,7 +13,7 @@ La documentation détaillée de chaque fonctionnalité est dans [docs/](docs/REA
 - **Fiche d'événement** au clic : image (plusieurs images défilent horizontalement), date, lieu, description, vidéos, sources. Échap ou un clic à côté la ferme ; ← → passent à l'événement précédent ou suivant. Lien partageable : `#evenement=<id>`.
 - **Tribus, communes, aires coutumières et provinces** : boutons de l'en-tête et fiche au clic. La fiche d'une commune liste ses tribus. Tribus et communes ne s'affichent pas en même temps, aires et provinces non plus. Liens partageables : `#tribu=<id>`, `#commune=<id>`.
 - **Mois** : les années chargées (1981, 1984, 1985) montrent un mois à la fois, avec une barre de boutons de mois.
-- **Recherche** d'une tribu ou d'une commune (la carte n'affiche plus que le résultat choisi), ou d'un événement par titre, lieu ou année (sa fiche s'ouvre).
+- **Recherche** unique dans tout le site : événements, personnages, communes, tribus, aires et provinces, par leur nom ou par un mot de leur texte (un nom cité dans une fiche est trouvé).
 
 ## Lancer le projet
 
@@ -117,7 +117,7 @@ src/db/proposals.js         règles des demandes de modification
 src/db/api.js, checks.js    actions de l'administration et règles de validation
 src/components/MapView.vue       carte Leaflet et marqueurs
 src/components/TimelineBar.vue   frise chronologique
-src/components/SearchBox.vue     recherche (tribus / communes / événements)
+src/components/SearchBox.vue     recherche unique (noms, lieux, événements, textes)
 src/components/ProposeEventButton.vue  ajout d’un événement par un visiteur (demande)
 src/components/EventModal.vue    fiche d'un événement
 src/components/TribuPanel.vue    fiche d'une tribu

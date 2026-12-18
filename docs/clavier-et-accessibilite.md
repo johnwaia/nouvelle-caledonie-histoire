@@ -17,7 +17,7 @@ Les flèches ne changent pas l'année quand on tape dans un champ ou quand la ca
 
 - Les fiches sont de vraies boîtes de dialogue : le focus y entre à l'ouverture, et elles se ferment avec Échap.
 - Les boutons de l'en-tête indiquent leur état (activé ou non) aux lecteurs d'écran.
-- Les onglets de la recherche sont de vrais boutons radio.
+- La recherche est une liste de suggestions accessible (combobox), avec une étiquette et le nombre de résultats annoncé.
 - Les images ont une description (texte alternatif) ; à défaut, le titre de l'événement est utilisé.
 - Les points de la carte et les cases des tribus sont accessibles au clavier, avec un libellé (« Tribu de … »).
 - Le compteur de la galerie (« 2 / 4 ») est annoncé quand il change.

@@ -1,25 +1,25 @@
 <script setup>
 import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
+import { plainText } from '../utils/text.js'
 
 /*
- * Moteur de recherche : on choisit de chercher parmi les tribus, les communes ou les événements,
- * puis on sélectionne un résultat. Pour une tribu ou une commune, la carte n'affiche alors que l'élément choisi ;
- * un événement s'ouvre dans sa fiche.
+ * Moteur de recherche unique : une seule saisie cherche à la fois parmi les événements, les personnages,
+ * les communes, les tribus, les aires coutumières et les provinces, par leur nom et par leur texte
+ * (fiches des événements, biographies, histoire des communes…) : un nom cité dans un texte est donc trouvé.
+ * Pour une tribu ou une commune, la carte n'affiche alors que l'élément choisi ; un événement s'ouvre dans
+ * sa fiche, une aire ou une province dans la sienne, un personnage sur la page de sa biographie.
  */
-const MODES = [
-  { v: 'tribu', l: 'Tribus' },
-  { v: 'commune', l: 'Communes' },
-  { v: 'evenement', l: 'Événements' },
-]
 const props = defineProps({
   tribus: { type: Array, default: () => [] },
   communes: { type: Array, default: () => [] },
   events: { type: Array, default: () => [] },
+  personnages: { type: Array, default: () => [] },
+  aires: { type: Array, default: () => [] },
+  provinces: { type: Array, default: () => [] },
   focus: { type: Object, default: null }, // { type: 'tribu' | 'commune', id }
 })
 const emit = defineEmits(['choose', 'clear'])
 
-const mode = ref('tribu')
 const query = ref('')
 const open = ref(false)
 // Option active (flèches) : -1 tant que l'utilisateur n'a pas parcouru la liste ; Entrée choisit alors
@@ -28,35 +28,76 @@ const active = ref(-1)
 const input = ref(null)
 const list = ref(null)
 
-const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+// Comparaison sans accents ni majuscules. « fold » garde la longueur du texte (pour en extraire un passage),
+// « norm » ne garde que lettres et chiffres séparés par une espace.
+const fold = (s) => String(s ?? '').normalize('NFC').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+const norm = (s) => fold(s).replace(/[^a-z0-9]+/g, ' ').trim()
+// Texte d'une seule ligne : un titre sans ponctuation finale (« Les débuts ») est séparé de la suite par « · ».
+const flat = (s) =>
+  plainText(s)
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => (/[.:;,!?…»)]$/.test(l) ? l : `${l} ·`))
+    .join(' ')
 
-const items = computed(() => {
-  if (mode.value === 'tribu')
-    return props.tribus.map((t) => ({ id: t.id, label: t.nom, sub: [t.nomLocal, t.commune].filter(Boolean).join(' · '), keys: norm(`${t.nom} ${t.nomLocal || ''}`) }))
-  if (mode.value === 'commune')
-    return props.communes.map((c) => ({ id: c.id, label: c.nom, sub: [c.nomKanak, `Province ${c.province === 'Îles Loyauté' ? 'des îles Loyauté' : c.province}`].filter(Boolean).join(' · '), keys: norm(`${c.nom} ${c.nomKanak || ''}`) }))
-  // Événements : titre, lieu ou année ; résultats dans l'ordre chronologique.
-  return props.events.map((e, i) => ({ id: e.id, label: e.title, sub: `${e.dateText} · ${e.place}`, keys: norm(`${e.title} ${e.place} ${e.year}`), order: i }))
-})
-const PLACEHOLDERS = {
-  tribu: () => `Rechercher une tribu (${props.tribus.length})…`,
-  commune: () => 'Rechercher une commune…',
-  evenement: () => `Rechercher un événement (${props.events.length})…`,
+// Ordre des types quand deux résultats se valent.
+const TYPES = {
+  personnage: { label: 'Personnage', rank: 0 },
+  commune: { label: 'Commune', rank: 1 },
+  tribu: { label: 'Tribu', rank: 2 },
+  aire: { label: 'Aire coutumière', rank: 3 },
+  province: { label: 'Province', rank: 4 },
+  evenement: { label: 'Événement', rank: 5 },
 }
-const LABELS = { tribu: 'Rechercher une tribu', commune: 'Rechercher une commune', evenement: 'Rechercher un événement' }
 
-// Les noms qui commencent par la recherche d'abord, puis ceux qui la contiennent.
+// Chaque élément : nom affiché, autres noms (nom kanak, lieu, année…) et texte libre (fiche, biographie).
+const items = computed(() => {
+  const out = []
+  const add = (type, id, label, sub, names, text, order = 0) => {
+    const body = flat(text)
+    out.push({ type, id, label, sub: [TYPES[type].label, sub].filter(Boolean).join(' · '), title: norm(label), names: norm(`${label} ${names}`), body, bodyKeys: norm(body), order })
+  }
+  props.personnages.forEach((p) => add('personnage', p.id, p.nom, 'biographie', '', `${p.resume || ''}\n${p.legende || ''}`))
+  props.communes.forEach((c) => add('commune', c.id, c.nom, [c.nomKanak, c.aire].filter(Boolean).join(' · '), `${c.nomKanak || ''} ${c.aire || ''}`, `${c.resume || ''}\n${c.histoire || ''}`))
+  props.tribus.forEach((t) => add('tribu', t.id, t.nom, [t.nomLocal, t.commune].filter(Boolean).join(' · '), `${t.nomLocal || ''} ${t.commune || ''}`, ''))
+  props.aires.forEach((a) => add('aire', a.id, a.nom, '', '', a.description))
+  props.provinces.forEach((p) => add('province', p.id, p.nom, p.chefLieu ? `chef-lieu : ${p.chefLieu}` : '', p.chefLieu || '', p.description))
+  props.events.forEach((e, i) => add('evenement', e.id, e.title, `${e.dateText} · ${e.place}`, `${e.place} ${e.year}`, e.description, i))
+  return out
+})
+
+// Passage du texte autour du premier mot trouvé, pour montrer où le nom est cité.
+function excerpt(body, word) {
+  const text = fold(body)
+  let at = text.indexOf(word)
+  while (at > 0 && /[a-z0-9]/.test(text[at - 1])) at = text.indexOf(word, at + 1) // au début d'un mot
+  if (at < 0) return ''
+  const start = Math.max(0, body.lastIndexOf(' ', Math.max(0, at - 40)) + 1)
+  const end = body.indexOf(' ', Math.min(body.length, at + word.length + 50))
+  return `${start > 0 ? '…' : ''}${body.slice(start, end < 0 ? undefined : end)}${end < 0 ? '' : '…'}`
+}
+
+// Tous les mots de la recherche doivent être trouvés, chacun au début d'un mot (« atai » trouve Ataï, pas
+// « bataillon »). Par ordre : nom qui commence par la recherche, nom qui la contient, autres noms
+// (nom kanak, lieu, année), puis texte de la fiche (au moins 3 lettres).
+const MAX = 40
 const results = computed(() => {
   const q = norm(query.value)
-  if (!q) return mode.value === 'commune' ? items.value : []
-  const starts = []
-  const contains = []
+  if (!q) return []
+  const words = q.split(' ')
+  const has = (keys) => words.every((w) => ` ${keys}`.includes(` ${w}`))
+  const found = []
   for (const it of items.value) {
-    if (it.keys.split(' ').some((w) => w.startsWith(q)) || it.keys.startsWith(q)) starts.push(it)
-    else if (it.keys.includes(q)) contains.push(it)
+    let tier
+    if (has(it.title)) tier = it.title.startsWith(words[0]) ? 0 : 1
+    else if (has(it.names)) tier = 2
+    else if (q.length >= 3 && has(`${it.names} ${it.bodyKeys}`)) tier = 3
+    else continue
+    found.push({ ...it, tier, sub: tier === 3 ? `${it.sub} — ${excerpt(it.body, words.find((w) => !` ${it.names}`.includes(` ${w}`)) || words[0])}` : it.sub })
   }
-  const byLabel = mode.value === 'evenement' ? (a, b) => a.order - b.order : (a, b) => a.label.localeCompare(b.label, 'fr')
-  return [...starts.toSorted(byLabel), ...contains.toSorted(byLabel)].slice(0, 30)
+  const byLabel = (a, b) => (a.type === 'evenement' && b.type === 'evenement' ? a.order - b.order : a.label.localeCompare(b.label, 'fr'))
+  return found.sort((a, b) => a.tier - b.tier || TYPES[a.type].rank - TYPES[b.type].rank || byLabel(a, b)).slice(0, MAX)
 })
 
 const focusLabel = computed(() => {
@@ -88,26 +129,21 @@ watch([results, query, open], () => {
   clearTimeout(statusTimer)
   statusTimer = setTimeout(() => {
     const n = results.value.length
-    if (!open.value || (!query.value && !n)) status.value = ''
+    if (!open.value || !query.value) status.value = ''
     else if (!n) status.value = 'Aucun résultat'
     else
-      status.value = `${n === 30 ? '30 premiers résultats' : n > 1 ? `${n} résultats` : '1 résultat'} : flèches haut et bas pour parcourir, Entrée pour choisir`
+      status.value = `${n === MAX ? `${MAX} premiers résultats` : n > 1 ? `${n} résultats` : '1 résultat'} : flèches haut et bas pour parcourir, Entrée pour choisir`
   }, 500)
 })
 onBeforeUnmount(() => clearTimeout(statusTimer))
 
-watch([query, mode], () => (active.value = -1))
-watch(mode, () => {
-  query.value = ''
-  open.value = true
-  input.value?.focus()
-})
+watch(query, () => (active.value = -1))
 
 function choose(it) {
   clearTimeout(statusTimer)
   status.value = ''
   if (!it) return
-  emit('choose', { type: mode.value, id: it.id })
+  emit('choose', { type: it.type, id: it.id })
   query.value = ''
   open.value = false
   input.value?.blur()
@@ -148,19 +184,9 @@ const onBlur = () => setTimeout(() => (open.value = false), 150)
 
 <template>
   <div class="search" role="search" @keydown.stop>
-    <!-- Choix du type de recherche : vrais boutons radio, présentés comme deux onglets -->
-    <fieldset class="search-modes">
-      <legend class="visually-hidden">Rechercher parmi</legend>
-      <label v-for="m in MODES" :key="m.v" :class="{ on: mode === m.v }">
-        <input v-model="mode" type="radio" name="search-mode" :value="m.v" />
-        {{ m.l }}
-      </label>
-    </fieldset>
-
     <div class="search-field">
-      <!-- Vraie étiquette (RGAA 11.1) : masquée visuellement, l'onglet choisi et le texte indicatif
-           (« Rechercher une tribu… », même début que l'étiquette) en tiennent lieu à l'écran. -->
-      <label for="search-input" class="visually-hidden">{{ LABELS[mode] }}</label>
+      <!-- Vraie étiquette (RGAA 11.1), masquée visuellement : le texte indicatif en tient lieu à l'écran. -->
+      <label for="search-input" class="visually-hidden">Rechercher sur la carte : événement, personnage, lieu, nom cité dans les textes</label>
       <span class="search-icon" aria-hidden="true">⌕</span>
       <input
         id="search-input"
@@ -168,7 +194,7 @@ const onBlur = () => setTimeout(() => (open.value = false), 150)
         v-model="query"
         type="search"
         role="combobox"
-        :placeholder="PLACEHOLDERS[mode]()"
+        placeholder="Rechercher un nom, un lieu, un événement…"
         aria-autocomplete="list"
         aria-controls="search-results"
         :aria-expanded="listOpen"
@@ -182,12 +208,14 @@ const onBlur = () => setTimeout(() => (open.value = false), 150)
     </div>
 
     <!-- Résultats : liste d'options (combobox). Le focus reste dans le champ ; les flèches déplacent
-         l'option active (aria-activedescendant), Entrée choisit, Échap ferme ; ou clic sur une option. -->
-    <ul v-show="listOpen" id="search-results" ref="list" class="search-results" role="listbox" :aria-label="`Résultats : ${LABELS[mode].replace('Rechercher ', '')}`">
+         l'option active (aria-activedescendant), Entrée choisit, Échap ferme ; ou clic sur une option.
+         Chaque résultat indique son type (Personnage, Commune, Événement…) et, s'il est trouvé dans le
+         texte de sa fiche, le passage où le nom est cité. -->
+    <ul v-show="listOpen" id="search-results" ref="list" class="search-results" role="listbox" aria-label="Résultats de la recherche">
       <li
         v-for="(it, i) in results"
         :id="optionId(i)"
-        :key="it.id"
+        :key="`${it.type}-${it.id}`"
         role="option"
         :aria-selected="i === active"
         :class="{ active: i === highlighted }"
@@ -195,7 +223,7 @@ const onBlur = () => setTimeout(() => (open.value = false), 150)
         @mouseenter="active = i"
       >
         <strong>{{ it.label }}</strong>
-        <small v-if="it.sub">{{ it.sub }}</small>
+        <small>{{ it.sub }}</small>
       </li>
     </ul>
     <p v-if="open && query && !results.length" class="search-empty" aria-hidden="true">Aucun résultat</p>

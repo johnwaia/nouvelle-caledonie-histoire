@@ -53,7 +53,7 @@ watch(
       <ul>
         <li>La frise, en bas, choisit l'année ; chaque point de la carte ouvre la fiche de son événement.</li>
         <li>Le bouton « Carte », en bas à droite, affiche les tribus, les communes, les aires coutumières, les provinces, les villages et d'autres calques.</li>
-        <li>La recherche, en haut à gauche, trouve une tribu, une commune ou un événement.</li>
+        <li>La recherche, en haut à gauche, trouve un événement, un personnage, une commune, une tribu, une aire ou une province, par son nom ou par un nom cité dans les textes.</li>
       </ul>
     </dialog>
   </div>

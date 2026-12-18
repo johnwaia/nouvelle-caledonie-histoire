@@ -22,6 +22,7 @@ import MapLayersMenu from './components/MapLayersMenu.vue'
 import { animationsOn, reducedBySystem } from './utils/motion.js'
 import { eventsOfVillage } from './utils/rattachement.js'
 import { loadDatabase } from './db/client'
+import { personnagePath } from './utils/pages.js'
 import { parseDate, toDecimal, formatEventDate, yearLabel, eventsOnDay } from './utils/dates'
 
 // Les images de la base sont publiées comme des fichiers du site (« images/evenements/… »).
@@ -311,6 +312,10 @@ function openCommuneFromZone(id) {
 }
 function chooseFromSearch(f) {
   if (f.type === 'evenement') return select(f.id)
+  // Recherche générale : une aire ou une province s'ouvre dans sa fiche, un personnage sur sa page.
+  if (f.type === 'aire') return openAire(f.id)
+  if (f.type === 'province') return openProvince(f.id)
+  if (f.type === 'personnage') return location.assign(personnagePath(f.id))
   focus.value = f
   if (f.type === 'tribu') selectTribu(f.id)
   else selectCommune(f.id)
@@ -973,6 +978,9 @@ onBeforeUnmount(() => {
         :tribus="tribus"
         :communes="communes"
         :events="events"
+        :personnages="personnages"
+        :aires="aireList"
+        :provinces="provinceList"
         :focus="focus"
         @choose="chooseFromSearch"
         @clear="clearFocus"
