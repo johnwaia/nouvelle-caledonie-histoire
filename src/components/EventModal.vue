@@ -28,6 +28,25 @@ const altOf = (img, i) => {
   const repeated = !img.alt || list.some((o, j) => j !== i && o.alt === img.alt)
   return list.length > 1 && repeated ? `${base} (image ${i + 1} sur ${list.length})` : base
 }
+// Origine des images, avec les sources (et non sous l'image : la légende changeait de hauteur à chaque image
+// du défilement et déplaçait le texte de la fiche pendant la lecture). Un même crédit pour plusieurs images
+// n'est donné qu'une fois, avec leurs numéros.
+const credits = computed(() => {
+  const list = []
+  gallery.value.forEach((img, i) => {
+    if (!img.credit) return
+    const same = list.find((c) => c.credit === img.credit && c.source === img.source)
+    if (same) same.numbers.push(i + 1)
+    else list.push({ credit: img.credit, source: img.source, numbers: [i + 1] })
+  })
+  const all = list.length === 1 && list[0].numbers.length === gallery.value.length
+  return list.map((c) => ({
+    ...c,
+    label: all
+      ? gallery.value.length > 1 ? 'Images' : 'Image'
+      : `${c.numbers.length > 1 ? 'Images' : 'Image'} ${c.numbers.slice(0, -1).join(', ')}${c.numbers.length > 1 ? ' et ' : ''}${c.numbers.at(-1)}`,
+  }))
+})
 const strip = ref(null)
 const current = ref(0)
 const onScroll = () => (current.value = Math.round(strip.value.scrollLeft / strip.value.clientWidth))
@@ -133,10 +152,6 @@ onBeforeUnmount(() => clearInterval(autoTimer))
             <span class="visually-hidden" role="status">{{ imageStatus }}</span>
           </template>
         </div>
-        <figcaption v-if="gallery[current]?.credit">
-          <a v-if="gallery[current].source" :href="gallery[current].source" target="_blank" rel="noopener noreferrer">{{ gallery[current].credit }}<span class="visually-hidden"> (nouvel onglet)</span></a>
-          <template v-else>{{ gallery[current].credit }}</template>
-        </figcaption>
       </figure>
 
       <div class="modal-body">
@@ -161,12 +176,17 @@ onBeforeUnmount(() => clearInterval(autoTimer))
           </ul>
         </section>
 
-        <section v-if="event.sources?.length" class="sources">
+        <section v-if="event.sources?.length || credits.length" class="sources">
           <h3>Sources et pour aller plus loin</h3>
           <ul>
             <li v-for="(s, i) in event.sources" :key="i">
               <a v-if="s.url" :href="s.url" target="_blank" rel="noopener noreferrer">{{ s.label }}<span class="visually-hidden"> (nouvel onglet)</span></a>
               <span v-else>{{ s.label }}</span>
+            </li>
+            <li v-for="(c, i) in credits" :key="'img' + i">
+              {{ c.label }} :
+              <a v-if="c.source" :href="c.source" target="_blank" rel="noopener noreferrer">{{ c.credit }}<span class="visually-hidden"> (nouvel onglet)</span></a>
+              <template v-else>{{ c.credit }}</template>
             </li>
           </ul>
         </section>

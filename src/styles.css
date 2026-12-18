@@ -709,8 +709,6 @@ button { font: inherit; cursor: pointer; }
   position: absolute; right: 0.6rem; bottom: 0.6rem; padding: 0.1rem 0.5rem; border-radius: 999px;
   background: rgba(0, 0, 0, 0.5); color: #fff; font-size: 0.72rem;
 }
-.modal-figure figcaption { font-size: 0.72rem; color: var(--muted); padding: 0.3rem 1.4rem 0; }
-.modal-figure figcaption a { color: inherit; }
 .ev-permalink { margin: 0.6rem 0 0; font-size: 0.85rem; }
 .ev-permalink a { color: var(--primary-2, var(--primary)); }
 /* Contenu de départ de index.html (avant le chargement de la carte, ou sans JavaScript) */
