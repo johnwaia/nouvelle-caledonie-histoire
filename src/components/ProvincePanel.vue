@@ -1,13 +1,21 @@
 <script setup>
 import { computed, ref, onMounted } from 'vue'
 import PopulationTable from './PopulationTable.vue'
+import NomLien from './NomLien.vue'
+import { mandatPeriode, presidentsProvince, presidentsSources } from '../utils/maires.js'
 
 const props = defineProps({
   province: { type: Object, required: true }, // { id, nom, couleur, chefLieu, description }
   communes: { type: Array, default: () => [] },
   aires: { type: Array, default: () => [] }, // noms des aires coutumières présentes dans la province
   tribuCount: { type: Number, default: 0 },
+  fonctions: { type: Array, default: () => [] }, // fonctions politiques : les présidents de province en sont tirés
 })
+
+// Présidents successifs de l'assemblée de province, depuis 1989
+const presidents = computed(() => presidentsProvince(props.fonctions, props.province.id))
+const president = computed(() => presidents.value.findLast((m) => !m.fin) || null)
+const presidentsSrc = computed(() => presidentsSources(presidents.value, props.fonctions))
 const emit = defineEmits(['close', 'select-commune'])
 
 // La commune de Poya est partagée entre deux provinces : les chiffres sont ceux de l'ISEE, pas la somme des communes.
@@ -41,6 +49,7 @@ onMounted(() => closeBtn.value?.focus())
 
       <dl class="meta">
         <div><dt>Chef-lieu</dt><dd>{{ province.chefLieu }}</dd></div>
+        <div v-if="president"><dt>Présidence</dt><dd><NomLien :nom="president.nom" :wikipedia="president.wikipedia" /></dd></div>
         <div><dt>Communes</dt><dd>{{ communes.length }}</dd></div>
         <div v-if="tribuCount"><dt>Tribus</dt><dd>{{ tribuCount }}</dd></div>
         <div v-if="population"><dt>Population ({{ population.annee }})</dt><dd>{{ population.municipale.toLocaleString('fr-FR') }} habitants</dd></div>
@@ -53,6 +62,36 @@ onMounted(() => closeBtn.value?.focus())
           Les trois provinces ont été créées par les accords de Matignon-Oudinot (1988) ; les premières élections
           provinciales ont eu lieu en 1989. Chaque province est administrée par une assemblée élue, dont une partie
           des membres siège au Congrès de la Nouvelle-Calédonie.
+        </p>
+      </section>
+
+      <!-- Présidents successifs : tableau de données avec titre et en-têtes (RGAA 5.4, 5.6, 5.7) -->
+      <section v-if="presidents.length" class="tribu-section province-presidents">
+        <h3>Présidents de la province</h3>
+        <table class="pop-table maires-table">
+          <caption>Les {{ presidents.length }} mandats de président de l'assemblée de la province, du premier au plus récent</caption>
+          <thead>
+            <tr>
+              <th scope="col">Mandat</th>
+              <th scope="col">Nom</th>
+              <th scope="col">Parti</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(m, i) in presidents" :key="i" :class="{ actuel: !m.fin }">
+              <td>{{ mandatPeriode(m) }}</td>
+              <th scope="row"><NomLien :nom="m.nom" :wikipedia="m.wikipedia" /><span v-if="!m.fin" class="maire-actuel"><span class="visually-hidden">, </span>en fonction</span><small v-if="m.note" class="maire-note">{{ m.note }}</small></th>
+              <td>{{ m.parti || '–' }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="pop-notes">
+          Sources :
+          <template v-for="(s, i) in presidentsSrc" :key="i"
+            ><template v-if="i"> ; </template
+            ><a v-if="s.url" :href="s.url" target="_blank" rel="noopener noreferrer">{{ s.texte }}<span class="visually-hidden"> (nouvel onglet)</span></a
+            ><template v-else>{{ s.texte }}</template></template
+          >.
         </p>
       </section>
 

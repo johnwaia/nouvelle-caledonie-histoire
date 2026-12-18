@@ -1134,6 +1134,7 @@ onBeforeUnmount(() => {
       :communes="communesOfProvince(selectedProvince)"
       :aires="airesOfProvince(selectedProvince)"
       :tribu-count="tribusInProvince(selectedProvince)"
+      :fonctions="fonctions"
       @close="selectedProvinceId = null"
       @select-commune="openCommuneFromZone"
     />

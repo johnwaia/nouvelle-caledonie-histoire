@@ -135,6 +135,20 @@ CREATE TABLE commune_sources (
   PRIMARY KEY (commune_id, position)
 ) STRICT;
 
+-- Sénateurs coutumiers de chaque aire (deux sièges par aire), par mandature depuis 1999, d'après le site du Sénat
+-- coutumier (senat-coutumier.nc : « Historique », « Les sénateurs coutumiers ») ; fiche et page de l'aire.
+CREATE TABLE senateurs_coutumiers (
+  aire_id   TEXT NOT NULL REFERENCES aires(id) ON DELETE CASCADE,
+  mandature INTEGER NOT NULL, -- 1 (1999-2005) à 6 (2025-2030)
+  debut     INTEGER NOT NULL, -- années de la mandature
+  fin       INTEGER NOT NULL,
+  siege     INTEGER NOT NULL CHECK (siege IN (1, 2)),
+  rang      INTEGER NOT NULL, -- 1 : désigné en début de mandature ; 2, 3 : remplaçants successifs
+  nom       TEXT NOT NULL,
+  depuis    TEXT,             -- remplaçant : date de son entrée (« 22 novembre 2003 », « 2018 », « fin 2024 »)
+  PRIMARY KEY (aire_id, mandature, siege, rang)
+) STRICT;
+
 -- Maires successifs de chaque commune, d'après les listes des articles Wikipédia des communes (« Liste des maires
 -- de Nouméa » pour Nouméa) et « Élections municipales de 2026 en Nouvelle-Calédonie » ; fiche et page de la commune.
 -- Dates AAAA, AAAA-MM ou AAAA-MM-JJ ; fin vide : toujours en fonction.

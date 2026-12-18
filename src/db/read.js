@@ -164,12 +164,26 @@ const collection = (rows, propsOf) => ({
   type: 'FeatureCollection',
   features: rows.map((r) => ({ type: 'Feature', properties: compact(propsOf(r)), geometry: JSON.parse(r.geometry) })),
 })
-const readAires = (all) =>
+// Sénateurs coutumiers d'une aire : mandatures { debut, fin, sieges: [[{ nom, depuis }…], […]] } (table absente des anciennes bases)
+function senateursOf(all) {
+  if (!all("SELECT 1 FROM sqlite_master WHERE name = 'senateurs_coutumiers'").length) return () => []
+  const byAire = groupBy(all('SELECT * FROM senateurs_coutumiers ORDER BY aire_id, mandature, siege, rang'), 'aire_id')
+  return (id) => {
+    const mandatures = new Map()
+    for (const s of byAire(id)) {
+      if (!mandatures.has(s.mandature)) mandatures.set(s.mandature, { debut: s.debut, fin: s.fin, sieges: [[], []] })
+      mandatures.get(s.mandature).sieges[s.siege - 1].push(compact({ nom: s.nom, depuis: s.depuis }))
+    }
+    return [...mandatures.values()]
+  }
+}
+const readAires = (all, senateurs = senateursOf(all)) =>
   collection(all('SELECT * FROM aires ORDER BY position'), (r) => ({
     id: r.id,
     nom: r.nom,
     couleur: r.couleur,
     description: r.description,
+    senateurs: senateurs(r.id),
   }))
 const readProvinces = (all, populations = populationsOf(all, 'province_populations', 'province_id')) =>
   collection(all('SELECT * FROM provinces ORDER BY position'), (r) => ({

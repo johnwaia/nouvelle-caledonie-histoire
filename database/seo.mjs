@@ -17,7 +17,7 @@ import { formatEventDate, parseDate, toDecimal } from '../src/utils/dates.js'
 import { communePath, eventPath, personnagePath, tribuHasPage, tribuPath } from '../src/utils/pages.js'
 import { communeOfEvent, norm, wordRe } from '../src/utils/rattachement.js'
 import { listItem } from '../src/utils/text.js'
-import { MAIRES_SOURCE, maireActuel, mandatPeriode } from '../src/utils/maires.js'
+import { MAIRES_SOURCE, maireActuel, mandatPeriode, presidentsProvince, presidentsSources, SENATEURS_SOURCES, mandatureEnCours, senateursActuels, aPartirDe } from '../src/utils/maires.js'
 import { lienNom, makeLiens } from '../src/utils/liens.js'
 import { DB_FILE, openDb, reader } from './db.mjs'
 import { imageSize } from './image-size.mjs'
@@ -249,6 +249,9 @@ main:focus { outline: none; }
 .maires-table tr.actuel th, .maires-table tr.actuel td { background: #edf5ee; }
 .maire-actuel { display: inline-block; margin-left: 0.2rem; padding: 0 0.35rem; border-radius: 999px; background: #1d4a2a; color: #fff; font-size: 0.72rem; font-weight: 600; }
 .maire-note { display: block; font-weight: 400; color: var(--muted); font-size: 0.8rem; line-height: 1.3; }
+.senateurs-table th[scope="row"] { width: 30%; }
+.senateurs-sieges { margin: 0; padding-left: 1rem; }
+.senateurs-sieges li + li { margin-top: 0.2rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .site-menu { position: relative; flex: none; }
 .site-menu summary { display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; box-sizing: border-box; border: 1px solid rgba(255, 255, 255, 0.85); border-radius: 50%; background: rgba(0, 0, 0, 0.18); cursor: pointer; list-style: none; }
@@ -479,6 +482,42 @@ function mairesHtml(maires) {
           <tbody>${rows}</tbody>
         </table>
         <p class="muted"><small>Source : ${esc(MAIRES_SOURCE)}.</small></p>`
+}
+// Présidents successifs d'une province (mandats de la fonction « Présidents de province ») : tableau de données.
+function presidentsHtml(ctx, presidents) {
+  if (!presidents.length) return ''
+  const rows = presidents
+    .map((m) => `<tr${m.fin ? '' : ' class="actuel"'}><td>${esc(mandatPeriode(m))}</td><th scope="row">${nameHtml(m.nom, { wikipedia: m.wikipedia })}${m.fin ? '' : ' <span class="maire-actuel">en fonction</span>'}${m.note ? `<small class="maire-note">${esc(m.note)}</small>` : ''}</th><td>${m.parti ? esc(m.parti) : '–'}</td></tr>`)
+    .join('')
+  const sources = presidentsSources(presidents, ctx.fonctions)
+    .map((x) => (x.url ? `<a href="${esc(x.url)}" rel="noopener noreferrer">${esc(x.texte)}</a>` : esc(x.texte)))
+    .join(' ; ')
+  return `        <h2>Présidents de la province</h2>
+        <table class="pop-table maires-table">
+          <caption>Les ${presidents.length} mandats de président de l'assemblée de la province, du premier au plus récent</caption>
+          <thead><tr><th scope="col">Mandat</th><th scope="col">Nom</th><th scope="col">Parti</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+        <p class="muted"><small>Sources : ${sources}.</small></p>`
+}
+// Sénateurs coutumiers d'une aire à chaque mandature (remplaçants : « puis … (à partir de …) ») : tableau de données.
+function senateursHtml(mandatures = []) {
+  if (!mandatures.length) return ''
+  const siege = (titulaires) => titulaires.map((t) => nameHtml(t.nom) + (t.depuis ? ` (${esc(aPartirDe(t.depuis))})` : '')).join(', puis ')
+  const rows = mandatures
+    .map((m) => {
+      const cours = mandatureEnCours(m)
+      return `<tr${cours ? ' class="actuel"' : ''}><th scope="row">${m.debut}-${m.fin}${cours ? ' <span class="maire-actuel">en cours</span>' : ''}</th><td><ul class="senateurs-sieges">${m.sieges.map((t) => `<li>${siege(t)}</li>`).join('')}</ul></td></tr>`
+    })
+    .join('')
+  const sources = SENATEURS_SOURCES.map((x) => `<a href="${esc(x.url)}" rel="noopener noreferrer">${esc(x.texte)}</a>`).join(' ; ')
+  return `        <h2>Sénateurs coutumiers</h2>
+        <table class="pop-table maires-table senateurs-table">
+          <caption>Les deux sénateurs coutumiers de l'aire à chaque mandature du Sénat coutumier, de la première à la plus récente</caption>
+          <thead><tr><th scope="col">Mandature</th><th scope="col">Sénateurs</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+        <p class="muted"><small>Chaque aire désigne deux sénateurs ; « puis » indique un remplacement en cours de mandature. Sources : ${sources}.</small></p>`
 }
 const eventItem = (root, e) => `<li><a href="${root}${eventPath(e.id)}">${esc(e.title)}</a> <small class="muted">${esc(e.dateText)}</small></li>`
 
@@ -1497,11 +1536,13 @@ function airePage(ctx, a) {
           <div><dt>Communes</dt><dd>${communes.length}</dd></div>
           <div><dt>Tribus</dt><dd>${tribus.length}</dd></div>
           <div><dt>Événements</dt><dd>${events.length}</dd></div>
+          ${senateursActuels(a.senateurs).length ? `<div><dt>Sénateurs coutumiers</dt><dd>${senateursActuels(a.senateurs).map((x) => nameHtml(x.nom)).join(' et ')}</dd></div>` : ''}
         </dl>
         <p>${esc(AIRE_TEXTS[a.id] || '')}</p>
         <p>${esc(aireFacts)}</p>
         <p>${esc(AIRE_COMMON)}</p>
         <p>Cette page présente ${communes.length > 1 ? `les ${communes.length} communes` : 'la commune'} de l'aire, ses ${plural(tribus.length, 'tribu', 'tribus')} et les ${plural(events.length, 'événement historique', 'événements historiques')} qui s'y sont déroulés. Les noms en langue des tribus sont donnés entre parenthèses quand ils sont connus.</p>
+${senateursHtml(a.senateurs)}
         <a class="cta" href="${root}">Voir les aires coutumières sur la carte interactive</a>
 ${section(`Communes de l'aire ${esc(a.nom)}`, communes, communeItem, ' class="columns"')}
 ${tribus.length ? `        <h2>Les ${tribus.length} tribus de l'aire ${esc(a.nom)}</h2>\n${tribuBlocks}` : ''}
@@ -1570,6 +1611,8 @@ function provincePage(ctx, p) {
   const path = provincePath(p)
   const root = '../../'
   const { communes, tribus, events } = provinceData(ctx, p)
+  const presidents = presidentsProvince(ctx.fonctions, p.id)
+  const president = presidents.findLast((m) => !m.fin)
   const info = PROVINCE_TEXTS[p.id] || {}
   const crumbs = [['Accueil', ''], ['Provinces', 'provinces/'], [p.nom, path]]
   const title = fitTitle(`${p.nom} : histoire, communes et tribus`, `${p.nom} : histoire`)
@@ -1614,6 +1657,7 @@ function provincePage(ctx, p) {
         <h1>${esc(p.nom)}</h1>
         <dl class="meta">
           ${p.chefLieu ? `<div><dt>Chef-lieu</dt><dd>${esc(p.chefLieu)}</dd></div>` : ''}
+          ${president ? `<div><dt>Présidence</dt><dd>${nameHtml(president.nom, { wikipedia: president.wikipedia })}</dd></div>` : ''}
           <div><dt>Communes</dt><dd>${communes.length}</dd></div>
           <div><dt>Tribus</dt><dd>${tribus.length}</dd></div>
           <div><dt>Événements</dt><dd>${events.length}</dd></div>
@@ -1621,6 +1665,7 @@ function provincePage(ctx, p) {
         </dl>
         ${info.text ? `<p>${esc(info.text)}</p>` : ''}
         <p>Ses ${communes.length} communes : ${esc(listText(communes.map((c) => c.nom)))}. Elles comptent ${plural(tribus.length, 'tribu', 'tribus')}, dont ${plural(withHistory.length, 'a', 'ont')} une page racontant ${withHistory.length > 1 ? 'leur' : 'son'} histoire.</p>
+${presidentsHtml(ctx, presidents)}
 ${populationHtml(p.populations, 'province', p.id === 'iles' ? '' : 'La commune de Poya est partagée entre la province Nord et la province Sud : chacune compte les habitants de sa partie.')}
         <h2>Contexte institutionnel</h2>
         <p>${esc(PROVINCE_COMMON)}</p>
