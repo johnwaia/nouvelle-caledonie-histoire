@@ -17,6 +17,8 @@ import { formatEventDate, parseDate, toDecimal } from '../src/utils/dates.js'
 import { communePath, eventPath, personnagePath, tribuHasPage, tribuPath } from '../src/utils/pages.js'
 import { communeOfEvent, norm, wordRe } from '../src/utils/rattachement.js'
 import { listItem } from '../src/utils/text.js'
+import { MAIRES_SOURCE, maireActuel, mandatPeriode } from '../src/utils/maires.js'
+import { lienNom, makeLiens } from '../src/utils/liens.js'
 import { DB_FILE, openDb, reader } from './db.mjs'
 import { imageSize } from './image-size.mjs'
 
@@ -104,8 +106,25 @@ const latest = (dates) => dates.filter(Boolean).sort().at(-1)
 // Commune et tribus d'un événement : src/utils/rattachement.js (partagé avec la carte).
 
 /* ---------- Données ---------- */
+// Noms de personnes (src/utils/liens.js) : page du personnage sur le site, sinon page Wikipédia.
+// Toutes les pages statiques qui citent des noms sont à deux niveaux de la racine (evenements/<id>/…).
+let LIENS = new Map()
+function nameHtml(name, { root = '../../', self = null, wikipedia = null, bold = false } = {}) {
+  const text = bold ? `<strong>${esc(name)}</strong>` : esc(name)
+  const l = lienNom(LIENS, name, { root, self, wikipedia })
+  if (!l) return text
+  return l.externe ? `<a href="${esc(l.href)}" rel="noopener noreferrer">${text}<span class="sr-only"> (Wikipédia)</span></a>` : `<a href="${esc(l.href)}">${text}</a>`
+}
+// Texte avec des noms **en gras** : liens des noms (nameHtml).
+const boldHtml = (s, opts = {}) =>
+  String(s ?? '')
+    .split(/\*\*(.+?)\*\*/)
+    .map((part, i) => (i % 2 ? nameHtml(part, { ...opts, bold: true }) : esc(part)))
+    .join('')
+
 function siteData(db) {
   const data = readAll(reader(db))
+  LIENS = makeLiens(data.personnages, data.nomsLiens)
   const events = data.events
     .map((e, position) => ({ ...e, t: toDecimal(parseDate(e.date)), position, dateText: formatEventDate(e) }))
     .filter((e) => Number.isFinite(e.t))
@@ -223,6 +242,13 @@ main:focus { outline: none; }
 .pop-table th, .pop-table td { padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--line); text-align: right; vertical-align: bottom; }
 .pop-table thead th { font-size: 0.78rem; font-weight: 600; color: var(--muted); line-height: 1.2; }
 .pop-table th[scope='row'], .pop-table thead th:first-child { text-align: left; }
+.maires-table th, .maires-table td { text-align: left; vertical-align: top; }
+.maires-table td:first-child { width: 28%; color: var(--muted); }
+.maires-table th[scope="row"] { width: 47%; }
+.maires-table tbody th { font-weight: 600; }
+.maires-table tr.actuel th, .maires-table tr.actuel td { background: #edf5ee; }
+.maire-actuel { display: inline-block; margin-left: 0.2rem; padding: 0 0.35rem; border-radius: 999px; background: #1d4a2a; color: #fff; font-size: 0.72rem; font-weight: 600; }
+.maire-note { display: block; font-weight: 400; color: var(--muted); font-size: 0.8rem; line-height: 1.3; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .site-menu { position: relative; flex: none; }
 .site-menu summary { display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; box-sizing: border-box; border: 1px solid rgba(255, 255, 255, 0.85); border-radius: 50%; background: rgba(0, 0, 0, 0.18); cursor: pointer; list-style: none; }
@@ -440,11 +466,25 @@ function populationHtml(pops, zone, note = '') {
         </table>
         <p class="muted"><small>Population municipale : personnes qui ont leur résidence habituelle dans la ${zone}. <span aria-hidden="true">*</span> Population totale : population municipale et personnes « comptées à part » (personnes rattachées à une tribu de la ${zone} qui résident ailleurs, élèves internes, militaires…), qui sont aussi comptées dans leur commune de résidence. <span aria-hidden="true">**</span> 2025 : population de référence ; les années précédentes : populations légales.${note ? ' ' + esc(note) : ''} Source : <a href="https://www.isee.nc/population/recensement" rel="noopener noreferrer">ISEE, recensements de la population</a>.</small></p>`
 }
+// Maires successifs d'une commune : tableau de données (titre, en-têtes de colonnes et de lignes).
+function mairesHtml(maires) {
+  if (!maires?.length) return ''
+  const rows = maires
+    .map((m) => `<tr${m.fin ? '' : ' class="actuel"'}><td>${esc(mandatPeriode(m))}</td><th scope="row">${nameHtml(m.nom, { wikipedia: m.wikipedia })}${m.fin ? '' : ' <span class="maire-actuel">en fonction</span>'}${m.note ? `<small class="maire-note">${esc(m.note)}</small>` : ''}</th><td>${m.parti ? esc(m.parti) : '–'}</td></tr>`)
+    .join('')
+  return `      <h2>Maires</h2>
+        <table class="pop-table maires-table">
+          <caption>Les ${maires.length} mandats de maire de la commune, du premier au plus récent</caption>
+          <thead><tr><th scope="col">Mandat</th><th scope="col">Maire</th><th scope="col">Parti</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+        <p class="muted"><small>Source : ${esc(MAIRES_SOURCE)}.</small></p>`
+}
 const eventItem = (root, e) => `<li><a href="${root}${eventPath(e.id)}">${esc(e.title)}</a> <small class="muted">${esc(e.dateText)}</small></li>`
 
 // Texte des biographies : lignes « - … » en liste, **…** en gras (comme sur la carte).
-function richText(text) {
-  const bold = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+function richText(text, opts = {}) {
+  const bold = (s) => boldHtml(s, opts)
   const out = []
   let list = null
   for (const line of String(text || '').split('\n')) {
@@ -739,7 +779,6 @@ ${blocks.join('\n')}
 /* ---------- Communes ---------- */
 // Ligne courte terminée par un point (« Époque précoloniale. ») : intertitre, comme sur la carte.
 // Noms de personnes **en gras** dans les textes des fiches
-const boldHtml = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
 const historyLine = (p) => (p.length < 70 && /^[^.]+\.$/.test(p) ? `<h3>${esc(p.slice(0, -1))}</h3>` : `<p>${boldHtml(p)}</p>`)
 
 // Nom kanak d'une commune : source (« libellé|adresse ») et mention dans les listes
@@ -811,12 +850,14 @@ function communePage(ctx, c) {
           <div><dt>Aire coutumière</dt><dd>${aire ? `<a href="${root}${airePath(aire)}">${esc(c.aire)}</a>` : esc(c.aire)}</dd></div>
           <div><dt>Tribus</dt><dd>${tribus.length}</dd></div>
           <div><dt>Événements</dt><dd>${events.length}</dd></div>
+          ${maireActuel(c.maires) ? `<div><dt>Maire</dt><dd>${nameHtml(maireActuel(c.maires).nom, { wikipedia: maireActuel(c.maires).wikipedia })}</dd></div>` : ''}
           ${populationMeta(c.populations)}
         </dl>
 ${c.image ? figure(ctx, root, c.image, c.image.alt || c.nom, true) : ''}
         ${lines(c.resume).map((p) => `<p>${boldHtml(p)}</p>`).join('\n        ')}
         <a class="cta" href="${root}#commune=${encodeURIComponent(c.id)}">Voir ${esc(c.nom)} sur la carte interactive</a>
 ${populationHtml(c.populations, 'commune', c.id === 'poya' ? 'Poya est partagée entre la province Nord et la province Sud (décret du 26 avril 1989).' : '')}
+${mairesHtml(c.maires)}
 ${histoire ? `      <h2>Histoire</h2>\n        ${lines(histoire).map(historyLine).join('\n        ')}` : ''}
 ${section(`Événements ${esc(aCommune(c.nom))}`, events, (e) => eventItem(root, e))}
 ${section(`Les ${tribus.length} tribus ${esc(deCommune(c.nom))}`, tribus, tribuItem, ' class="columns"')}
@@ -1013,7 +1054,7 @@ function personnagePage(ctx, p) {
           ${p.wikipedia ? `<div><dt>Wikipédia</dt><dd><a href="${esc(p.wikipedia)}" rel="noopener noreferrer">${esc(p.nom)}</a></dd></div>` : ''}
         </dl>
 ${figure(ctx, root, { url: p.image, credit: p.credit }, p.nom, true, 'portrait')}
-        ${richText(p.legende)}
+        ${richText(p.legende, { self: p.id })}
 ${section('Fonctions occupées', roles, roleItem)}
 ${section('Événements liés', mentions, (e) => eventItem(root, e))}
         <a class="cta" href="${root}${event ? `#evenement=${encodeURIComponent(event.id)}` : ''}">${event ? `Voir « ${esc(event.title)} » sur la carte interactive` : 'Ouvrir la carte interactive'}</a>

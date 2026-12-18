@@ -135,6 +135,22 @@ CREATE TABLE commune_sources (
   PRIMARY KEY (commune_id, position)
 ) STRICT;
 
+-- Maires successifs de chaque commune, d'après les listes des articles Wikipédia des communes (« Liste des maires
+-- de Nouméa » pour Nouméa) et « Élections municipales de 2026 en Nouvelle-Calédonie » ; fiche et page de la commune.
+-- Dates AAAA, AAAA-MM ou AAAA-MM-JJ ; fin vide : toujours en fonction.
+CREATE TABLE maires (
+  commune_id TEXT NOT NULL REFERENCES communes(id) ON DELETE CASCADE,
+  position   INTEGER NOT NULL,
+  nom        TEXT NOT NULL,
+  debut      TEXT NOT NULL,
+  fin        TEXT,
+  parti      TEXT,
+  note       TEXT, -- profession, autres fonctions, démission ou décès en fonction
+  wikipedia  TEXT, -- page Wikipédia du maire (lien sur son nom)
+  PRIMARY KEY (commune_id, position),
+  CHECK (fin IS NULL OR fin >= substr(debut, 1, length(fin)))
+) STRICT;
+
 CREATE TABLE tribus (
   id           TEXT PRIMARY KEY,
   nom          TEXT NOT NULL,
@@ -180,6 +196,15 @@ CREATE TABLE personnages (
   event_id   TEXT REFERENCES events(id) ON DELETE SET NULL, -- fiche ouverte au clic
   wikipedia  TEXT, -- page Wikipédia de la personne (lien sur son nom)
   CHECK (fin >= debut)
+) STRICT;
+
+-- Noms de personnes cités en gras dans les textes (**Nom**) : lien vers la page du personnage du site
+-- (autre graphie ou forme courte de son nom ; son nom exact suffit sans ligne ici) ou vers sa page Wikipédia.
+CREATE TABLE noms_liens (
+  nom           TEXT PRIMARY KEY, -- tel qu'il est écrit entre ** **
+  personnage_id TEXT REFERENCES personnages(id) ON DELETE CASCADE,
+  wikipedia     TEXT,
+  CHECK ((personnage_id IS NULL) <> (wikipedia IS NULL))
 ) STRICT;
 
 -- Fonctions politiques (boutons de la carte), d'après la chronologie d'Isabelle Leblic (2018).

@@ -4,7 +4,9 @@ import PhotoFigure from './PhotoFigure.vue'
 import BoldText from './BoldText.vue'
 import PopulationTable from './PopulationTable.vue'
 import ProposeButton from './ProposeButton.vue'
+import NomLien from './NomLien.vue'
 import { communePath } from '../utils/pages.js'
+import { mandatPeriode, maireActuel, MAIRES_SOURCE } from '../utils/maires.js'
 
 const props = defineProps({
   commune: { type: Object, required: true },
@@ -35,6 +37,8 @@ const nomKanakSource = computed(() => {
   return { label, url }
 })
 const population = computed(() => props.commune.populations?.at(-1) || null)
+const maires = computed(() => props.commune.maires || [])
+const maire = computed(() => maireActuel(maires.value))
 </script>
 
 <template>
@@ -70,6 +74,7 @@ const population = computed(() => props.commune.populations?.at(-1) || null)
           </dd>
         </div>
         <div v-if="tribus.length"><dt>Tribus</dt><dd>{{ tribus.length }}</dd></div>
+        <div v-if="maire"><dt>Maire</dt><dd><NomLien :nom="maire.nom" :wikipedia="maire.wikipedia" /></dd></div>
         <div v-if="population"><dt>Population ({{ population.annee }})</dt><dd>{{ population.municipale.toLocaleString('fr-FR') }} habitants</dd></div>
       </dl>
 
@@ -79,6 +84,29 @@ const population = computed(() => props.commune.populations?.at(-1) || null)
       </section>
 
       <PopulationTable :populations="commune.populations || []" zone="commune" :note="commune.id === 'poya' ? POYA : ''" />
+
+      <!-- Maires successifs : tableau de données avec titre et en-têtes (RGAA 5.4, 5.6, 5.7) -->
+      <section v-if="maires.length" class="tribu-section commune-maires">
+        <h3>Maires</h3>
+        <table class="pop-table maires-table">
+          <caption>Les {{ maires.length }} mandats de maire de la commune, du premier au plus récent</caption>
+          <thead>
+            <tr>
+              <th scope="col">Mandat</th>
+              <th scope="col">Maire</th>
+              <th scope="col">Parti</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(m, i) in maires" :key="i" :class="{ actuel: !m.fin }">
+              <td>{{ mandatPeriode(m) }}</td>
+              <th scope="row"><NomLien :nom="m.nom" :wikipedia="m.wikipedia" /><span v-if="!m.fin" class="maire-actuel"><span class="visually-hidden">, </span>en fonction</span><small v-if="m.note" class="maire-note">{{ m.note }}</small></th>
+              <td>{{ m.parti || '–' }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="pop-notes">Source : {{ MAIRES_SOURCE }}.</p>
+      </section>
 
       <section v-if="tribus.length" class="tribu-section">
         <h3>Tribus de la commune</h3>

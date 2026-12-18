@@ -6,10 +6,12 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { formatEventDate } from '../utils/dates'
+import NomLien from './NomLien.vue'
 
 const props = defineProps({
   fonctions: { type: Array, default: () => [] }, // { id, nom, description, periodes: [{ debut, fin }], mandats: [{ nom, precision, debut, fin, page, source, url }] }
   year: { type: Number, default: null },
+  nouveaux: { type: Array, default: () => [] }, // postes pourvus pour la première fois : { id, poste, annee, titulaires }
 })
 const emit = defineEmits(['close'])
 
@@ -22,6 +24,8 @@ const yearOf = (d) => Number.parseInt(d, 10)
 const exists = (f, y) => f.periodes.some((p) => p.debut <= y && (p.fin == null || y <= p.fin))
 const active = computed(() => (props.year == null ? [] : props.fonctions.filter((f) => exists(f, props.year))))
 
+// Postes qui ont pour la première fois un titulaire (cette année, ou depuis l'année précédente de la frise).
+const pourvu = (t) => `${t.poste} — ${t.titulaires.join(', ')}${t.annee !== props.year ? ` (${t.annee})` : ''}`
 const selectedId = ref(null)
 const selected = computed(() => active.value.find((f) => f.id === selectedId.value) || null)
 // Le poste disparaît avec l'année choisie : le détail se referme.
@@ -66,6 +70,10 @@ onBeforeUnmount(() => {
       <h2>Fonctions politiques <span>en {{ year }}</span></h2>
       <button type="button" class="fonctions-close" aria-label="Fermer les fonctions politiques" @click="emit('close')">×</button>
     </header>
+    <p v-if="nouveaux.length" class="signal-note">
+      {{ nouveaux.length > 1 ? 'Premiers titulaires de ces postes' : 'Premier titulaire de ce poste' }} :
+      {{ nouveaux.map((t) => pourvu(t)).join(' ; ') }}.
+    </p>
     <div v-if="active.length" class="fonctions-buttons">
       <button
         v-for="f in active"
@@ -88,8 +96,7 @@ onBeforeUnmount(() => {
       <ul v-if="holders.length" class="fonctions-list">
         <li v-for="(m, i) in holders" :key="i">
           <strong>
-            <a v-if="m.wikipedia" class="wiki-name" :href="m.wikipedia" target="_blank" rel="noopener" :title="`Wikipédia — ${m.nom} (nouvel onglet)`">{{ m.nom }}<span class="visually-hidden"> (Wikipédia, nouvel onglet)</span></a>
-            <template v-else>{{ m.nom }}</template>
+            <NomLien :nom="m.nom" :wikipedia="m.wikipedia" />
           </strong>
           <span v-if="m.precision">{{ m.precision }}</span>
           <small>

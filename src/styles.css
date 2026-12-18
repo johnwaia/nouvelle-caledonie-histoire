@@ -1127,6 +1127,15 @@ a[target='_blank']::after { content: '\2197'; content: '\2197' / ''; display: in
 .pop-renvoi { font-weight: 400; }
 .pop-notes { margin: 0.45rem 0 0; font-size: 0.72rem; color: var(--muted); line-height: 1.4; }
 
+/* Maires successifs (fiche commune) : mandat, maire et parti alignés à gauche ; le maire en fonction en évidence */
+.maires-table th, .maires-table td { text-align: left; vertical-align: top; }
+.maires-table td:first-child { width: 28%; color: var(--muted); }
+.maires-table th[scope="row"] { width: 47%; }
+.maires-table tbody th { font-weight: 600; }
+.maires-table tr.actuel th, .maires-table tr.actuel td { background: #edf5ee; }
+.maire-actuel { display: inline-block; margin-left: 0.2rem; padding: 0 0.35rem; border-radius: 999px; background: var(--primary); color: #fff; font-size: 0.66rem; font-weight: 600; }
+.maire-note { display: block; font-weight: 400; color: var(--muted); font-size: 0.7rem; line-height: 1.3; }
+
 /* « Ce jour-là » : événements survenus le même jour, les années passées (bulle à la place de la légende) */
 .cejour-intro { margin: 0 0 0.5rem; color: var(--muted); }
 .cejour-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.7rem; }
@@ -1154,6 +1163,23 @@ a[target='_blank']::after { content: '\2197'; content: '\2197' / ''; display: in
 .propose-dialog .propose-image button, .propose-files button { justify-self: start; padding: 0.3rem 0.7rem; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--primary); }
 .propose-files { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.4rem; }
 .propose-files li { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; overflow-wrap: anywhere; }
+
+/* Boutons « Fonctions politiques » (année de la première fonction) et « Population » (année de recensement) :
+   pastille orange fixe et pulsation (halo blanc, léger rebond). Sans animation, la pastille reste. */
+.tribus-toggle.signal { position: relative; animation: signal-halo 1.8s ease-out infinite, signal-rebond 1.8s ease-in-out infinite; }
+.tribus-toggle.signal::after {
+  content: ''; position: absolute; top: -3px; right: -3px; width: 11px; height: 11px; border-radius: 50%;
+  background: #f28c28; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+@keyframes signal-halo {
+  0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.75), 0 1px 4px rgba(0, 0, 0, 0.3); }
+  70%, 100% { box-shadow: 0 0 0 10px rgba(255, 255, 255, 0), 0 1px 4px rgba(0, 0, 0, 0.3); }
+}
+@keyframes signal-rebond { 0%, 60%, 100% { transform: translateY(0); } 20% { transform: translateY(-3px); } 40% { transform: translateY(0); } }
+/* Panneau ouvert : première fonction politique, ou recensement de l'année */
+.signal-note { margin: 0 0 0.5rem; padding: 0.3rem 0.55rem; border-radius: 8px; background: #fde8d7; color: #7c2d12; font-size: 0.8rem; font-weight: 600; }
+html.motion-off .tribus-toggle.signal { animation: none; }
+@media (prefers-reduced-motion: reduce) { .tribus-toggle.signal { animation: none; } }
 
 /* Coïncidences de l'histoire : bouton doré de l'en-tête, brillant et animé (reflet, balancement, halo), affiché
    seulement à l'année d'une coïncidence ; bulle à la place des panneaux Fonctions et Population (CoincidencePanel.vue) */

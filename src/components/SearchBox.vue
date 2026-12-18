@@ -4,10 +4,10 @@ import { plainText } from '../utils/text.js'
 
 /*
  * Moteur de recherche unique : une seule saisie cherche à la fois parmi les événements, les personnages,
- * les communes, les tribus, les aires coutumières et les provinces, par leur nom et par leur texte
+ * les communes, les tribus, les villages et hameaux, les aires coutumières et les provinces, par leur nom et par leur texte
  * (fiches des événements, biographies, histoire des communes…) : un nom cité dans un texte est donc trouvé.
  * Pour une tribu ou une commune, la carte n'affiche alors que l'élément choisi ; un événement s'ouvre dans
- * sa fiche, une aire ou une province dans la sienne, un personnage sur la page de sa biographie.
+ * sa fiche, un village, un hameau, une aire ou une province dans la sienne, un personnage sur la page de sa biographie.
  */
 const props = defineProps({
   tribus: { type: Array, default: () => [] },
@@ -16,6 +16,7 @@ const props = defineProps({
   personnages: { type: Array, default: () => [] },
   aires: { type: Array, default: () => [] },
   provinces: { type: Array, default: () => [] },
+  villages: { type: Array, default: () => [] }, // villes, villages et hameaux (fiche « lieu »)
   focus: { type: Object, default: null }, // { type: 'tribu' | 'commune', id }
 })
 const emit = defineEmits(['choose', 'clear'])
@@ -46,9 +47,11 @@ const TYPES = {
   personnage: { label: 'Personnage', rank: 0 },
   commune: { label: 'Commune', rank: 1 },
   tribu: { label: 'Tribu', rank: 2 },
-  aire: { label: 'Aire coutumière', rank: 3 },
-  province: { label: 'Province', rank: 4 },
-  evenement: { label: 'Événement', rank: 5 },
+  village: { label: 'Village', rank: 3 },
+  hameau: { label: 'Hameau', rank: 4 },
+  aire: { label: 'Aire coutumière', rank: 5 },
+  province: { label: 'Province', rank: 6 },
+  evenement: { label: 'Événement', rank: 7 },
 }
 
 // Chaque élément : nom affiché, autres noms (nom kanak, lieu, année…) et texte libre (fiche, biographie).
@@ -61,6 +64,7 @@ const items = computed(() => {
   props.personnages.forEach((p) => add('personnage', p.id, p.nom, 'biographie', '', `${p.resume || ''}\n${p.legende || ''}`))
   props.communes.forEach((c) => add('commune', c.id, c.nom, [c.nomKanak, c.aire].filter(Boolean).join(' · '), `${c.nomKanak || ''} ${c.aire || ''}`, `${c.resume || ''}\n${c.histoire || ''}`))
   props.tribus.forEach((t) => add('tribu', t.id, t.nom, [t.nomLocal, t.commune].filter(Boolean).join(' · '), `${t.nomLocal || ''} ${t.commune || ''}`, ''))
+  props.villages.forEach((v) => add(v.type === 'hameau' ? 'hameau' : 'village', v.id, v.nom, [v.chefLieu ? 'chef-lieu' : '', v.nomLocal, v.commune].filter(Boolean).join(' · '), `${v.nomLocal || ''} ${v.commune || ''}`, ''))
   props.aires.forEach((a) => add('aire', a.id, a.nom, '', '', a.description))
   props.provinces.forEach((p) => add('province', p.id, p.nom, p.chefLieu ? `chef-lieu : ${p.chefLieu}` : '', p.chefLieu || '', p.description))
   props.events.forEach((e, i) => add('evenement', e.id, e.title, `${e.dateText} · ${e.place}`, `${e.place} ${e.year}`, e.description, i))

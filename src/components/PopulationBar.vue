@@ -45,6 +45,7 @@ onBeforeUnmount(() => {
     </header>
     <div aria-live="polite">
     <template v-if="current">
+      <p v-if="current.annee === year" class="signal-note">Il y a eu un recensement en {{ year }}.</p>
       <p v-if="current.annee !== year" class="population-note">Pas de recensement en {{ year }} : dernier recensement, en {{ current.annee }}.</p>
       <p v-else-if="current.note" class="population-note">Recensement colonial de {{ current.annee }}.</p>
       <dl class="population-now">

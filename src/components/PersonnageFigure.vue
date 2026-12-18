@@ -59,7 +59,7 @@ onBeforeUnmount(() => {
           <template v-else>{{ personnage.nom }}</template>
         </strong>
         <template v-if="open">
-          <div v-if="bio.trim()" class="personnage-bio"><RichText :text="bio" /></div>
+          <div v-if="bio.trim()" class="personnage-bio"><RichText :text="bio" :self="personnage.id" /></div>
           <button v-if="personnage.eventId" type="button" class="personnage-link" @click="emit('select', personnage.eventId)">
             Voir la fiche
           </button>

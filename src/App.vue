@@ -17,6 +17,8 @@ import PopulationBar from './components/PopulationBar.vue'
 import CeJourPanel from './components/CeJourPanel.vue'
 import CoincidencePanel from './components/CoincidencePanel.vue'
 import LieuPanel from './components/LieuPanel.vue'
+import { makeLiens } from './utils/liens.js'
+import { liens } from './utils/liensStore.js'
 import AProposPanel from './components/AProposPanel.vue'
 import MapLayersMenu from './components/MapLayersMenu.vue'
 import { animationsOn, reducedBySystem } from './utils/motion.js'
@@ -129,6 +131,7 @@ async function load() {
     provinces.value = data.provinces
     personnages.value = (data.personnages || []).map((p) => ({ ...p, image: resolveUrl(p.image) }))
     fonctions.value = data.fonctions || []
+    liens.value = makeLiens(data.personnages || [], data.nomsLiens || [])
     recensements.value = data.recensements || []
     coincidences.value = data.coincidences || []
     mines.value = data.mines || []
@@ -316,6 +319,10 @@ function chooseFromSearch(f) {
   if (f.type === 'aire') return openAire(f.id)
   if (f.type === 'province') return openProvince(f.id)
   if (f.type === 'personnage') return location.assign(personnagePath(f.id))
+  if (f.type === 'village' || f.type === 'hameau') {
+    const village = villages.value.find((v) => v.id === f.id)
+    return village && (selectedLieu.value = { kind: 'village', key: village.id, village })
+  }
   focus.value = f
   if (f.type === 'tribu') selectTribu(f.id)
   else selectCommune(f.id)
@@ -381,15 +388,48 @@ function toggleLegend() {
 // Fonctions politiques de l'année : panneau à la place de la légende.
 const showFonctions = ref(false)
 function toggleFonctions() {
+  if (fonctionsSignal.value) markSeen(`fonctions-${selectedYear.value}`)
   showFonctions.value = !showFonctions.value
   if (showFonctions.value) {
     showLegend.value = showPopulation.value = showCeJour.value = showCoincidence.value = false
     infoLayer.value = null
   }
 }
+// Boutons signalés (animation et pastille) : « Fonctions politiques » quand un poste a pour la première fois
+// un titulaire, « Population » à chaque recensement. Ce qui tombe une année sans
+// événement (absente de la frise, comme les recensements de 1921 ou 1936) est signalé à l'année suivante de la
+// frise. Annoncé aussi aux lecteurs d'écran.
+const prevTimelineYear = computed(() => {
+  const list = years.value.map((x) => x.year)
+  const i = list.indexOf(selectedYear.value)
+  return i > 0 ? list[i - 1] : -Infinity
+})
+const sinceLastYear = (y) => y > prevTimelineYear.value && y <= selectedYear.value
+// Premier titulaire de chaque poste (plusieurs s'ils commencent le même jour, comme les présidents de région).
+const premiersTitulaires = computed(() =>
+  fonctions.value
+    .filter((f) => f.mandats?.length)
+    .map((f) => {
+      const debut = f.mandats.map((m) => m.debut).sort()[0]
+      return { id: f.id, poste: f.nom, annee: Number.parseInt(debut, 10), titulaires: f.mandats.filter((m) => m.debut === debut).map((m) => m.nom) }
+    }),
+)
+const nouveauxTitulaires = computed(() => premiersTitulaires.value.filter((t) => sinceLastYear(t.annee)))
+const fonctionsSignal = computed(() => nouveauxTitulaires.value.length > 0)
+// Année du recensement signalé (null : aucun).
+const populationSignalYear = computed(() => recensements.value.filter((r) => sinceLastYear(r.annee)).at(-1)?.annee ?? null)
+const populationSignal = computed(() => populationSignalYear.value != null)
+// Un clic sur le bouton signalé arrête son animation pour de bon (pastille comprise) ; le panneau ouvert
+// indique alors la ou les nouvelles fonctions politiques, ou le recensement.
+const signalsVus = ref(new Set())
+const markSeen = (key) => (signalsVus.value = new Set([...signalsVus.value, key]))
+const fonctionsAnime = computed(() => fonctionsSignal.value && !signalsVus.value.has(`fonctions-${selectedYear.value}`))
+const populationAnime = computed(() => populationSignal.value && !signalsVus.value.has(`population-${populationSignalYear.value}`))
+
 // Population de l'année (dernier recensement) : même place que la légende et les fonctions.
 const showPopulation = ref(false)
 function togglePopulation() {
+  if (populationSignal.value) markSeen(`population-${populationSignalYear.value}`)
   showPopulation.value = !showPopulation.value
   if (showPopulation.value) {
     showLegend.value = showFonctions.value = showCeJour.value = showCoincidence.value = false
@@ -704,7 +744,12 @@ watch([selectedYear, selectedMonth], ([year, month], [prevYear]) => {
     const n = visibleEvents.value.length
     const when = month ? `${MONTH_FULL[month - 1]} ${yearLabel(year)}` : months.value.length ? `${yearLabel(year)}, autres mois` : yearLabel(year)
     const c = yearCoincidences.value.length
-    const extra = c ? (c > 1 ? `, et ${c} coïncidences de l’histoire` : ', et une coïncidence de l’histoire') : ''
+    const extra =
+      (fonctionsSignal.value
+        ? `, ${nouveauxTitulaires.value.length > 1 ? 'premiers titulaires de postes politiques' : 'premier titulaire d’un poste politique'}`
+        : '') +
+      (populationSignal.value ? ', recensement de la population' : '') +
+      (c ? (c > 1 ? `, et ${c} coïncidences de l’histoire` : ', et une coïncidence de l’histoire') : '')
     yearStatus.value = `${when} : ${n ? `${n} événement${n > 1 ? 's' : ''}` : 'aucun événement'} sur la carte${extra}`
   }, 600)
 })
@@ -852,7 +897,7 @@ onBeforeUnmount(() => {
         </button>
         <button
           class="tribus-toggle"
-          :class="{ on: showFonctions }"
+          :class="{ on: showFonctions, signal: fonctionsAnime }"
           :aria-pressed="showFonctions"
           :disabled="loading || !!error || !fonctions.length"
           data-fonctions-toggle
@@ -866,7 +911,7 @@ onBeforeUnmount(() => {
         </button>
         <button
           class="tribus-toggle"
-          :class="{ on: showPopulation }"
+          :class="{ on: showPopulation, signal: populationAnime }"
           :aria-pressed="showPopulation"
           :disabled="loading || !!error || !recensements.length"
           data-population-toggle
@@ -980,6 +1025,7 @@ onBeforeUnmount(() => {
         :events="events"
         :personnages="personnages"
         :aires="aireList"
+        :villages="villages"
         :provinces="provinceList"
         :focus="focus"
         @choose="chooseFromSearch"
@@ -998,7 +1044,7 @@ onBeforeUnmount(() => {
         @close="showLegend = false"
         @toggle-motion="animationsOn = !animationsOn"
       />
-      <FonctionsBar v-if="showFonctions" :fonctions="fonctions" :year="selectedYear" @close="showFonctions = false" />
+      <FonctionsBar v-if="showFonctions" :fonctions="fonctions" :year="selectedYear" :nouveaux="nouveauxTitulaires" @close="showFonctions = false" />
       <PopulationBar v-if="showPopulation" :recensements="recensements" :year="selectedYear" @close="showPopulation = false" />
       <CoincidencePanel
         v-if="showCoincidence && yearCoincidences.length"

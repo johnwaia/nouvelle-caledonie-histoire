@@ -127,6 +127,10 @@ function populationsOf(all, table, key) {
 function readCommunes(all) {
   const sources = groupBy(all('SELECT * FROM commune_sources ORDER BY commune_id, position'), 'commune_id')
   const populations = populationsOf(all, 'commune_populations', 'commune_id')
+  // Maires successifs (table absente des anciennes bases)
+  const maires = all("SELECT 1 FROM sqlite_master WHERE name = 'maires'").length
+    ? groupBy(all('SELECT commune_id, nom, debut, fin, parti, note, wikipedia FROM maires ORDER BY commune_id, position'), 'commune_id')
+    : () => []
   const rows = all(
     `SELECT communes.*, provinces.cle AS province, aires.nom AS aire, ${WITH_IMAGE} FROM communes
      JOIN provinces ON provinces.id = communes.province_id
@@ -150,6 +154,7 @@ function readCommunes(all) {
       image: imageOf(r),
       sources: sources(r.id),
       populations: populations(r.id),
+      maires: maires(r.id).map((m) => compact({ nom: m.nom, debut: m.debut, fin: m.fin, parti: m.parti, note: m.note, wikipedia: m.wikipedia })),
     }),
   )
 }
@@ -270,6 +275,12 @@ function readCoincidences(all) {
   }))
 }
 
+// Noms cités dans les textes → personnage du site ou page Wikipédia (table absente des anciennes bases).
+function readNomsLiens(all) {
+  if (!all("SELECT 1 FROM sqlite_master WHERE name = 'noms_liens'").length) return []
+  return all('SELECT nom, personnage_id, wikipedia FROM noms_liens ORDER BY nom').map((r) => compact({ nom: r.nom, personnage: r.personnage_id, wikipedia: r.wikipedia }))
+}
+
 export function readAll(all) {
   const events = readEvents(all)
   const communes = readCommunes(all)
@@ -288,5 +299,6 @@ export function readAll(all) {
     mines: readMines(all),
     groupes: readGroupes(all),
     coincidences: readCoincidences(all),
+    nomsLiens: readNomsLiens(all),
   }
 }
