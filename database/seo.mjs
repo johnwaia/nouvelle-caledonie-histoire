@@ -9,6 +9,8 @@
  *   periodes/<id>/     une page par grande période (introduction, événements, communes et tribus)
  *   aires-coutumieres/, provinces/ : les aires coutumières et les provinces (index et une page chacune)
  *   themes/patrimoine-culture-kanak/, comprendre/, ressources-pedagogiques/ : pages de synthèse
+ *   glossaire/        les définitions des termes difficiles (données aussi au bas de chaque fiche)
+ *   api/, api/v1/*.json : l'API statique pour les développeurs (database/api.mjs) et sa documentation
  *   sitemap.xml, robots.txt, 404.html
  * La carte interactive (index.html) reste la page principale ; chaque page renvoie vers elle.
  */
@@ -19,6 +21,9 @@ import { communeOfEvent, norm, wordRe } from '../src/utils/rattachement.js'
 import { listItem } from '../src/utils/text.js'
 import { MAIRES_SOURCE, maireActuel, mandatPeriode, presidentsProvince, presidentsSources, SENATEURS_SOURCES, mandatureEnCours, senateursActuels, aPartirDe } from '../src/utils/maires.js'
 import { lienNom, makeLiens } from '../src/utils/liens.js'
+import { glossaireAncre, termesDuTexte } from '../src/utils/glossaire.js'
+import { acteChef, CHEFS_NOTE, fonctionChefMin } from '../src/utils/chefs.js'
+import { API_RESOURCES, API_ROOT, apiFiles } from './api.mjs'
 import { DB_FILE, openDb, reader } from './db.mjs'
 import { imageSize } from './image-size.mjs'
 
@@ -173,6 +178,8 @@ function context(db, siteUrl) {
   const periodOf = (e) => periods.find((p) => e.t >= p.from && (p.to == null || e.t < p.to)) || periods.at(-1)
   const aires = (data.aires?.features || []).map((f) => f.properties)
   const provinces = (data.provinces?.features || []).map((f) => f.properties)
+  const glossaire = [...(data.glossaire || [])].sort((a, b) => byName(a.terme, b.terme))
+  const termesOf = new Map(events.map((e) => [e.id, termesDuTexte(`${e.title}\n${e.description || ''}`, glossaire)]))
   const personnages = [...data.personnages].sort((a, b) => a.debut - b.debut || (a.mois || 0) - (b.mois || 0) || byName(a.nom, b.nom))
   return {
     siteUrl,
@@ -183,6 +190,8 @@ function context(db, siteUrl) {
     tribus,
     personnages,
     fonctions: data.fonctions || [],
+    glossaire,
+    termesOf: (e) => termesOf.get(e.id) || [],
     periods,
     periodOf,
     aires,
@@ -299,6 +308,15 @@ h3.annee { font-family: ${TITLE_FONT}; font-weight: 400; font-size: 1.6rem; lett
 .years small, .muted { color: var(--muted); }
 .columns { columns: 2 14rem; padding-left: 1.1rem; }
 .columns li { break-inside: avoid; margin: 0.15rem 0; }
+.definitions > div { margin: 0 0 0.6rem; }
+.definitions dt { font-weight: 700; }
+.definitions dd { margin: 0.1rem 0 0; }
+.lettres { display: flex; flex-wrap: wrap; gap: 0.25rem 0.6rem; list-style: none; padding: 0; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 0.7rem 0.9rem; font-size: 0.82rem; line-height: 1.45; }
+code { font-family: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace; font-size: 0.9em; }
+.api-table th[scope='row'] { text-align: left; overflow-wrap: anywhere; }
+.api-table td { text-align: left; vertical-align: top; }
+.lettres a { display: inline-block; min-width: 1.6rem; padding: 0.2rem; text-align: center; }
 .site-footer { border-top: 1px solid var(--line); padding: 1.2rem; text-align: center; font-size: 0.85rem; color: var(--muted); }
 `
 
@@ -317,6 +335,8 @@ const NAV = [
   ['communes/', 'Communes et tribus'],
   ['personnages/', 'Personnages'],
   ['ressources-pedagogiques/', 'Ressources pédagogiques'],
+  ['glossaire/', 'Glossaire'],
+  ['api/', 'API'],
   ['accessibilite/', 'Accessibilité'],
 ]
 const SECTION_OF = { 'periodes/': 'evenements/', 'themes/': 'comprendre/', 'aires-coutumieres/': 'communes/', 'provinces/': 'communes/' }
@@ -707,6 +727,7 @@ ${images.map((img, i) => figure(ctx, root, img, img.alt || e.title, i === 0)).jo
 ${section(peopleTitle, people, personItem)}
 ${section('Vidéos', e.videos, (v) => sourceItem(v, v.label || v.url))}
 ${eventContext(ctx, e, root, new Set([...near.place, ...near.theme, prev, next].filter(Boolean).map((x) => x.id)))}
+${definitionsHtml(root, ctx.termesOf(e))}
 ${section('Sources et pour aller plus loin', e.sources, (s) => sourceItem(s, s.label))}
       </article>
       <aside aria-label="Événements liés">
@@ -727,6 +748,164 @@ ${section(`Même thème${themeLabel}, à la même époque`, near.theme, (x) => e
     images: images.filter((i) => !isLink(i.url)).map((i) => i.url),
     source: page({ siteUrl, path, title, description, image, type: 'article', body, ld }),
   }
+}
+
+// Définitions des termes difficiles de la fiche, avec un lien vers chacun sur la page du glossaire.
+function definitionsHtml(root, termes) {
+  if (!termes.length) return ''
+  const item = (t) => `<div><dt><a href="${root}glossaire/#${glossaireAncre(t)}">${esc(t.terme)}</a></dt><dd>${esc(t.definition)}</dd></div>`
+  return `      <h2>Définitions</h2>
+      <dl class="definitions">${termes.map(item).join('')}</dl>`
+}
+
+// Chefs de tribu ou grands chefs : acte du Sénat coutumier, avec un lien vers la délibération.
+const chefItem = (c) =>
+  `<li><strong>${esc(c.nom)}</strong>, ${esc(fonctionChefMin(c))} : ${esc(acteChef(c))} (${c.source ? link(c.source, c.deliberation + ' du Sénat coutumier') : esc(c.deliberation + ' du Sénat coutumier')}).</li>`
+function chefsHtml(title, chefs) {
+  if (!chefs?.length) return ''
+  return `      <h2>${title}</h2>
+      <ul>${chefs.map(chefItem).join('')}</ul>
+      <p class="muted"><small>${esc(CHEFS_NOTE)}</small></p>`
+}
+
+/* ---------- Glossaire ---------- */
+function glossairePage(ctx) {
+  const { siteUrl, glossaire } = ctx
+  const path = 'glossaire/'
+  const root = '../'
+  const title = "Glossaire de l'histoire de la Nouvelle-Calédonie – Kanaky"
+  const description = `${glossaire.length} définitions pour lire l'histoire de la Nouvelle-Calédonie – Kanaky : coutume, chefferie, indigénat, cantonnement, bagne, statuts, partis politiques.`
+  const crumbs = [['Accueil', ''], ['Glossaire', path]]
+  const usedIn = new Map(glossaire.map((t) => [t.id, []]))
+  for (const e of ctx.events) for (const t of ctx.termesOf(e)) usedIn.get(t.id).push(e)
+  const ld = graph(
+    ctx,
+    {
+      '@type': 'DefinedTermSet',
+      '@id': siteUrl + path,
+      url: siteUrl + path,
+      name: "Glossaire de l'histoire de la Nouvelle-Calédonie – Kanaky",
+      description,
+      inLanguage: 'fr',
+      isPartOf: { '@id': siteUrl + '#website' },
+      publisher: ORG(siteUrl),
+      hasDefinedTerm: glossaire.map((t) => ({ '@type': 'DefinedTerm', '@id': `${siteUrl}${path}#${glossaireAncre(t)}`, name: t.terme, description: t.definition })),
+    },
+    breadcrumbLd(siteUrl, crumbs),
+  )
+  const letter = (t) => norm(t.terme)[0].toUpperCase()
+  const groups = Map.groupBy(glossaire, letter)
+  const MAX = 6
+  const uses = (t) => {
+    const list = usedIn.get(t.id)
+    if (!list.length) return ''
+    const shown = list.slice(0, MAX).map((e) => `<a href="${root}${eventPath(e.id)}">${esc(e.title)}</a>`).join(', ')
+    const more = list.length > MAX ? ` et ${plural(list.length - MAX, 'autre fiche', 'autres fiches')}` : ''
+    return `<br /><small class="muted">Dans les fiches : ${shown}${more}.</small>`
+  }
+  const term = (t) => `<div id="${glossaireAncre(t)}"><dt>${esc(t.terme)}</dt><dd>${esc(t.definition)}${uses(t)}</dd></div>`
+  const body = `    <main>
+      ${breadcrumbHtml(root, crumbs)}
+      <h1>Glossaire</h1>
+      <p>Les mots de l'histoire de la Nouvelle-Calédonie – Kanaky qui ne vont pas de soi : organisation coutumière, colonisation, bagne, institutions et partis politiques. Chaque fiche d'événement donne aussi, à la fin, la définition des termes qu'elle emploie.</p>
+      <nav aria-label="Lettres du glossaire"><ul class="lettres">${[...groups.keys()].map((l) => `<li><a href="#lettre-${l}">${l}</a></li>`).join('')}</ul></nav>
+${[...groups].map(([l, list]) => `      <h2 id="lettre-${l}">${l}</h2>\n      <dl class="definitions">${list.map(term).join('')}</dl>`).join('\n')}
+    </main>`
+  return { path, source: page({ siteUrl, path, title, description, image: OG_IMAGE, body, ld }) }
+}
+
+/* ---------- API pour les développeurs ---------- */
+function apiPage(ctx) {
+  const { siteUrl } = ctx
+  const path = 'api/'
+  const root = '../'
+  const title = `API des données pour les développeurs · ${SITE_NAME}`
+  const description = `API libre et sans clé de ${SITE_NAME} : événements, personnages, communes, tribus, aires coutumières, provinces et glossaire en fichiers JSON.`
+  const crumbs = [['Accueil', ''], ['API', path]]
+  const base = siteUrl + API_ROOT
+  const ld = graph(
+    ctx,
+    {
+      '@type': 'Dataset',
+      '@id': siteUrl + path,
+      url: siteUrl + path,
+      name: "Données de l'histoire de la Nouvelle-Calédonie – Kanaky (CI ROIKO)",
+      description,
+      inLanguage: 'fr',
+      isAccessibleForFree: true,
+      isPartOf: { '@id': siteUrl + '#website' },
+      publisher: ORG(siteUrl),
+      spatialCoverage: { '@id': ncId(siteUrl) },
+      distribution: API_RESOURCES.map(([file]) => ({ '@type': 'DataDownload', encodingFormat: file.endsWith('.geojson') ? 'application/geo+json' : 'application/json', contentUrl: base + file })),
+    },
+    breadcrumbLd(siteUrl, crumbs),
+  )
+  // Exemple réel : un événement court de la base, tel qu'il est publié.
+  const sample = apiFiles(ctx, apiPaths).find((f) => f.fileName.endsWith('evenements.json'))
+  const events = JSON.parse(sample.source)
+  const example = events.filter((e) => e.texte && e.texte.length < 260 && e.images?.length && e.sources?.length && e.commune).at(0) || events[0]
+  const row = ([file, desc, count]) => `<tr><th scope="row"><a href="${esc(base + file)}"><code>${esc(file)}</code></a></th><td>${esc(desc)}</td><td>${count(ctx)}</td></tr>`
+  const body = `    <main>
+      ${breadcrumbHtml(root, crumbs)}
+      <h1>API des données</h1>
+      <p>Les données de ${SITE_NAME} (événements, personnages, communes, tribus, aires coutumières, provinces, fonctions politiques, glossaire) sont publiées en fichiers JSON, pour que d'autres développeurs puissent les réutiliser dans leurs sites, applications ou travaux de recherche.</p>
+      <ul>
+        <li><strong>Sans clé ni inscription.</strong> Les fichiers sont publics et statiques : il suffit de les télécharger. Il n'y a donc pas de clé à générer, ni de quota par clé.</li>
+        <li><strong>Toujours à jour.</strong> Les fichiers sont produits à partir de la base du site à chaque publication : ils contiennent exactement ce qu'affiche la carte.</li>
+        <li><strong>Utilisable depuis un autre site.</strong> Les fichiers sont servis avec l'en-tête <code>Access-Control-Allow-Origin: *</code> : un script d'une autre origine peut les lire directement.</li>
+        <li><strong>Lecture seule.</strong> Pour proposer une correction ou un ajout, utilisez le bouton « Ajouter un événement » de la carte ou <a href="${REPO_ISSUES}">ouvrez un signalement</a>.</li>
+      </ul>
+
+      <h2>Point d'entrée</h2>
+      <p><a href="${esc(base)}index.json"><code>${esc(base)}index.json</code></a> liste les ressources, leur adresse et leur nombre d'éléments.</p>
+
+      <h2>Ressources</h2>
+      <table class="pop-table api-table">
+        <caption>Fichiers de l'API (version ${esc(API_ROOT.split('/')[1])}), sous ${esc(base)}</caption>
+        <thead><tr><th scope="col">Fichier</th><th scope="col">Contenu</th><th scope="col">Éléments</th></tr></thead>
+        <tbody>${API_RESOURCES.map(row).join('')}</tbody>
+      </table>
+
+      <h2>Exemples</h2>
+      <h3>JavaScript (navigateur ou Node.js)</h3>
+      <pre><code>const reponse = await fetch('${esc(base)}evenements.json')
+const evenements = await reponse.json()
+// Événements de 1878, avec leur page
+const annee = evenements.filter((e) =&gt; e.date.startsWith('1878'))
+console.log(annee.map((e) =&gt; \`\${e.date_texte} : \${e.titre} (\${e.page})\`))</code></pre>
+      <h3>Python</h3>
+      <pre><code>import json, urllib.request
+
+with urllib.request.urlopen('${esc(base)}tribus.json') as r:
+    tribus = json.load(r)
+print(len(tribus), 'tribus')
+print([t['nom'] for t in tribus if t.get('commune') == 'hienghene'])</code></pre>
+      <h3>Ligne de commande</h3>
+      <pre><code>curl -s ${esc(base)}glossaire.json</code></pre>
+
+      <h2>Exemple d'événement</h2>
+      <p>« ${esc(example.titre)} », tel qu'il figure dans <code>evenements.json</code> :</p>
+      <pre><code>${esc(JSON.stringify(example, null, 2))}</code></pre>
+
+      <h2>Conventions</h2>
+      <ul>
+        <li><strong>Identifiants</strong> (<code>id</code>) : stables, ce sont aussi ceux des adresses des pages (<code>evenements/&lt;id&gt;/</code>, <code>communes/&lt;id&gt;/</code>…). Les champs <code>commune</code>, <code>tribus</code>, <code>personnages</code>, <code>evenement</code>, <code>categorie</code>, <code>periode</code> et <code>termes</code> renvoient aux identifiants des autres fichiers.</li>
+        <li><strong>Dates</strong> : <code>AAAA-MM-JJ</code>, <code>AAAA-MM</code> ou <code>AAAA</code> selon la précision connue (années négatives avant notre ère) ; <code>date_texte</code> est la date en clair, en français.</li>
+        <li><strong>Coordonnées</strong> : latitude et longitude en degrés décimaux (WGS 84).</li>
+        <li><strong>Textes</strong> (<code>texte</code>, <code>biographie</code>) : <code>**…**</code> marque le gras (noms propres, intertitres), une ligne commençant par « - » est un élément de liste, une ligne vide sépare les paragraphes.</li>
+        <li><strong>Champs absents</strong> : un champ sans valeur est omis plutôt que vide.</li>
+        <li><strong>Versions</strong> : les noms et le sens des champs ne changent pas dans <code>${esc(API_ROOT)}</code> ; de nouveaux champs peuvent s'ajouter. Un changement incompatible passerait par une nouvelle version, publiée à côté de l'ancienne.</li>
+      </ul>
+
+      <h2>Réutilisation et sources</h2>
+      <ul>
+        <li>Citez ${SITE_NAME} (<a href="${esc(siteUrl)}">${esc(siteUrl.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</a>) et, pour chaque événement, les sources indiquées dans le champ <code>sources</code>.</li>
+        <li>Les images restent sous la licence de leur source : voir les champs <code>credit</code> et <code>source</code> de chaque image et de chaque portrait.</li>
+        <li>Contours des communes : Gouvernement de la Nouvelle-Calédonie, Géorep, Licence Ouverte. Recensements : ISEE et sources indiquées dans <code>recensements.json</code>.</li>
+        <li>Le texte d'histoire des communes, repris de Wikipédia, n'est pas inclus : le champ <code>wikipedia</code> renvoie à l'article.</li>
+      </ul>
+    </main>`
+  return { path, source: page({ siteUrl, path, title, description, image: OG_IMAGE, body, ld }) }
 }
 
 /* ---------- Chronologie ---------- */
@@ -877,7 +1056,9 @@ function communePage(ctx, c) {
   const tribuItem = (t) => {
     const local = t.nomLocal && t.nomLocal !== t.nom ? ` <span class="muted">(${esc(t.nomLocal)})</span>` : ''
     const name = tribuHasPage(t) ? `<a href="${root}${tribuPath(t)}">${esc(t.nom)}</a>` : `<strong>${esc(t.nom)}</strong>`
-    return `<li id="${esc(t.id)}">${name}${local} · <a href="${root}#tribu=${encodeURIComponent(t.id)}">sur la carte</a></li>`
+    const chef = t.chefs?.at(-1)
+    const chefTxt = chef ? `<br /><small class="muted">${chef.acte === 'cessation' ? `Fin de fonction du chef ${esc(chef.nom)} (${esc(chef.deliberation)})` : `Chef : ${esc(chef.nom)} (${esc(chef.deliberation)} du Sénat coutumier)`}</small>` : ''
+    return `<li id="${esc(t.id)}">${name}${local} · <a href="${root}#tribu=${encodeURIComponent(t.id)}">sur la carte</a>${chefTxt}</li>`
   }
   const body = `    <main>
       ${breadcrumbHtml(root, crumbs)}
@@ -897,6 +1078,7 @@ ${c.image ? figure(ctx, root, c.image, c.image.alt || c.nom, true) : ''}
         <a class="cta" href="${root}#commune=${encodeURIComponent(c.id)}">Voir ${esc(c.nom)} sur la carte interactive</a>
 ${populationHtml(c.populations, 'commune', c.id === 'poya' ? 'Poya est partagée entre la province Nord et la province Sud (décret du 26 avril 1989).' : '')}
 ${mairesHtml(c.maires)}
+${chefsHtml('Grande chefferie', c.grandsChefs)}
 ${histoire ? `      <h2>Histoire</h2>\n        ${lines(histoire).map(historyLine).join('\n        ')}` : ''}
 ${section(`Événements ${esc(aCommune(c.nom))}`, events, (e) => eventItem(root, e))}
 ${section(`Les ${tribus.length} tribus ${esc(deCommune(c.nom))}`, tribus, tribuItem, ' class="columns"')}
@@ -1031,6 +1213,7 @@ function tribuPage(ctx, t) {
           <div><dt>Aire coutumière</dt><dd>${ctx.aireByName.has(t.aire) ? `<a href="${root}${airePath(ctx.aireByName.get(t.aire))}">${esc(t.aire)}</a>` : esc(t.aire)}</dd></div>
           ${t.ile ? `<div><dt>Île</dt><dd>${esc(t.ile)}</dd></div>` : ''}
         </dl>
+${chefsHtml('Chefferie', t.chefs)}
 ${t.origines ? `      <h2>Origines</h2>\n        ${lines(t.origines).map((p) => `<p>${boldHtml(p)}</p>`).join('\n        ')}` : ''}
 ${section('Événements marquants', t.evenements, (x) => `<li><strong>${esc(x.date)}</strong> : ${boldHtml(x.texte)}</li>`)}
         <a class="cta" href="${root}#tribu=${encodeURIComponent(t.id)}">Voir la tribu de ${esc(t.nom)} sur la carte interactive</a>
@@ -1162,7 +1345,7 @@ function accessibilityPage(ctx) {
       ${breadcrumbHtml(root, crumbs)}
       <h1>Déclaration d'accessibilité</h1>
       <p>${SITE_NAME} s'engage à rendre son site accessible à toutes et à tous, conformément au référentiel général d'amélioration de l'accessibilité (RGAA), version 4.1.2.</p>
-      <p>Cette déclaration s'applique au site ${esc(siteUrl)} : la carte interactive et les pages de la chronologie, des périodes, des communes, des tribus, des aires coutumières, des provinces, des personnages, ainsi que les pages « Comprendre » et « Ressources pédagogiques ».</p>
+      <p>Cette déclaration s'applique au site ${esc(siteUrl)} : la carte interactive et les pages de la chronologie, des périodes, des communes, des tribus, des aires coutumières, des provinces, des personnages, ainsi que les pages « Comprendre », « Ressources pédagogiques », « Glossaire » et « API ».</p>
 
       <h2>État de conformité</h2>
       <p>Le site est <strong>non conforme</strong> au RGAA 4.1.2 : il n'a pas encore fait l'objet d'un audit complet de conformité. Les améliorations listées ci-dessous ont été vérifiées, sans évaluation de l'ensemble des 106 critères.</p>
@@ -1172,7 +1355,7 @@ function accessibilityPage(ctx) {
         <li>Langue de chaque page déclarée (français) et titre de page explicite.</li>
         <li>Lien d'évitement « Aller au contenu » en tête des pages, visible dès qu'il reçoit le focus du clavier.</li>
         <li>Zones de la page structurées : en-tête, navigation principale, fil d'Ariane, contenu principal, pied de page.</li>
-        <li>Même navigation principale sur la carte interactive et sur les pages statiques (Carte, Chronologie, Comprendre, Communes et tribus, Personnages, Ressources pédagogiques, Accessibilité ; sur la carte, aussi « À propos de la carte »), regroupée dans un menu déroulant ouvert par le bouton à trois traits placé à gauche du titre (nommé « Menu » pour les lecteurs d'écran), avec la rubrique courante signalée (trait et soulignement, pas seulement la couleur). Le bouton annonce si le menu est ouvert ou fermé ; sur la carte, les flèches haut et bas (Début, Fin) passent d'une rubrique à l'autre, Échap ferme le menu et rend le focus au bouton, et le menu se ferme quand le focus ou un clic en sort. Sur les pages statiques, sans JavaScript, le menu s'ouvre et se ferme avec Entrée ou Espace sur le bouton.</li>
+        <li>Même navigation principale sur la carte interactive et sur les pages statiques (Carte, Chronologie, Comprendre, Communes et tribus, Personnages, Ressources pédagogiques, Glossaire, API, Accessibilité ; sur la carte, aussi « À propos de la carte »), regroupée dans un menu déroulant ouvert par le bouton à trois traits placé à gauche du titre (nommé « Menu » pour les lecteurs d'écran), avec la rubrique courante signalée (trait et soulignement, pas seulement la couleur). Le bouton annonce si le menu est ouvert ou fermé ; sur la carte, les flèches haut et bas (Début, Fin) passent d'une rubrique à l'autre, Échap ferme le menu et rend le focus au bouton, et le menu se ferme quand le focus ou un clic en sort. Sur les pages statiques, sans JavaScript, le menu s'ouvre et se ferme avec Entrée ou Espace sur le bouton.</li>
         <li>Navigation complète au clavier : boutons de l'en-tête, frise des années et des mois, points de la carte (tribus, communes, événements), noms des aires coutumières et des provinces, fiches et formulaires ; focus toujours visible. Entrée ou Espace ouvre la fiche d'un point de la carte. La carte n'a pas de boutons de zoom : une fois la carte sélectionnée au clavier, les touches + et − l'agrandissent ou la réduisent et les flèches la déplacent (ou la molette, le pincement, le double-clic).</li>
         <li>Parcours au clavier raccourci : un lien « Passer les points de la carte » évite les marqueurs ; la frise ne présente qu'une année dans l'ordre de tabulation, les flèches gauche et droite (Début, Fin) passant d'une année à l'autre.</li>
         <li>Points de la carte nommés pour les lecteurs d'écran (titre de l'événement, nom de la tribu ou de la commune) ; leurs infobulles restent affichées au survol de l'infobulle elle-même et se ferment avec Échap.</li>
@@ -1555,6 +1738,8 @@ ${section(`Événements dans l'aire ${esc(a.nom)}`, events, (e) => eventLine(roo
 
 /* Provinces */
 const provincePath = (p) => `provinces/${p.id}/`
+// Adresses des pages, pour les liens des fichiers de l'API (database/api.mjs).
+const apiPaths = { periodPath: (p) => (PERIOD_PAGES[p.id] ? periodPath(p) : null), airePath, provincePath }
 const PROVINCE_COMMON =
   "Les trois provinces ont été créées par les accords de Matignon-Oudinot de 1988 ; les premières élections provinciales ont eu lieu le 11 juin 1989. Chaque province a son assemblée, élue au suffrage universel, et des compétences étendues : développement économique, aménagement, enseignement primaire, culture, environnement. Les élus des trois assemblées forment ensemble le Congrès de la Nouvelle-Calédonie."
 const PROVINCE_TEXTS = {
@@ -1795,7 +1980,7 @@ ${periods.map(periodBlock).join('\n')}
       <h2>Mémoire et réconciliation</h2>
       <p>Après les violences de la colonisation et des Événements, des gestes de pardon et de réconciliation ont marqué les dernières décennies : entre l'Église catholique et les Kanak, entre familles, entre chefferies et entre coutumiers et gendarmes. Le retour du crâne d'Ataï en 2014 et la cérémonie de pardon d'Ouvéa la même année en sont des moments forts. Le dossier <a href="${root}${THEME_PATH}">patrimoine et culture kanak</a> les replace dans l'histoire de la culture kanak.</p>
       ${memory.length ? `<ul class="years">${memory.map((e) => eventLine(root, e)).join('')}</ul>` : ''}
-      <p>Pour l'enseignement : <a href="${root}ressources-pedagogiques/">ressources pédagogiques</a> (parcours, sources et crédits).</p>
+      <p>Pour l'enseignement : <a href="${root}ressources-pedagogiques/">ressources pédagogiques</a> (parcours, sources et crédits). Les mots difficiles sont expliqués dans le <a href="${root}glossaire/">glossaire</a>.</p>
     </main>`
   return { path, source: page({ siteUrl, path, title, description, image: OG_IMAGE, body, ld }) }
 }
@@ -1862,6 +2047,7 @@ function ressourcesPage(ctx) {
         <li>La <a href="${root}evenements/">chronologie</a> et les pages de chaque fiche sont lisibles sans la carte, au clavier ou avec un lecteur d'écran, et s'impriment facilement.</li>
         <li>Les pages des <a href="${root}communes/">communes et des tribus</a> permettent de partir de l'histoire d'un lieu proche des élèves.</li>
         <li>Les <a href="${root}personnages/">personnages marquants</a> ont chacun leur biographie, reliée à un événement.</li>
+        <li>Le <a href="${root}glossaire/">glossaire</a> définit les termes difficiles (coutume, chefferie, indigénat, cantonnement, statuts…) ; chaque fiche donne aussi, à la fin, ceux qu'elle emploie.</li>
       </ul>
       <h2>Parcours chronologique</h2>
       <ol>${periods.map((p) => `<li><a href="${root}${periodPath(p)}">${esc(PERIOD_PAGES[p.id].h1)}</a> <small class="muted">${plural(eventsOfPeriod(ctx, p).length, 'événement', 'événements')}</small></li>`).join('')}</ol>
@@ -1913,10 +2099,13 @@ export function seoFiles(db, siteUrl) {
     themePage(ctx),
     comprendrePage(ctx),
     ressourcesPage(ctx),
+    glossairePage(ctx),
+    apiPage(ctx),
     accessibilityPage(ctx),
   ]
   const files = pages.map((p) => ({ fileName: decodeURIComponent(p.path) + 'index.html', source: p.source }))
   files.push({ fileName: '404.html', source: notFoundPage(siteUrl) })
+  files.push(...apiFiles(ctx, apiPaths))
   const paths = new Set(pages.map((p) => p.path))
   for (const [from, to] of Object.entries(MOVED)) {
     if (paths.has(to) && !paths.has(from)) files.push({ fileName: from + 'index.html', source: movedPage(siteUrl, to) })
@@ -1969,7 +2158,7 @@ function movedPage(siteUrl, to) {
 }
 
 // Page demandée au serveur de développement (evenements/…, communes/…, tribus/…, personnages/…).
-export const SEO_PREFIXES = ['evenements', 'communes', 'tribus', 'personnages', 'accessibilite', 'periodes', 'aires-coutumieres', 'provinces', 'themes', 'comprendre', 'ressources-pedagogiques']
+export const SEO_PREFIXES = ['evenements', 'communes', 'tribus', 'personnages', 'accessibilite', 'periodes', 'aires-coutumieres', 'provinces', 'themes', 'comprendre', 'ressources-pedagogiques', 'glossaire', 'api']
 export function seoFile(db, siteUrl, path) {
   const wanted = decodeURIComponent(path.endsWith('/') ? path + 'index.html' : path)
   return seoFiles(db, siteUrl).find((f) => f.fileName === wanted)?.source ?? null

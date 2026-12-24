@@ -42,6 +42,9 @@ const holders = computed(() => {
     .filter((m) => yearOf(m.debut) <= y && y <= (m.fin ? yearOf(m.fin) : NOW))
     .sort((a, b) => a.debut.localeCompare(b.debut))
 })
+// Portraits : images de la base publiées comme fichiers du site ; crédits (auteur, licence) des portraits affichés.
+const imageUrl = (u) => import.meta.env.BASE_URL + u
+const credits = computed(() => [...new Map(holders.value.filter((m) => m.portrait).map((m) => [m.nom, m])).values()])
 
 const period = (m) =>
   m.fin
@@ -94,7 +97,11 @@ onBeforeUnmount(() => {
       <h3>{{ selected.nom }}</h3>
       <p v-if="selected.description" class="fonctions-desc">{{ selected.description }}</p>
       <ul v-if="holders.length" class="fonctions-list">
-        <li v-for="(m, i) in holders" :key="i">
+        <li v-for="(m, i) in holders" :key="i" class="fonction-titulaire">
+          <!-- Portrait : décoratif (le nom suit), ou initiale quand aucune image libre n'existe -->
+          <img v-if="m.portrait" class="fonction-portrait" :src="imageUrl(m.portrait.url)" alt="" width="44" height="44" loading="lazy" />
+          <span v-else class="fonction-portrait fonction-initiale" aria-hidden="true">{{ m.nom.slice(0, 1) }}</span>
+          <div class="fonction-infos">
           <strong>
             <NomLien :nom="m.nom" :wikipedia="m.wikipedia" />
           </strong>
@@ -106,9 +113,20 @@ onBeforeUnmount(() => {
               · <a v-if="m.url" :href="m.url" target="_blank" rel="noopener">{{ m.source }}<span class="visually-hidden"> (nouvel onglet)</span></a><template v-else>{{ m.source }}</template>
             </template>
           </small>
+          </div>
         </li>
       </ul>
       <p v-else class="fonctions-empty">Les sources consultées ne nomment pas de titulaire pour cette année.</p>
+      <details v-if="credits.length" class="fonctions-credits">
+        <summary>Crédits des portraits</summary>
+        <ul>
+          <li v-for="m in credits" :key="m.nom">
+            {{ m.nom }} :
+            <a v-if="m.portrait.source" :href="m.portrait.source" target="_blank" rel="noopener noreferrer">{{ m.portrait.credit }}<span class="visually-hidden"> (nouvel onglet)</span></a>
+            <template v-else>{{ m.portrait.credit }}</template>
+          </li>
+        </ul>
+      </details>
     </section>
     <p class="fonctions-source">
       Jusqu'en 2018 : <a :href="SOURCE_URL" target="_blank" rel="noopener">{{ SOURCE }}<span class="visually-hidden"> (nouvel onglet)</span></a>. Ensuite : source indiquée pour chaque titulaire.

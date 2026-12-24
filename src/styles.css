@@ -727,6 +727,12 @@ button { font: inherit; cursor: pointer; }
 .sources { border-top: 1px solid #eee7da; padding-top: 0.6rem; }
 .sources h3 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 0.3rem; }
 .sources ul { margin: 0; padding-left: 1.1rem; font-size: 0.88rem; }
+.definitions dl { margin: 0; font-size: 0.88rem; }
+.definitions dl > div { margin: 0 0 0.35rem; }
+.definitions dt { display: inline; font-weight: 700; }
+.definitions dt::after { content: ' : '; }
+.definitions dd { display: inline; margin: 0; }
+.definitions-lien { margin: 0.3rem 0 0.6rem; font-size: 0.85rem; }
 .sources a { color: var(--primary-2); }
 .videos { border-top: 0; padding-top: 0; margin-bottom: 0.8rem; }
 .videos li { margin-bottom: 0.2rem; }
@@ -1216,3 +1222,26 @@ html.motion-off .tribus-toggle.coincidence-toggle { animation: none; background-
 .coincidence-liens button:hover { border-color: var(--primary); background: var(--sand); }
 .coincidence-liens button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .coincidence-annee { font-weight: 700; margin-right: 0.3rem; }
+
+/* Fiche d'une personne citée (recherche) : une ligne par rôle ou par fiche */
+.personne-liens { display: block; }
+.personne-liens li { margin: 0.3rem 0; }
+.personne-liens li .muted { margin-left: 0.35rem; font-size: 0.85rem; }
+.personne-roles { margin: 0 0 1rem; padding-left: 1.1rem; }
+.personne-roles li { margin: 0.25rem 0; }
+.personne-badge { background: var(--primary); }
+.personne-wiki { margin: 0 0 0.8rem; }
+
+/* Portraits des titulaires (fenêtre « Fonctions politiques ») */
+.fonctions-list li.fonction-titulaire { grid-template-columns: 44px 1fr; align-items: start; column-gap: 0.55rem; }
+.fonction-infos { display: grid; gap: 0.1rem; min-width: 0; }
+.fonction-portrait { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; object-position: center 20%; background: var(--sand); border: 1px solid var(--line); }
+.fonction-initiale { display: grid; place-items: center; font-weight: 700; color: var(--primary); font-size: 1.05rem; }
+.fonctions-credits { margin: 0.5rem 0 0; font-size: 0.68rem; color: var(--muted); }
+.fonctions-credits summary { cursor: pointer; color: var(--primary); font-weight: 600; }
+.fonctions-credits ul { margin: 0.3rem 0 0; padding-left: 1rem; }
+.fonctions-credits a { color: var(--primary); overflow-wrap: anywhere; }
+
+/* Chefs de tribu et grands chefs (actes du Sénat coutumier) */
+.chefs-liste { margin: 0 0 0.3rem; padding-left: 1.1rem; line-height: 1.5; font-size: 0.92rem; }
+.chefs-liste li { margin-bottom: 0.3rem; }

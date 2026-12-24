@@ -1,10 +1,12 @@
 <script setup>
 import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
 import { plainText } from '../utils/text.js'
+import { rolesTexte } from '../utils/personnes.js'
 
 /*
  * Moteur de recherche unique : une seule saisie cherche à la fois parmi les événements, les personnages,
- * les communes, les tribus, les villages et hameaux, les aires coutumières et les provinces, par leur nom et par leur texte
+ * les communes, les tribus, les villages et hameaux, les aires coutumières et les provinces, par leur nom et par leur texte,
+ * ainsi que parmi les personnes citées sans page (titulaires des fonctions, maires, sénateurs coutumiers, noms des fiches)
  * (fiches des événements, biographies, histoire des communes…) : un nom cité dans un texte est donc trouvé.
  * Pour une tribu ou une commune, la carte n'affiche alors que l'élément choisi ; un événement s'ouvre dans
  * sa fiche, un village, un hameau, une aire ou une province dans la sienne, un personnage sur la page de sa biographie.
@@ -17,6 +19,7 @@ const props = defineProps({
   aires: { type: Array, default: () => [] },
   provinces: { type: Array, default: () => [] },
   villages: { type: Array, default: () => [] }, // villes, villages et hameaux (fiche « lieu »)
+  personnes: { type: Array, default: () => [] }, // personnes citées sans page (utils/personnes.js)
   focus: { type: Object, default: null }, // { type: 'tribu' | 'commune', id }
 })
 const emit = defineEmits(['choose', 'clear'])
@@ -45,13 +48,14 @@ const flat = (s) =>
 // Ordre des types quand deux résultats se valent.
 const TYPES = {
   personnage: { label: 'Personnage', rank: 0 },
-  commune: { label: 'Commune', rank: 1 },
-  tribu: { label: 'Tribu', rank: 2 },
-  village: { label: 'Village', rank: 3 },
-  hameau: { label: 'Hameau', rank: 4 },
-  aire: { label: 'Aire coutumière', rank: 5 },
-  province: { label: 'Province', rank: 6 },
-  evenement: { label: 'Événement', rank: 7 },
+  personne: { label: 'Personne', rank: 1 },
+  commune: { label: 'Commune', rank: 2 },
+  tribu: { label: 'Tribu', rank: 3 },
+  village: { label: 'Village', rank: 4 },
+  hameau: { label: 'Hameau', rank: 5 },
+  aire: { label: 'Aire coutumière', rank: 6 },
+  province: { label: 'Province', rank: 7 },
+  evenement: { label: 'Événement', rank: 8 },
 }
 
 // Chaque élément : nom affiché, autres noms (nom kanak, lieu, année…) et texte libre (fiche, biographie).
@@ -62,6 +66,7 @@ const items = computed(() => {
     out.push({ type, id, label, sub: [TYPES[type].label, sub].filter(Boolean).join(' · '), title: norm(label), names: norm(`${label} ${names}`), body, bodyKeys: norm(body), order })
   }
   props.personnages.forEach((p) => add('personnage', p.id, p.nom, 'biographie', '', `${p.resume || ''}\n${p.legende || ''}`))
+  props.personnes.forEach((p) => add('personne', p.id, p.nom, rolesTexte(p), '', ''))
   props.communes.forEach((c) => add('commune', c.id, c.nom, [c.nomKanak, c.aire].filter(Boolean).join(' · '), `${c.nomKanak || ''} ${c.aire || ''}`, `${c.resume || ''}\n${c.histoire || ''}`))
   props.tribus.forEach((t) => add('tribu', t.id, t.nom, [t.nomLocal, t.commune].filter(Boolean).join(' · '), `${t.nomLocal || ''} ${t.commune || ''}`, ''))
   props.villages.forEach((v) => add(v.type === 'hameau' ? 'hameau' : 'village', v.id, v.nom, [v.chefLieu ? 'chef-lieu' : '', v.nomLocal, v.commune].filter(Boolean).join(' · '), `${v.nomLocal || ''} ${v.commune || ''}`, ''))

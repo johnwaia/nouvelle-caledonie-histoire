@@ -124,7 +124,8 @@ CREATE TABLE communes (
   wikipedia         TEXT,
   image_id          TEXT REFERENCES images(id),
   image_alt         TEXT,
-  modifie_le        TEXT -- AAAA-MM-JJ, mis à jour à chaque changement
+  modifie_le        TEXT, -- AAAA-MM-JJ, mis à jour à chaque changement
+  contour           TEXT  -- limites de la commune (géométrie GeoJSON, Géorep) : scripts/import-contours-communes.mjs
 ) STRICT;
 
 CREATE TABLE commune_sources (
@@ -133,6 +134,13 @@ CREATE TABLE commune_sources (
   label      TEXT NOT NULL,
   url        TEXT,
   PRIMARY KEY (commune_id, position)
+) STRICT;
+
+-- Portraits des titulaires des fonctions politiques qui ne sont pas des personnages du site : image libre de leur
+-- page Wikipédia (Wikimedia, auteur et licence dans images.credit) : scripts/import-portraits.mjs.
+CREATE TABLE portraits (
+  nom      TEXT PRIMARY KEY, -- nom tel qu'il figure dans les mandats
+  image_id TEXT NOT NULL REFERENCES images(id) ON DELETE CASCADE
 ) STRICT;
 
 -- Sénateurs coutumiers de chaque aire (deux sièges par aire), par mandature depuis 1999, d'après le site du Sénat
@@ -352,3 +360,30 @@ CREATE TABLE coincidence_evenements (
   position       INTEGER NOT NULL,
   PRIMARY KEY (coincidence_id, position)
 ) STRICT;
+
+-- Glossaire : termes difficiles définis au bas des fiches et sur la page glossaire/.
+-- formes : tableau JSON d'expressions régulières cherchées dans le titre et le texte des fiches ;
+-- casse = 1 : la casse compte (sigles, « Événements »).
+CREATE TABLE IF NOT EXISTS glossaire (
+  id TEXT PRIMARY KEY,
+  terme TEXT NOT NULL,
+  definition TEXT NOT NULL,
+  formes TEXT NOT NULL,
+  casse INTEGER NOT NULL DEFAULT 0
+);
+
+-- Chefs de tribu et grands chefs : désignations et cessations de fonction constatées par le Sénat coutumier
+-- (délibérations publiées). tribu_id NULL : grand chef d'un district (affiché sur la commune).
+-- Pas de date ni de lieu de naissance : seulement le nom, l'acte et sa source.
+CREATE TABLE IF NOT EXISTS chefs_coutumiers (
+  id INTEGER PRIMARY KEY,
+  tribu_id TEXT REFERENCES tribus(id) ON DELETE CASCADE,
+  commune_id TEXT NOT NULL REFERENCES communes(id) ON DELETE CASCADE,
+  district TEXT,
+  fonction TEXT NOT NULL CHECK (fonction IN ('chef', 'grand chef')),
+  acte TEXT NOT NULL CHECK (acte IN ('designation', 'cessation')),
+  nom TEXT NOT NULL,
+  depuis TEXT NOT NULL,
+  deliberation TEXT NOT NULL,
+  source TEXT
+);

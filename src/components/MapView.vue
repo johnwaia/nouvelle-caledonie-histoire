@@ -250,6 +250,9 @@ onMounted(() => {
 
   // Aires coutumières : sous tous les marqueurs, au-dessus du fond de carte.
   map.createPane('aires').style.zIndex = 350
+  // Contours des communes affichées : au-dessus des aires, sans clic (le point de la commune ouvre sa fiche).
+  map.createPane('communes-contours').style.zIndex = 355
+  map.getPane('communes-contours').style.pointerEvents = 'none'
   map.createPane('aires-labels').style.zIndex = 560
   map.getPane('aires-labels').style.pointerEvents = 'none'
   syncAires()
@@ -1030,8 +1033,25 @@ watch(() => props.tribus, syncTribus)
 watch(() => props.selectedTribuId, highlightTribu)
 
 /* ---------- Communes ---------- */
+// Limites des communes affichées (Géorep) : simple trait, plus épais pour la commune ouverte.
+let contoursLayer = null
+function syncContours() {
+  if (contoursLayer) map.removeLayer(contoursLayer)
+  const features = props.communes.filter((c) => c.contour).map((c) => ({ type: 'Feature', properties: { id: c.id }, geometry: c.contour }))
+  contoursLayer = features.length
+    ? L.geoJSON(features, {
+        pane: 'communes-contours',
+        interactive: false,
+        style: (f) => {
+          const on = f.properties.id === props.selectedCommuneId
+          return { color: '#3b2a1a', weight: on ? 2.6 : 1.1, opacity: on ? 0.95 : 0.7, dashArray: on ? null : '4 3', fill: on, fillColor: '#3b2a1a', fillOpacity: 0.08 }
+        },
+      }).addTo(map)
+    : null
+}
 function syncCommunes() {
   if (!map) return
+  syncContours()
   const wanted = new Map(props.communes.filter((c) => Array.isArray(c.coords)).map((c) => [c.id, c]))
   for (const [id, m] of communeMarkers) {
     if (!wanted.has(id)) {
@@ -1060,6 +1080,7 @@ function syncCommunes() {
 }
 function highlightCommune() {
   for (const [id, m] of communeMarkers) m.getElement()?.classList.toggle('active', id === props.selectedCommuneId)
+  contoursLayer?.resetStyle()
 }
 watch(() => props.communes, syncCommunes)
 watch(() => props.selectedCommuneId, highlightCommune)

@@ -16,8 +16,8 @@ function serviceWorker(bundle, images) {
 }
 
 const unix = (p) => p.replaceAll('\\', '/')
-// Type des pages de référencement servies en développement (sitemap.xml, robots.txt, pages HTML).
-const CONTENT_TYPES = { xml: 'application/xml', txt: 'text/plain' }
+// Type des pages de référencement servies en développement (sitemap.xml, robots.txt, pages HTML, fichiers de l'API).
+const CONTENT_TYPES = { xml: 'application/xml', txt: 'text/plain', json: 'application/json; charset=utf-8', geojson: 'application/geo+json; charset=utf-8' }
 function contentType(path) {
   const extension = path.split('.').pop()
   return Object.hasOwn(CONTENT_TYPES, extension) ? CONTENT_TYPES[extension] : 'text/html; charset=utf-8'

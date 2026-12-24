@@ -20,6 +20,8 @@ Code : `database/seo.mjs`, appelé par `database/vite-plugin.mjs` (publication e
 | `themes/patrimoine-culture-kanak/` | Dossier thématique : liste choisie d'événements (`THEME_GROUPS`, la catégorie « culture » mêlant d'autres sujets) ; chaque fiche de cette liste y renvoie (ligne « Dossier ») |
 | `comprendre/` | Synthèse : les 8 périodes (résumé, 3 événements clés), géographie historique, mémoire et réconciliation |
 | `ressources-pedagogiques/` | Utiliser la carte en classe, parcours chronologique et thématiques, sources citées par les fiches, crédits des images (données structurées `LearningResource`) |
+| `glossaire/` | Définitions des termes difficiles (table `glossaire`), par lettre, avec les fiches qui les emploient (données structurées `DefinedTermSet`). Chaque fiche d'événement donne aussi, à la fin, la définition des termes qu'elle emploie |
+| `api/` | Documentation de l'API statique pour les développeurs (données structurées `Dataset`) : fichiers JSON `api/v1/*.json` produits à chaque publication par `database/api.mjs`, sans clé (hors sitemap) |
 | `sitemap.xml` | Toutes ces pages, avec la date de dernière modification (`<lastmod>`) et les images publiées avec le site (`<image:image>`) |
 | `robots.txt` | Autorise tout sauf l'administration, et indique le sitemap |
 | `404.html` | Page « introuvable » servie par GitHub Pages pour toute adresse inconnue (liens absolus, `noindex`) |

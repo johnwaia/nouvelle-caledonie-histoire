@@ -17,6 +17,8 @@ import PopulationBar from './components/PopulationBar.vue'
 import CeJourPanel from './components/CeJourPanel.vue'
 import CoincidencePanel from './components/CoincidencePanel.vue'
 import LieuPanel from './components/LieuPanel.vue'
+import PersonnePanel from './components/PersonnePanel.vue'
+import { personnesIndex } from './utils/personnes.js'
 import { makeLiens } from './utils/liens.js'
 import { liens } from './utils/liensStore.js'
 import AProposPanel from './components/AProposPanel.vue'
@@ -84,12 +86,18 @@ const personnages = ref([]) // portraits détourés affichés à côté de la ca
 const fonctions = ref([]) // fonctions politiques et titulaires (chronologie d'Isabelle Leblic)
 const recensements = ref([]) // population aux recensements (ISEE, INSEE)
 const coincidences = ref([]) // coïncidences de l'histoire : bouton affiché à leur année
+// Personnes citées sans page sur le site (titulaires, maires, sénateurs coutumiers, noms en gras des fiches) : recherche
+const personnes = computed(() =>
+  personnesIndex({ events: events.value, communes: communes.value, tribus: tribus.value, aires: aireList.value, fonctions: fonctions.value, liens: liens.value }),
+)
 const mines = ref([]) // centres miniers et usines (DIMENC)
 const villages = ref([]) // villes, villages et hameaux (DITTT)
 const groupes = ref([]) // groupes économiques et leurs entreprises
+const glossaire = ref([]) // termes difficiles, définis au bas des fiches
 // Calque d'information : 'villages', 'mines' ou l'identifiant d'un groupe économique (un seul à la fois).
 const infoLayer = ref(null)
 const selectedLieu = ref(null) // fiche d'une mine, d'une usine ou d'un commerce ouverte depuis la carte
+const selectedPersonne = ref(null) // fiche d'une personne citée (maire, sénateur coutumier, titulaire, nom cité), depuis la recherche
 const mapZoomed = ref(false) // carte agrandie : le personnage de l'année s'efface
 const showLegend = ref(false) // légende des points (seuls les événements restent alors sur la carte)
 
@@ -137,6 +145,7 @@ async function load() {
     mines.value = data.mines || []
     villages.value = data.villages || []
     groupes.value = data.groupes || []
+    glossaire.value = data.glossaire || []
   } catch (e) {
     error.value = `Impossible de charger la base de données (${e.message}).`
   } finally {
@@ -239,6 +248,7 @@ function clearSelections() {
   selectedAireId.value = null
   selectedProvinceId.value = null
   selectedLieu.value = null
+  selectedPersonne.value = null
 }
 function selectTribu(id) {
   clearSelections()
@@ -319,6 +329,10 @@ function chooseFromSearch(f) {
   if (f.type === 'aire') return openAire(f.id)
   if (f.type === 'province') return openProvince(f.id)
   if (f.type === 'personnage') return location.assign(personnagePath(f.id))
+  if (f.type === 'personne') {
+    clearSelections()
+    return (selectedPersonne.value = personnes.value.find((p) => p.id === f.id) || null)
+  }
   if (f.type === 'village' || f.type === 'hameau') {
     const village = villages.value.find((v) => v.id === f.id)
     return village && (selectedLieu.value = { kind: 'village', key: village.id, village })
@@ -484,19 +498,21 @@ const lieuFiche = computed(() => {
   if (!l || l.kind !== 'commerce') return l
   return { ...l, groupe: groupes.value.find((g) => g.id === l.groupeId) || null }
 })
-// Communes ou mines : un seul des deux affichages à la fois. Villages et hameaux : ni tribus ni communes
-// en même temps (y compris la tribu ou la commune trouvée par la recherche).
+// Communes ou mines : un seul des deux affichages à la fois. Villages et hameaux, groupes économiques : ni tribus
+// ni communes en même temps, pour ne pas surcharger la carte (y compris la tribu ou la commune trouvée par la recherche).
+const isGroupe = (key) => !!key && groupes.value.some((g) => g.id === key)
+const sansTribus = (key) => key === 'villages' || isGroupe(key)
 watch(infoLayer, (key) => {
   selectedLieu.value = null
-  if (key === 'mines' || key === 'villages') showCommunes.value = false
-  if (key === 'villages') {
+  if (key === 'mines' || sansTribus(key)) showCommunes.value = false
+  if (sansTribus(key)) {
     showTribus.value = false
     focus.value = null
   }
 })
-watch(showCommunes, (on) => on && ['mines', 'villages'].includes(infoLayer.value) && (infoLayer.value = null))
-watch(showTribus, (on) => on && infoLayer.value === 'villages' && (infoLayer.value = null))
-watch(focus, (f) => f && infoLayer.value === 'villages' && (infoLayer.value = null))
+watch(showCommunes, (on) => on && (infoLayer.value === 'mines' || sansTribus(infoLayer.value)) && (infoLayer.value = null))
+watch(showTribus, (on) => on && sansTribus(infoLayer.value) && (infoLayer.value = null))
+watch(focus, (f) => f && sansTribus(infoLayer.value) && (infoLayer.value = null))
 const shownGroupe = computed(() => groupes.value.find((g) => g.id === infoLayer.value) || null)
 // Calques de la carte, regroupés sous un seul bouton « Carte ».
 // count / unit : nombre d'éléments affichés sur la carte par le calque (montré quand il est sélectionné).
@@ -521,7 +537,7 @@ const mapLayers = computed(() => [
   })),
 ])
 const GROUPES_SECTION = 'Groupes économiques'
-const layerHints = { [GROUPES_SECTION]: 'Entreprises de chaque groupe d’après un schéma des participations ; un groupe ou les mines à la fois, sans les événements. Chaque point ouvre sa fiche.' }
+const layerHints = { [GROUPES_SECTION]: 'Entreprises de chaque groupe d’après un schéma des participations ; un groupe ou les mines à la fois, sans les événements, les communes ni les tribus. Chaque point ouvre sa fiche.' }
 const LAYER_TOGGLES = {
   tribus: toggleTribus,
   communes: toggleCommunes,
@@ -554,6 +570,7 @@ watch(
     if (selectedCommune.value) return `${selectedCommune.value.nom} : histoire et tribus · CI ROIKO`
     if (selectedAire.value) return `Aire coutumière ${selectedAire.value.nom} · CI ROIKO`
     if (selectedProvince.value) return `${selectedProvince.value.nom} · CI ROIKO`
+    if (selectedPersonne.value) return `${selectedPersonne.value.nom} · CI ROIKO`
     return HOME_TITLE
   },
   (title) => (document.title = title),
@@ -658,9 +675,10 @@ function closePanels() {
   selectedAireId.value = null
   selectedProvinceId.value = null
   selectedLieu.value = null
+  selectedPersonne.value = null
 }
 const placePanelOpen = computed(
-  () => !!(selectedTribu.value || selectedCommune.value || selectedAire.value || selectedProvince.value || selectedLieu.value),
+  () => !!(selectedTribu.value || selectedCommune.value || selectedAire.value || selectedProvince.value || selectedLieu.value || selectedPersonne.value),
 )
 /* ---------- Fiches modales (RGAA 7.1, 12.8) ---------- */
 // Une fiche ouverte (événement, tribu, commune, aire, province) est modale : le reste de la page
@@ -869,6 +887,8 @@ onBeforeUnmount(() => {
             <li><a href="./communes/">Communes et tribus</a></li>
             <li><a href="./personnages/">Personnages</a></li>
             <li><a href="./ressources-pedagogiques/">Ressources pédagogiques</a></li>
+            <li><a href="./glossaire/">Glossaire</a></li>
+            <li><a href="./api/">API</a></li>
             <li><button type="button" aria-haspopup="dialog" @click="openAPropos">À propos de la carte</button></li>
             <li><a href="./accessibilite/">Accessibilité</a></li>
           </ul>
@@ -1027,6 +1047,7 @@ onBeforeUnmount(() => {
         :aires="aireList"
         :villages="villages"
         :provinces="provinceList"
+        :personnes="personnes"
         :focus="focus"
         @choose="chooseFromSearch"
         @clear="clearFocus"
@@ -1079,6 +1100,7 @@ onBeforeUnmount(() => {
       :key="selected.id"
       :event="selected"
       :color="categories[selected.category]?.color"
+      :glossaire="glossaire"
       @close="close"
     />
 
@@ -1090,6 +1112,17 @@ onBeforeUnmount(() => {
       @open="(l) => (selectedLieu = l)"
       @select-commune="openCommuneFromZone"
       @select-event="select"
+    />
+
+    <PersonnePanel
+      v-if="selectedPersonne"
+      :key="selectedPersonne.id"
+      :personne="selectedPersonne"
+      @close="selectedPersonne = null"
+      @select-event="select"
+      @select-commune="openCommuneFromZone"
+      @select-aire="openAire"
+      @select-tribu="selectTribu"
     />
 
     <AProposPanel :open="showAPropos" :counts="siteCounts" @close="showAPropos = false" />

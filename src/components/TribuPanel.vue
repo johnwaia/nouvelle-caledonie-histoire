@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import ProposeButton from './ProposeButton.vue'
 import BoldText from './BoldText.vue'
 import { tribuHasPage, tribuPath } from '../utils/pages.js'
+import { acteChef, CHEFS_NOTE, fonctionChefMin } from '../utils/chefs.js'
 
 const props = defineProps({
   tribu: { type: Object, required: true },
@@ -22,6 +23,7 @@ const localisation = computed(() => {
   if (!ile) return commune
   return ile.startsWith(commune) ? ile : `${commune} — ${ile}`
 })
+const chefs = computed(() => props.tribu.chefs || [])
 const hasInfos = computed(() => !!(props.tribu.origines || props.tribu.evenements?.length || props.evenements.length))
 </script>
 
@@ -44,6 +46,17 @@ const hasInfos = computed(() => !!(props.tribu.origines || props.tribu.evenement
         <div><dt>Localisation</dt><dd>{{ localisation }}</dd></div>
         <div v-if="tribu.aire"><dt>Aire coutumière</dt><dd>{{ tribu.aire }}</dd></div>
       </dl>
+
+      <section v-if="chefs.length" class="tribu-section" aria-labelledby="tribu-chefs">
+        <h3 id="tribu-chefs">Chefferie</h3>
+        <ul class="chefs-liste">
+          <li v-for="(c, i) in chefs" :key="i">
+            <strong>{{ c.nom }}</strong>, {{ fonctionChefMin(c) }} : {{ acteChef(c) }}
+            (<a v-if="c.source" :href="c.source" target="_blank" rel="noopener noreferrer">{{ c.deliberation }} du Sénat coutumier<span class="visually-hidden"> (nouvel onglet)</span></a><template v-else>{{ c.deliberation }} du Sénat coutumier</template>).
+          </li>
+        </ul>
+        <p class="pop-notes">{{ CHEFS_NOTE }}</p>
+      </section>
 
       <section v-if="tribu.origines" class="tribu-section">
         <h3>Origines</h3>

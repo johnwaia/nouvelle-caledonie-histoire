@@ -6,15 +6,20 @@ import ProposeButton from './ProposeButton.vue'
 import { cssUrl } from '../utils/text.js'
 import { eventPath } from '../utils/pages.js'
 import { animationsOn, logoSrc } from '../utils/motion.js'
+import { termesDuTexte } from '../utils/glossaire.js'
 
 const props = defineProps({
   event: { type: Object, required: true },
   color: { type: String, default: '#555' }, // couleur de la catégorie (logo)
+  glossaire: { type: Array, default: () => [] }, // termes difficiles (table « glossaire »)
 })
 const emit = defineEmits(['close'])
 
 const dialog = ref(null)
 onMounted(() => dialog.value?.focus())
+
+// Termes difficiles employés dans la fiche : leur définition est donnée au bas de la fiche.
+const definitions = computed(() => termesDuTexte(`${props.event.title}\n${props.event.description || ''}`, props.glossaire))
 
 const videos = computed(() => (props.event.videos || []).filter((v) => v?.url))
 
@@ -174,6 +179,17 @@ onBeforeUnmount(() => clearInterval(autoTimer))
               <a :href="v.url" target="_blank" rel="noopener noreferrer">▶ {{ v.label || v.url }}<span class="visually-hidden"> (nouvel onglet)</span></a>
             </li>
           </ul>
+        </section>
+
+        <section v-if="definitions.length" class="sources definitions" aria-labelledby="ev-definitions">
+          <h3 id="ev-definitions">Définitions</h3>
+          <dl>
+            <div v-for="t in definitions" :key="t.id">
+              <dt>{{ t.terme }}</dt>
+              <dd>{{ t.definition }}</dd>
+            </div>
+          </dl>
+          <p class="definitions-lien"><a href="./glossaire/">Glossaire : toutes les définitions</a></p>
         </section>
 
         <section v-if="event.sources?.length || credits.length" class="sources">

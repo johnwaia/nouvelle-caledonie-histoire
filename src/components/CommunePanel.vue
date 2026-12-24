@@ -7,6 +7,7 @@ import ProposeButton from './ProposeButton.vue'
 import NomLien from './NomLien.vue'
 import { communePath } from '../utils/pages.js'
 import { mandatPeriode, maireActuel, MAIRES_SOURCE } from '../utils/maires.js'
+import { acteChef, CHEFS_NOTE, fonctionChefMin } from '../utils/chefs.js'
 
 const props = defineProps({
   commune: { type: Object, required: true },
@@ -38,6 +39,7 @@ const nomKanakSource = computed(() => {
 })
 const population = computed(() => props.commune.populations?.at(-1) || null)
 const maires = computed(() => props.commune.maires || [])
+const grandsChefs = computed(() => props.commune.grandsChefs || [])
 const maire = computed(() => maireActuel(maires.value))
 </script>
 
@@ -108,6 +110,17 @@ const maire = computed(() => maireActuel(maires.value))
         <p class="pop-notes">Source : {{ MAIRES_SOURCE }}.</p>
       </section>
 
+      <section v-if="grandsChefs.length" class="tribu-section" aria-labelledby="commune-chefs">
+        <h3 id="commune-chefs">Grande chefferie</h3>
+        <ul class="chefs-liste">
+          <li v-for="(c, i) in grandsChefs" :key="i">
+            <strong>{{ c.nom }}</strong>, {{ fonctionChefMin(c) }} : {{ acteChef(c) }}
+            (<a v-if="c.source" :href="c.source" target="_blank" rel="noopener noreferrer">{{ c.deliberation }} du Sénat coutumier<span class="visually-hidden"> (nouvel onglet)</span></a><template v-else>{{ c.deliberation }} du Sénat coutumier</template>).
+          </li>
+        </ul>
+        <p class="pop-notes">{{ CHEFS_NOTE }}</p>
+      </section>
+
       <section v-if="tribus.length" class="tribu-section">
         <h3>Tribus de la commune</h3>
         <ul class="aire-communes">
@@ -134,6 +147,7 @@ const maire = computed(() => maireActuel(maires.value))
             — extraits sous licence
             <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0<span class="visually-hidden"> (nouvel onglet)</span></a>
           </li>
+          <li v-if="commune.contour">Contour : Gouvernement de la Nouvelle-Calédonie (Géorep, limites communales simplifiées), Licence Ouverte</li>
           <li v-if="nomKanakSource">
             Nom kanak :
             <a v-if="nomKanakSource.url" :href="nomKanakSource.url" target="_blank" rel="noopener noreferrer">{{ nomKanakSource.label }}<span class="visually-hidden"> (nouvel onglet)</span></a>

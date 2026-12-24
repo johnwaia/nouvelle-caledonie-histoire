@@ -92,7 +92,20 @@ function readEvents(all) {
   }))
 }
 
+// Chefs de tribu et grands chefs (actes du Sénat coutumier ; table absente des anciennes bases).
+function chefsOf(all) {
+  if (!all("SELECT 1 FROM sqlite_master WHERE name = 'chefs_coutumiers'").length) return { tribu: () => [], commune: () => [] }
+  const rows = all('SELECT * FROM chefs_coutumiers ORDER BY depuis').map((r) =>
+    compact({ tribuId: r.tribu_id, communeId: r.commune_id, district: r.district, fonction: r.fonction, acte: r.acte, nom: r.nom, depuis: r.depuis, deliberation: r.deliberation, source: r.source }),
+  )
+  return {
+    tribu: (id) => rows.filter((c) => c.tribuId === id),
+    commune: (id) => rows.filter((c) => !c.tribuId && c.communeId === id),
+  }
+}
+
 function readTribus(all) {
+  const chefs = chefsOf(all)
   const sources = groupBy(all('SELECT * FROM tribu_sources ORDER BY tribu_id, position'), 'tribu_id')
   const evenements = groupBy(all('SELECT * FROM tribu_evenements ORDER BY tribu_id, position'), 'tribu_id')
   const rows = all(
@@ -113,6 +126,7 @@ function readTribus(all) {
       origines: r.origines,
       evenements: evenements(r.id),
       sources: sources(r.id),
+      chefs: chefs.tribu(r.id),
       ajoutManuel: r.ajout_manuel ? true : null,
     }),
   )
@@ -125,6 +139,7 @@ function populationsOf(all, table, key) {
 }
 
 function readCommunes(all) {
+  const chefs = chefsOf(all)
   const sources = groupBy(all('SELECT * FROM commune_sources ORDER BY commune_id, position'), 'commune_id')
   const populations = populationsOf(all, 'commune_populations', 'commune_id')
   // Maires successifs (table absente des anciennes bases)
@@ -154,7 +169,9 @@ function readCommunes(all) {
       image: imageOf(r),
       sources: sources(r.id),
       populations: populations(r.id),
+      grandsChefs: chefs.commune(r.id),
       maires: maires(r.id).map((m) => compact({ nom: m.nom, debut: m.debut, fin: m.fin, parti: m.parti, note: m.note, wikipedia: m.wikipedia })),
+      contour: r.contour ? JSON.parse(r.contour) : null, // limites de la commune (GeoJSON)
     }),
   )
 }
@@ -209,6 +226,17 @@ function readFonctions(all) {
   if (!all("SELECT 1 FROM sqlite_master WHERE name = 'fonctions'").length) return []
   const periodes = all('SELECT * FROM fonction_periodes ORDER BY debut')
   const mandats = all('SELECT * FROM mandats ORDER BY position')
+  // Portrait de chaque titulaire : celui de sa fiche de personnage, sinon l'image libre de sa page Wikipédia.
+  const portrait = new Map()
+  const fromPortraits = all("SELECT 1 FROM sqlite_master WHERE name = 'portraits'").length
+    ? all('SELECT portraits.nom, images.id AS url, images.credit, images.source FROM portraits JOIN images ON images.id = portraits.image_id')
+    : []
+  for (const r of fromPortraits) portrait.set(r.nom, compact({ url: r.url, credit: r.credit, source: r.source }))
+  const perso = all(
+    `SELECT personnages.nom, noms_liens.nom AS alias, images.id AS url, images.credit, images.source FROM personnages
+     JOIN images ON images.id = personnages.image_id LEFT JOIN noms_liens ON noms_liens.personnage_id = personnages.id`,
+  )
+  for (const r of perso) for (const n of [r.nom, r.alias]) if (n) portrait.set(n, compact({ url: r.url, credit: r.credit, source: r.source, personnage: true }))
   return all('SELECT * FROM fonctions ORDER BY position').map((f) =>
     compact({
       id: f.id,
@@ -217,7 +245,7 @@ function readFonctions(all) {
       periodes: periodes.filter((p) => p.fonction_id === f.id).map((p) => ({ debut: p.debut, fin: p.fin ?? null })),
       mandats: mandats
         .filter((m) => m.fonction_id === f.id)
-        .map((m) => compact({ nom: m.nom, precision: m.precision, debut: m.debut, fin: m.fin, page: m.page, source: m.source, url: m.url, wikipedia: m.wikipedia })),
+        .map((m) => compact({ nom: m.nom, precision: m.precision, debut: m.debut, fin: m.fin, page: m.page, source: m.source, url: m.url, wikipedia: m.wikipedia, portrait: portrait.get(m.nom) })),
     }),
   )
 }
@@ -295,6 +323,12 @@ function readNomsLiens(all) {
   return all('SELECT nom, personnage_id, wikipedia FROM noms_liens ORDER BY nom').map((r) => compact({ nom: r.nom, personnage: r.personnage_id, wikipedia: r.wikipedia }))
 }
 
+// Glossaire des termes difficiles (définitions affichées au bas des fiches et sur la page du glossaire).
+function readGlossaire(all) {
+  if (!all("SELECT 1 FROM sqlite_master WHERE name = 'glossaire'").length) return []
+  return all('SELECT * FROM glossaire').map((r) => ({ id: r.id, terme: r.terme, definition: r.definition, formes: JSON.parse(r.formes), casse: !!r.casse }))
+}
+
 export function readAll(all) {
   const events = readEvents(all)
   const communes = readCommunes(all)
@@ -314,5 +348,6 @@ export function readAll(all) {
     groupes: readGroupes(all),
     coincidences: readCoincidences(all),
     nomsLiens: readNomsLiens(all),
+    glossaire: readGlossaire(all),
   }
 }
