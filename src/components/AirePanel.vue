@@ -1,5 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import PersonPortrait from './PersonPortrait.vue'
+import PortraitsCredits from './PortraitsCredits.vue'
 import NomLien from './NomLien.vue'
 import { SENATEURS_SOURCES, mandatureEnCours, senateursActuels, aPartirDe } from '../utils/maires.js'
 
@@ -68,7 +70,7 @@ onMounted(() => closeBtn.value?.focus())
                 <ul class="senateurs-sieges">
                   <li v-for="(siege, i) in m.sieges" :key="i">
                     <template v-for="(s, j) in siege" :key="j"
-                      ><template v-if="j">, puis </template><NomLien :nom="s.nom" /><template v-if="s.depuis"> ({{ aPartirDe(s.depuis) }})</template></template
+                      ><template v-if="j">, puis </template><PersonPortrait :nom="s.nom" :portrait="s.portrait" /><NomLien :nom="s.nom" /><template v-if="s.depuis"> ({{ aPartirDe(s.depuis) }})</template></template
                     >
                   </li>
                 </ul>
@@ -76,6 +78,7 @@ onMounted(() => closeBtn.value?.focus())
             </tr>
           </tbody>
         </table>
+        <PortraitsCredits :personnes="mandatures.flatMap((m) => m.sieges.flat())" />
         <p class="pop-notes">
           Chaque aire désigne deux sénateurs ; « puis » indique un remplacement en cours de mandature. Sources :
           <template v-for="(src, i) in SENATEURS_SOURCES" :key="i"

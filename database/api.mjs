@@ -37,6 +37,8 @@ export function apiFiles(ctx, { periodPath, airePath, provincePath }) {
   const url = (u) => (!u ? null : /^https?:/.test(u) ? u : siteUrl + encodeURI(u))
   const image = (img, alt) => img?.url && compact({ url: url(img.url), alt: img.alt || alt, credit: img.credit, source: img.source })
   const page = (path) => (path ? siteUrl + path : null)
+  const portrait = (p) => p && compact({ url: url(p.url), credit: p.credit, source: p.source })
+  const avecPortrait = (x) => compact({ ...x, portrait: portrait(x.portrait) })
 
   const evenements = ctx.events.map((e) =>
     compact({
@@ -85,7 +87,7 @@ export function apiFiles(ctx, { periodPath, airePath, provincePath }) {
       aire_coutumiere: c.aire,
       coordonnees: coords(c.coords),
       populations: (c.populations || []).map((p) => compact({ annee: p.annee, habitants: p.municipale })),
-      maires: c.maires,
+      maires: (c.maires || []).map(avecPortrait),
       grands_chefs: (c.grandsChefs || []).map((x) => compact({ nom: x.nom, fonction: x.fonction, district: x.district, acte: x.acte, depuis: x.depuis, deliberation: x.deliberation, source: x.source })),
       wikipedia: c.wikipedia,
       page: page(communePath(c.id)),
@@ -110,7 +112,7 @@ export function apiFiles(ctx, { periodPath, airePath, provincePath }) {
       page: tribuHasPage(t) || t.communeId ? page(tribuPath(t, t.communeId)) : null,
     }),
   )
-  const aires = ctx.aires.map((a) => compact({ id: a.id, nom: a.nom, presentation: a.description, senateurs_coutumiers: a.senateurs, page: page(airePath(a)) }))
+  const aires = ctx.aires.map((a) => compact({ id: a.id, nom: a.nom, presentation: a.description, senateurs_coutumiers: (a.senateurs || []).map((m) => ({ ...m, sieges: m.sieges.map((siege) => siege.map(avecPortrait)) })), page: page(airePath(a)) }))
   const provinces = ctx.provinces.map((p) =>
     compact({
       id: p.id,
@@ -128,7 +130,7 @@ export function apiFiles(ctx, { periodPath, airePath, provincePath }) {
       description: f.description,
       periodes: f.periodes,
       titulaires: (f.mandats || []).map((m) =>
-        compact({ nom: m.nom, precision: m.precision, parti: m.parti, debut: m.debut, fin: m.fin, wikipedia: m.wikipedia, portrait: m.portrait && compact({ url: url(m.portrait.url), credit: m.portrait.credit, source: m.portrait.source }) }),
+        compact({ nom: m.nom, precision: m.precision, parti: m.parti, debut: m.debut, fin: m.fin, wikipedia: m.wikipedia, portrait: portrait(m.portrait) }),
       ),
     }),
   )

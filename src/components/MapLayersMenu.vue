@@ -121,7 +121,7 @@ async function closeAndFocus() {
           </li>
         </ul>
         <p v-if="g.title ? sectionHints[g.title] : true" class="calques-hint">
-          {{ g.title ? sectionHints[g.title] : 'Un seul à la fois : tribus ou communes, aires ou provinces, communes ou mines ; villages sans tribus ni communes ; villages, mines ou un groupe. Les événements s’effacent tant qu’un calque est affiché (sauf le relief).' }}
+          {{ g.title ? sectionHints[g.title] : 'Un seul à la fois : tribus ou communes, aires ou provinces ; villages et mines sans tribus ni communes ; villages, mines ou un groupe. Les événements s’effacent tant qu’un calque est affiché (sauf le relief).' }}
         </p>
       </template>
       <p class="calques-title calques-title-2">Mouvements</p>

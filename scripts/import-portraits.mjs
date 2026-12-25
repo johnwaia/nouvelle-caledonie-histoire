@@ -1,5 +1,6 @@
-// Portraits des titulaires des fonctions politiques (fenêtre « Fonctions politiques ») : image libre de la page
-// Wikipédia de chaque personne (Wikimedia, licence libre uniquement), avec son auteur et sa licence.
+// Portraits des titulaires des fonctions politiques (fenêtre « Fonctions politiques », présidents de province),
+// des maires et des sénateurs coutumiers : image libre de la page Wikipédia de chaque personne (Wikimedia,
+// licence libre uniquement), avec son auteur et sa licence. Les personnes déjà illustrées sont sautées.
 // Les personnages du site gardent le portrait de leur fiche ; les autres personnes sans image libre, une initiale.
 //
 //   node scripts/import-portraits.mjs
@@ -29,12 +30,20 @@ db.exec(`CREATE TABLE IF NOT EXISTS portraits (
   image_id TEXT NOT NULL REFERENCES images(id) ON DELETE CASCADE
 ) STRICT`)
 
-// Personnes à illustrer : titulaires avec une page Wikipédia (mandat ou noms_liens), hors personnages du site.
+// Personnes à illustrer : titulaires, maires et sénateurs coutumiers avec une page Wikipédia (leur fiche ou
+// noms_liens), hors personnages du site et personnes qui ont déjà un portrait.
 const personnages = new Set(db.prepare('SELECT nom FROM personnages').all().map((r) => r.nom))
 const liens = new Map(db.prepare('SELECT nom, personnage_id, wikipedia FROM noms_liens').all().map((r) => [r.nom, r]))
+const dejaFaits = new Set(db.prepare('SELECT nom FROM portraits').all().map((r) => r.nom))
+const existe = (t) => db.prepare("SELECT 1 FROM sqlite_master WHERE name = ?").get(t)
+const personnes = [
+  ...db.prepare('SELECT nom, wikipedia FROM mandats').all(),
+  ...(existe('maires') ? db.prepare('SELECT nom, wikipedia FROM maires').all() : []),
+  ...(existe('senateurs_coutumiers') ? db.prepare('SELECT DISTINCT nom, NULL AS wikipedia FROM senateurs_coutumiers').all() : []),
+]
 const pages = new Map()
-for (const { nom, wikipedia } of db.prepare('SELECT nom, wikipedia FROM mandats').all()) {
-  if (personnages.has(nom) || liens.get(nom)?.personnage_id) continue
+for (const { nom, wikipedia } of personnes) {
+  if (pages.has(nom) || dejaFaits.has(nom) || personnages.has(nom) || liens.get(nom)?.personnage_id) continue
   const url = wikipedia || liens.get(nom)?.wikipedia
   const m = url?.match(/^https:\/\/fr\.wikipedia\.org\/wiki\/(.+)$/)
   if (m) pages.set(nom, decodeURIComponent(m[1]).replace(/_/g, ' '))

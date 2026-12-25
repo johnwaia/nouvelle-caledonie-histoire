@@ -316,6 +316,10 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #fff; border: 
 code { font-family: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace; font-size: 0.9em; }
 .api-table th[scope='row'] { text-align: left; overflow-wrap: anywhere; }
 .api-table td { text-align: left; vertical-align: top; }
+.mini-portrait { display: inline-block; width: 28px; height: 28px; margin-right: 0.4rem; vertical-align: middle; border-radius: 50%; object-fit: cover; background: var(--sand); border: 1px solid var(--line); }
+.mini-initiale { display: inline-flex; align-items: center; justify-content: center; font-size: 0.8rem; font-weight: 700; color: var(--primary); box-sizing: border-box; }
+.portraits-credits { margin: 0.3rem 0 1rem; font-size: 0.8rem; color: var(--muted); }
+.portraits-credits summary { cursor: pointer; color: var(--primary); font-weight: 600; }
 .lettres a { display: inline-block; min-width: 1.6rem; padding: 0.2rem; text-align: center; }
 .site-footer { border-top: 1px solid var(--line); padding: 1.2rem; text-align: center; font-size: 0.85rem; color: var(--muted); }
 `
@@ -490,10 +494,24 @@ function populationHtml(pops, zone, note = '') {
         <p class="muted"><small>Population municipale : personnes qui ont leur résidence habituelle dans la ${zone}. <span aria-hidden="true">*</span> Population totale : population municipale et personnes « comptées à part » (personnes rattachées à une tribu de la ${zone} qui résident ailleurs, élèves internes, militaires…), qui sont aussi comptées dans leur commune de résidence. <span aria-hidden="true">**</span> 2025 : population de référence ; les années précédentes : populations légales.${note ? ' ' + esc(note) : ''} Source : <a href="https://www.isee.nc/population/recensement" rel="noopener noreferrer">ISEE, recensements de la population</a>.</small></p>`
 }
 // Maires successifs d'une commune : tableau de données (titre, en-têtes de colonnes et de lignes).
+// Portrait rond devant un nom (image libre, sinon initiale) et crédits des portraits sous le tableau.
+// Ces tableaux sont sur des pages à deux niveaux (communes/x/, provinces/x/, aires-coutumieres/x/).
+const ROOT2 = '../../'
+const miniPortrait = (p, nom) =>
+  p?.url
+    ? `<img class="mini-portrait" src="${ROOT2}${encodeURI(p.url)}" alt="" width="28" height="28" loading="lazy" />`
+    : `<span class="mini-portrait mini-initiale" aria-hidden="true">${esc(String(nom).trim().slice(0, 1))}</span>`
+function portraitsCreditsHtml(personnes) {
+  const list = [...new Map(personnes.filter((p) => p.portrait?.credit).map((p) => [p.nom, p])).values()]
+  if (!list.length) return ''
+  const item = (p) => `<li>${esc(p.nom)} : ${p.portrait.source ? link(p.portrait.source, p.portrait.credit) : esc(p.portrait.credit)}</li>`
+  return `
+        <details class="portraits-credits"><summary>Crédits des portraits</summary><ul>${list.map(item).join('')}</ul></details>`
+}
 function mairesHtml(maires) {
   if (!maires?.length) return ''
   const rows = maires
-    .map((m) => `<tr${m.fin ? '' : ' class="actuel"'}><td>${esc(mandatPeriode(m))}</td><th scope="row">${nameHtml(m.nom, { wikipedia: m.wikipedia })}${m.fin ? '' : ' <span class="maire-actuel">en fonction</span>'}${m.note ? `<small class="maire-note">${esc(m.note)}</small>` : ''}</th><td>${m.parti ? esc(m.parti) : '–'}</td></tr>`)
+    .map((m) => `<tr${m.fin ? '' : ' class="actuel"'}><td>${esc(mandatPeriode(m))}</td><th scope="row">${miniPortrait(m.portrait, m.nom)}${nameHtml(m.nom, { wikipedia: m.wikipedia })}${m.fin ? '' : ' <span class="maire-actuel">en fonction</span>'}${m.note ? `<small class="maire-note">${esc(m.note)}</small>` : ''}</th><td>${m.parti ? esc(m.parti) : '–'}</td></tr>`)
     .join('')
   return `      <h2>Maires</h2>
         <table class="pop-table maires-table">
@@ -501,13 +519,13 @@ function mairesHtml(maires) {
           <thead><tr><th scope="col">Mandat</th><th scope="col">Maire</th><th scope="col">Parti</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
-        <p class="muted"><small>Source : ${esc(MAIRES_SOURCE)}.</small></p>`
+        <p class="muted"><small>Source : ${esc(MAIRES_SOURCE)}.</small></p>${portraitsCreditsHtml(maires)}`
 }
 // Présidents successifs d'une province (mandats de la fonction « Présidents de province ») : tableau de données.
 function presidentsHtml(ctx, presidents) {
   if (!presidents.length) return ''
   const rows = presidents
-    .map((m) => `<tr${m.fin ? '' : ' class="actuel"'}><td>${esc(mandatPeriode(m))}</td><th scope="row">${nameHtml(m.nom, { wikipedia: m.wikipedia })}${m.fin ? '' : ' <span class="maire-actuel">en fonction</span>'}${m.note ? `<small class="maire-note">${esc(m.note)}</small>` : ''}</th><td>${m.parti ? esc(m.parti) : '–'}</td></tr>`)
+    .map((m) => `<tr${m.fin ? '' : ' class="actuel"'}><td>${esc(mandatPeriode(m))}</td><th scope="row">${miniPortrait(m.portrait, m.nom)}${nameHtml(m.nom, { wikipedia: m.wikipedia })}${m.fin ? '' : ' <span class="maire-actuel">en fonction</span>'}${m.note ? `<small class="maire-note">${esc(m.note)}</small>` : ''}</th><td>${m.parti ? esc(m.parti) : '–'}</td></tr>`)
     .join('')
   const sources = presidentsSources(presidents, ctx.fonctions)
     .map((x) => (x.url ? `<a href="${esc(x.url)}" rel="noopener noreferrer">${esc(x.texte)}</a>` : esc(x.texte)))
@@ -518,12 +536,12 @@ function presidentsHtml(ctx, presidents) {
           <thead><tr><th scope="col">Mandat</th><th scope="col">Nom</th><th scope="col">Parti</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
-        <p class="muted"><small>Sources : ${sources}.</small></p>`
+        <p class="muted"><small>Sources : ${sources}.</small></p>${portraitsCreditsHtml(presidents)}`
 }
 // Sénateurs coutumiers d'une aire à chaque mandature (remplaçants : « puis … (à partir de …) ») : tableau de données.
 function senateursHtml(mandatures = []) {
   if (!mandatures.length) return ''
-  const siege = (titulaires) => titulaires.map((t) => nameHtml(t.nom) + (t.depuis ? ` (${esc(aPartirDe(t.depuis))})` : '')).join(', puis ')
+  const siege = (titulaires) => titulaires.map((t) => miniPortrait(t.portrait, t.nom) + nameHtml(t.nom) + (t.depuis ? ` (${esc(aPartirDe(t.depuis))})` : '')).join(', puis ')
   const rows = mandatures
     .map((m) => {
       const cours = mandatureEnCours(m)
@@ -537,7 +555,7 @@ function senateursHtml(mandatures = []) {
           <thead><tr><th scope="col">Mandature</th><th scope="col">Sénateurs</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
-        <p class="muted"><small>Chaque aire désigne deux sénateurs ; « puis » indique un remplacement en cours de mandature. Sources : ${sources}.</small></p>`
+        <p class="muted"><small>Chaque aire désigne deux sénateurs ; « puis » indique un remplacement en cours de mandature. Sources : ${sources}.</small></p>${portraitsCreditsHtml(mandatures.flatMap((m) => m.sieges.flat()))}`
 }
 const eventItem = (root, e) => `<li><a href="${root}${eventPath(e.id)}">${esc(e.title)}</a> <small class="muted">${esc(e.dateText)}</small></li>`
 
@@ -1364,7 +1382,7 @@ function accessibilityPage(ctx) {
         <li>Changement d'année annoncé aux lecteurs d'écran (année et nombre d'événements sur la carte) ; dans la galerie d'une fiche, le numéro de l'image n'est annoncé qu'après une action de l'utilisateur, et chaque image a son propre texte de remplacement.</li>
         <li>Bouton « Animations » (menu « Carte », rubrique « Mouvements », et panneau « Légendes » de l'en-tête) pour arrêter et relancer la vidéo de l'en-tête, les nuages décoratifs qui traversent la carte, la houle des vagues de la frise lors d'un passage rapide entre plusieurs années, les pulsations des points et les logos animés ; ce choix est mémorisé. Le défilement automatique de la galerie a son propre bouton pause et s'arrête dès que le focus du clavier ou la souris s'y trouve.</li>
         <li>Bouton « Carte » placé en bas à droite de la carte : il indique s'il est ouvert, ses boutons à bascule sont annoncés comme enfoncés ou non (tribus, communes, aires coutumières, provinces, relief, villages et hameaux, mines, groupes économiques, animations), Échap ferme le menu et rend le focus au bouton. Tant qu'un calque est affiché (sauf le relief), les événements de l'année, le personnage et la barre des mois sont masqués ; ils reviennent quand on retire le calque ou qu'on change d'année. Quand l'année est affichée mois par mois, ce bouton est masqué pour alléger la carte ; le réglage « Animations » reste alors disponible dans le panneau « Légendes » de l'en-tête.</li>
-        <li>Villages et hameaux, mines et groupes économiques : chaque point (village, hameau, mine, usine, emplacement d'une entreprise) est un bouton accessible au clavier, avec un nom (« Village Ouaco (Kaala-Gomen) », « Mine Poum », « Leader Price (Nouméa) »…), qui ouvre sa fiche comme celle d'une tribu : le focus va au bouton Fermer, reste dans la fiche, et Échap la ferme en rendant le focus au point. Les images ont une alternative textuelle (logo, vue aérienne du lieu) et, dans la fiche d'une entreprise, les autres entreprises du groupe (y compris celles sans emplacement connu) et ses autres emplacements sont des boutons qui ouvrent leur fiche. Dans la fiche d'un village, la commune et les événements qui s'y sont déroulés sont des boutons qui ouvrent leur fiche ; de même pour les événements de la frise dans la fiche d'une tribu. Communes et mines ne s'affichent pas en même temps ; villages, mines et groupes non plus, ni les villages avec les tribus ou les communes. Pendant leur affichage, les événements de la frise sont masqués.</li>
+        <li>Villages et hameaux, mines et groupes économiques : chaque point (village, hameau, mine, usine, emplacement d'une entreprise) est un bouton accessible au clavier, avec un nom (« Village Ouaco (Kaala-Gomen) », « Mine Poum », « Leader Price (Nouméa) »…), qui ouvre sa fiche comme celle d'une tribu : le focus va au bouton Fermer, reste dans la fiche, et Échap la ferme en rendant le focus au point. Les images ont une alternative textuelle (logo, vue aérienne du lieu) et, dans la fiche d'une entreprise, les autres entreprises du groupe (y compris celles sans emplacement connu) et ses autres emplacements sont des boutons qui ouvrent leur fiche. Dans la fiche d'un village, la commune et les événements qui s'y sont déroulés sont des boutons qui ouvrent leur fiche ; de même pour les événements de la frise dans la fiche d'une tribu. Villages, mines et groupes ne s'affichent pas en même temps, ni avec les tribus ou les communes. Pendant leur affichage, les événements de la frise sont masqués.</li>
         <li>Informations de la carte disponibles aussi en texte : fiche de chaque événement (lieu, date, étapes du chemin parcouru), et pages de la chronologie, des communes, des tribus et des personnages.</li>
         <li>Images décoratives ignorées des lecteurs d'écran ; images d'illustration accompagnées d'un texte de remplacement et de leur crédit.</li>
         <li>Vidéo décorative de l'en-tête : sans son ; elle peut être mise en pause avec le bouton « Animations », et n'est pas lancée si le système demande de réduire les animations ou si l'économiseur de données est actif.</li>

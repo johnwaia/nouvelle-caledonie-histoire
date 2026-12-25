@@ -1,5 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import PersonPortrait from './PersonPortrait.vue'
+import PortraitsCredits from './PortraitsCredits.vue'
 import PhotoFigure from './PhotoFigure.vue'
 import BoldText from './BoldText.vue'
 import PopulationTable from './PopulationTable.vue'
@@ -102,12 +104,13 @@ const maire = computed(() => maireActuel(maires.value))
           <tbody>
             <tr v-for="(m, i) in maires" :key="i" :class="{ actuel: !m.fin }">
               <td>{{ mandatPeriode(m) }}</td>
-              <th scope="row"><NomLien :nom="m.nom" :wikipedia="m.wikipedia" /><span v-if="!m.fin" class="maire-actuel"><span class="visually-hidden">, </span>en fonction</span><small v-if="m.note" class="maire-note">{{ m.note }}</small></th>
+              <th scope="row"><PersonPortrait :nom="m.nom" :portrait="m.portrait" /><NomLien :nom="m.nom" :wikipedia="m.wikipedia" /><span v-if="!m.fin" class="maire-actuel"><span class="visually-hidden">, </span>en fonction</span><small v-if="m.note" class="maire-note">{{ m.note }}</small></th>
               <td>{{ m.parti || '–' }}</td>
             </tr>
           </tbody>
         </table>
         <p class="pop-notes">Source : {{ MAIRES_SOURCE }}.</p>
+        <PortraitsCredits :personnes="maires" />
       </section>
 
       <section v-if="grandsChefs.length" class="tribu-section" aria-labelledby="commune-chefs">

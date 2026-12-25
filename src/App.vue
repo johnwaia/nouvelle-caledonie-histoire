@@ -498,19 +498,19 @@ const lieuFiche = computed(() => {
   if (!l || l.kind !== 'commerce') return l
   return { ...l, groupe: groupes.value.find((g) => g.id === l.groupeId) || null }
 })
-// Communes ou mines : un seul des deux affichages à la fois. Villages et hameaux, groupes économiques : ni tribus
-// ni communes en même temps, pour ne pas surcharger la carte (y compris la tribu ou la commune trouvée par la recherche).
+// Villages et hameaux, mines, groupes économiques : ni tribus ni communes en même temps, pour ne pas surcharger
+// la carte (y compris la tribu ou la commune trouvée par la recherche).
 const isGroupe = (key) => !!key && groupes.value.some((g) => g.id === key)
-const sansTribus = (key) => key === 'villages' || isGroupe(key)
+const sansTribus = (key) => key === 'villages' || key === 'mines' || isGroupe(key)
 watch(infoLayer, (key) => {
   selectedLieu.value = null
-  if (key === 'mines' || sansTribus(key)) showCommunes.value = false
   if (sansTribus(key)) {
+    showCommunes.value = false
     showTribus.value = false
     focus.value = null
   }
 })
-watch(showCommunes, (on) => on && (infoLayer.value === 'mines' || sansTribus(infoLayer.value)) && (infoLayer.value = null))
+watch(showCommunes, (on) => on && sansTribus(infoLayer.value) && (infoLayer.value = null))
 watch(showTribus, (on) => on && sansTribus(infoLayer.value) && (infoLayer.value = null))
 watch(focus, (f) => f && sansTribus(infoLayer.value) && (infoLayer.value = null))
 const shownGroupe = computed(() => groupes.value.find((g) => g.id === infoLayer.value) || null)

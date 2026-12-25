@@ -140,6 +140,7 @@ function populationsOf(all, table, key) {
 
 function readCommunes(all) {
   const chefs = chefsOf(all)
+  const portrait = portraitsOf(all)
   const sources = groupBy(all('SELECT * FROM commune_sources ORDER BY commune_id, position'), 'commune_id')
   const populations = populationsOf(all, 'commune_populations', 'commune_id')
   // Maires successifs (table absente des anciennes bases)
@@ -170,7 +171,7 @@ function readCommunes(all) {
       sources: sources(r.id),
       populations: populations(r.id),
       grandsChefs: chefs.commune(r.id),
-      maires: maires(r.id).map((m) => compact({ nom: m.nom, debut: m.debut, fin: m.fin, parti: m.parti, note: m.note, wikipedia: m.wikipedia })),
+      maires: maires(r.id).map((m) => compact({ nom: m.nom, debut: m.debut, fin: m.fin, parti: m.parti, note: m.note, wikipedia: m.wikipedia, portrait: portrait.get(m.nom) })),
       contour: r.contour ? JSON.parse(r.contour) : null, // limites de la commune (GeoJSON)
     }),
   )
@@ -185,11 +186,12 @@ const collection = (rows, propsOf) => ({
 function senateursOf(all) {
   if (!all("SELECT 1 FROM sqlite_master WHERE name = 'senateurs_coutumiers'").length) return () => []
   const byAire = groupBy(all('SELECT * FROM senateurs_coutumiers ORDER BY aire_id, mandature, siege, rang'), 'aire_id')
+  const portrait = portraitsOf(all)
   return (id) => {
     const mandatures = new Map()
     for (const s of byAire(id)) {
       if (!mandatures.has(s.mandature)) mandatures.set(s.mandature, { debut: s.debut, fin: s.fin, sieges: [[], []] })
-      mandatures.get(s.mandature).sieges[s.siege - 1].push(compact({ nom: s.nom, depuis: s.depuis }))
+      mandatures.get(s.mandature).sieges[s.siege - 1].push(compact({ nom: s.nom, depuis: s.depuis, portrait: portrait.get(s.nom) }))
     }
     return [...mandatures.values()]
   }
@@ -221,12 +223,11 @@ function readPersonnages(all) {
   ).map((r) => compact({ id: r.id, nom: r.nom, legende: r.legende, resume: r.resume, debut: r.debut, fin: r.fin, mois: r.mois, echelle: r.echelle, image: r.image_id, credit: r.credit, eventId: r.event_id, wikipedia: r.wikipedia }))
 }
 
-// Fonctions politiques : années d'existence du poste et titulaires (tables absentes des anciennes bases).
-function readFonctions(all) {
-  if (!all("SELECT 1 FROM sqlite_master WHERE name = 'fonctions'").length) return []
-  const periodes = all('SELECT * FROM fonction_periodes ORDER BY debut')
-  const mandats = all('SELECT * FROM mandats ORDER BY position')
-  // Portrait de chaque titulaire : celui de sa fiche de personnage, sinon l'image libre de sa page Wikipédia.
+// Portrait d'une personne (titulaire, maire, sénateur coutumier), par son nom : celui de sa fiche de personnage,
+// sinon l'image libre de sa page Wikipédia (table portraits).
+let portraitsCache = null
+function portraitsOf(all) {
+  if (portraitsCache?.all === all) return portraitsCache.map
   const portrait = new Map()
   const fromPortraits = all("SELECT 1 FROM sqlite_master WHERE name = 'portraits'").length
     ? all('SELECT portraits.nom, images.id AS url, images.credit, images.source FROM portraits JOIN images ON images.id = portraits.image_id')
@@ -237,6 +238,16 @@ function readFonctions(all) {
      JOIN images ON images.id = personnages.image_id LEFT JOIN noms_liens ON noms_liens.personnage_id = personnages.id`,
   )
   for (const r of perso) for (const n of [r.nom, r.alias]) if (n) portrait.set(n, compact({ url: r.url, credit: r.credit, source: r.source, personnage: true }))
+  portraitsCache = { all, map: portrait }
+  return portrait
+}
+
+// Fonctions politiques : années d'existence du poste et titulaires (tables absentes des anciennes bases).
+function readFonctions(all) {
+  if (!all("SELECT 1 FROM sqlite_master WHERE name = 'fonctions'").length) return []
+  const periodes = all('SELECT * FROM fonction_periodes ORDER BY debut')
+  const mandats = all('SELECT * FROM mandats ORDER BY position')
+  const portrait = portraitsOf(all)
   return all('SELECT * FROM fonctions ORDER BY position').map((f) =>
     compact({
       id: f.id,
