@@ -173,9 +173,13 @@ function readCommunes(all) {
       grandsChefs: chefs.commune(r.id),
       maires: maires(r.id).map((m) => compact({ nom: m.nom, debut: m.debut, fin: m.fin, parti: m.parti, note: m.note, wikipedia: m.wikipedia, portrait: portrait.get(m.nom) })),
       contour: r.contour ? JSON.parse(r.contour) : null, // limites de la commune (GeoJSON)
+      superficie: superficieOf(r),
     }),
   )
 }
+
+// Superficie en km² (colonnes absentes des anciennes bases) : { km2, note, source }
+const superficieOf = (r) => (r.superficie ? compact({ km2: r.superficie, note: r.superficie_note, source: r.superficie_source }) : undefined)
 
 // Zones de la carte (GeoJSON)
 const collection = (rows, propsOf) => ({
@@ -202,6 +206,7 @@ const readAires = (all, senateurs = senateursOf(all)) =>
     nom: r.nom,
     couleur: r.couleur,
     description: r.description,
+    superficie: superficieOf(r),
     senateurs: senateurs(r.id),
   }))
 const readProvinces = (all, populations = populationsOf(all, 'province_populations', 'province_id')) =>
@@ -212,6 +217,7 @@ const readProvinces = (all, populations = populationsOf(all, 'province_populatio
     couleur: r.couleur,
     chefLieu: r.chef_lieu,
     description: r.description,
+    superficie: superficieOf(r),
     populations: populations(r.id),
   }))
 

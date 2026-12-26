@@ -27,6 +27,7 @@ import { animationsOn, reducedBySystem } from './utils/motion.js'
 import { eventsOfVillage } from './utils/rattachement.js'
 import { loadDatabase } from './db/client'
 import { personnagePath } from './utils/pages.js'
+import PortraitZoom from './components/PortraitZoom.vue'
 import { parseDate, toDecimal, formatEventDate, yearLabel, eventsOnDay } from './utils/dates'
 
 // Les images de la base sont publiées comme des fichiers du site (« images/evenements/… »).
@@ -691,7 +692,7 @@ let triggerKey = null // data-focus-key : retrouver un élément redessiné (mar
 // Dernier élément focalisé hors des fiches : la recherche, par exemple, retire le focus de son champ
 // juste avant d'ouvrir la fiche ; c'est alors lui, l'élément déclencheur.
 let lastFocused = null
-const FICHES = '.modal-backdrop, .tribu-backdrop'
+const FICHES = '.modal-backdrop, .tribu-backdrop, .portrait-zoom'
 function onFocusIn(e) {
   if (!e.target.closest?.(FICHES)) lastFocused = e.target
 }
@@ -1172,5 +1173,6 @@ onBeforeUnmount(() => {
       @select-commune="openCommuneFromZone"
     />
 
+    <PortraitZoom />
   </div>
 </template>

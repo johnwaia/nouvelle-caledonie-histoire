@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, onMounted } from 'vue'
+import MetaSuperficie from './MetaSuperficie.vue'
 import PersonPortrait from './PersonPortrait.vue'
 import PortraitsCredits from './PortraitsCredits.vue'
 import PopulationTable from './PopulationTable.vue'
@@ -55,6 +56,7 @@ onMounted(() => closeBtn.value?.focus())
         <div><dt>Communes</dt><dd>{{ communes.length }}</dd></div>
         <div v-if="tribuCount"><dt>Tribus</dt><dd>{{ tribuCount }}</dd></div>
         <div v-if="population"><dt>Population ({{ population.annee }})</dt><dd>{{ population.municipale.toLocaleString('fr-FR') }} habitants</dd></div>
+        <MetaSuperficie :superficie="province.superficie" />
       </dl>
 
       <section class="tribu-section">

@@ -316,7 +316,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #fff; border: 
 code { font-family: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace; font-size: 0.9em; }
 .api-table th[scope='row'] { text-align: left; overflow-wrap: anywhere; }
 .api-table td { text-align: left; vertical-align: top; }
-.mini-portrait { display: inline-block; width: 28px; height: 28px; margin-right: 0.4rem; vertical-align: middle; border-radius: 50%; object-fit: cover; background: var(--sand); border: 1px solid var(--line); }
+.mini-portrait { display: inline-block; width: 28px; height: 28px; margin-right: 0.4rem; vertical-align: middle; border-radius: 50%; object-fit: cover; background: var(--sand); border: 1px solid var(--line); } .meta-note { display: block; margin-top: 0.15rem; font-size: 0.8rem; font-weight: 400; } .portrait-lien { display: inline-block; vertical-align: middle; margin-right: 0.4rem; border-radius: 50%; } .portrait-lien .mini-portrait { margin-right: 0; } .portrait-lien:focus-visible { outline: 3px solid #1d4a2a; outline-offset: 2px; }
 .mini-initiale { display: inline-flex; align-items: center; justify-content: center; font-size: 0.8rem; font-weight: 700; color: var(--primary); box-sizing: border-box; }
 .portraits-credits { margin: 0.3rem 0 1rem; font-size: 0.8rem; color: var(--muted); }
 .portraits-credits summary { cursor: pointer; color: var(--primary); font-weight: 600; }
@@ -476,6 +476,11 @@ const sourceItem = (l, label) => (l.url ? `<li><a href="${esc(l.url)}" rel="noop
 // Population aux recensements ISEE (1996-2025) d'une commune ou d'une province : chiffres, évolution, tableau.
 const nombre = (n) => n.toLocaleString('fr-FR')
 const ecart = (n) => `<span aria-hidden="true">${n > 0 ? '+' : n < 0 ? '−' : ''}${nombre(Math.abs(n))}</span><span class="sr-only">${n > 0 ? 'hausse de ' : n < 0 ? 'baisse de ' : 'stable, '}${nombre(Math.abs(n))}</span>`
+// Superficie (km²), avec précision et source : { km2, note, source }
+const superficieMeta = (sup) =>
+  sup?.km2
+    ? `<div><dt>Superficie</dt><dd>${sup.km2.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} <abbr title="kilomètres carrés">km²</abbr>${sup.note ? `<small class="meta-note">${esc(sup.note)}</small>` : ''}${sup.source ? `<small class="meta-note">Source : ${esc(sup.source)}</small>` : ''}</dd></div>`
+    : ''
 const populationMeta = (pops) => (pops?.length ? `<div><dt>Population (${pops.at(-1).annee})</dt><dd>${nombre(pops.at(-1).municipale)} habitants</dd></div>` : '')
 function populationHtml(pops, zone, note = '') {
   if (!pops?.length) return ''
@@ -499,7 +504,7 @@ function populationHtml(pops, zone, note = '') {
 const ROOT2 = '../../'
 const miniPortrait = (p, nom) =>
   p?.url
-    ? `<img class="mini-portrait" src="${ROOT2}${encodeURI(p.url)}" alt="" width="28" height="28" loading="lazy" />`
+    ? `<a class="portrait-lien" href="${ROOT2}${encodeURI(p.url)}"><img class="mini-portrait" src="${ROOT2}${encodeURI(p.url)}" alt="Portrait de ${esc(nom)} en grand" width="28" height="28" loading="lazy" /></a>`
     : `<span class="mini-portrait mini-initiale" aria-hidden="true">${esc(String(nom).trim().slice(0, 1))}</span>`
 function portraitsCreditsHtml(personnes) {
   const list = [...new Map(personnes.filter((p) => p.portrait?.credit).map((p) => [p.nom, p])).values()]
@@ -1090,6 +1095,7 @@ function communePage(ctx, c) {
           <div><dt>Événements</dt><dd>${events.length}</dd></div>
           ${maireActuel(c.maires) ? `<div><dt>Maire</dt><dd>${nameHtml(maireActuel(c.maires).nom, { wikipedia: maireActuel(c.maires).wikipedia })}</dd></div>` : ''}
           ${populationMeta(c.populations)}
+          ${superficieMeta(c.superficie)}
         </dl>
 ${c.image ? figure(ctx, root, c.image, c.image.alt || c.nom, true) : ''}
         ${lines(c.resume).map((p) => `<p>${boldHtml(p)}</p>`).join('\n        ')}
@@ -1738,6 +1744,7 @@ function airePage(ctx, a) {
           <div><dt>Tribus</dt><dd>${tribus.length}</dd></div>
           <div><dt>Événements</dt><dd>${events.length}</dd></div>
           ${senateursActuels(a.senateurs).length ? `<div><dt>Sénateurs coutumiers</dt><dd>${senateursActuels(a.senateurs).map((x) => nameHtml(x.nom)).join(' et ')}</dd></div>` : ''}
+          ${superficieMeta(a.superficie)}
         </dl>
         <p>${esc(AIRE_TEXTS[a.id] || '')}</p>
         <p>${esc(aireFacts)}</p>
@@ -1865,6 +1872,7 @@ function provincePage(ctx, p) {
           <div><dt>Tribus</dt><dd>${tribus.length}</dd></div>
           <div><dt>Événements</dt><dd>${events.length}</dd></div>
           ${populationMeta(p.populations)}
+          ${superficieMeta(p.superficie)}
         </dl>
         ${info.text ? `<p>${esc(info.text)}</p>` : ''}
         <p>Ses ${communes.length} communes : ${esc(listText(communes.map((c) => c.nom)))}. Elles comptent ${plural(tribus.length, 'tribu', 'tribus')}, dont ${plural(withHistory.length, 'a', 'ont')} une page racontant ${withHistory.length > 1 ? 'leur' : 'son'} histoire.</p>

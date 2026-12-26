@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import MetaSuperficie from './MetaSuperficie.vue'
 import PersonPortrait from './PersonPortrait.vue'
 import PortraitsCredits from './PortraitsCredits.vue'
 import NomLien from './NomLien.vue'
@@ -37,6 +38,7 @@ onMounted(() => closeBtn.value?.focus())
       <dl class="meta">
         <div><dt>Communes</dt><dd>{{ communes.length }}</dd></div>
         <div v-if="tribuCount"><dt>Tribus</dt><dd>{{ tribuCount }}</dd></div>
+        <MetaSuperficie :superficie="aire.superficie" />
         <div v-if="actuels.length">
           <dt>Sénateurs coutumiers</dt>
           <dd><template v-for="(s, i) in actuels" :key="i"><template v-if="i"> et </template><NomLien :nom="s.nom" /></template></dd>

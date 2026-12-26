@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import MetaSuperficie from './MetaSuperficie.vue'
 import PersonPortrait from './PersonPortrait.vue'
 import PortraitsCredits from './PortraitsCredits.vue'
 import PhotoFigure from './PhotoFigure.vue'
@@ -80,6 +81,7 @@ const maire = computed(() => maireActuel(maires.value))
         <div v-if="tribus.length"><dt>Tribus</dt><dd>{{ tribus.length }}</dd></div>
         <div v-if="maire"><dt>Maire</dt><dd><NomLien :nom="maire.nom" :wikipedia="maire.wikipedia" /></dd></div>
         <div v-if="population"><dt>Population ({{ population.annee }})</dt><dd>{{ population.municipale.toLocaleString('fr-FR') }} habitants</dd></div>
+        <MetaSuperficie :superficie="commune.superficie" />
       </dl>
 
       <section v-if="resume.length" class="tribu-section">

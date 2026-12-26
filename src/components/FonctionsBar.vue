@@ -7,6 +7,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { formatEventDate } from '../utils/dates'
 import NomLien from './NomLien.vue'
+import { openPortrait } from '../utils/portraitZoom.js'
 
 const props = defineProps({
   fonctions: { type: Array, default: () => [] }, // { id, nom, description, periodes: [{ debut, fin }], mandats: [{ nom, precision, debut, fin, page, source, url }] }
@@ -55,7 +56,7 @@ const period = (m) =>
 const panel = ref(null)
 const closeOnEscape = (e) => e.key === 'Escape' && emit('close')
 const closeOutside = (e) => {
-  if (!panel.value?.contains(e.target) && !e.target.closest?.('[data-fonctions-toggle]')) emit('close')
+  if (!panel.value?.contains(e.target) && !e.target.closest?.('[data-fonctions-toggle], .portrait-zoom')) emit('close')
 }
 onMounted(() => {
   document.addEventListener('keydown', closeOnEscape)
@@ -98,8 +99,10 @@ onBeforeUnmount(() => {
       <p v-if="selected.description" class="fonctions-desc">{{ selected.description }}</p>
       <ul v-if="holders.length" class="fonctions-list">
         <li v-for="(m, i) in holders" :key="i" class="fonction-titulaire">
-          <!-- Portrait : décoratif (le nom suit), ou initiale quand aucune image libre n'existe -->
-          <img v-if="m.portrait" class="fonction-portrait" :src="imageUrl(m.portrait.url)" alt="" width="44" height="44" loading="lazy" />
+          <!-- Portrait : bouton qui l'affiche en grand (image à alt vide, intitulé sur le bouton), ou initiale -->
+          <button v-if="m.portrait" type="button" class="portrait-btn" :aria-label="`Agrandir le portrait de ${m.nom}`" @click="openPortrait(m.nom, m.portrait)">
+            <img class="fonction-portrait" :src="imageUrl(m.portrait.url)" alt="" width="44" height="44" loading="lazy" />
+          </button>
           <span v-else class="fonction-portrait fonction-initiale" aria-hidden="true">{{ m.nom.slice(0, 1) }}</span>
           <div class="fonction-infos">
           <strong>

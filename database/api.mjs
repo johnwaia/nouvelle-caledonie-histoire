@@ -15,11 +15,11 @@ export const API_ROOT = `api/${API_VERSION}/`
 export const API_RESOURCES = [
   ['evenements.json', 'Événements de la frise : dates, lieu et coordonnées, thème, période, texte, images, sources, commune, tribus et personnages liés, termes du glossaire.', (c) => c.events.length],
   ['personnages.json', 'Personnages marquants : années, résumé, biographie, portrait, événement lié.', (c) => c.personnages.length],
-  ['communes.json', 'Communes : province, aire coutumière, coordonnées, nom kanak, populations aux recensements, maires, grands chefs (actes du Sénat coutumier).', (c) => c.communes.length],
+  ['communes.json', 'Communes : province, aire coutumière, coordonnées, nom kanak, populations aux recensements, superficie, maires, grands chefs (actes du Sénat coutumier).', (c) => c.communes.length],
   ['communes-contours.geojson', 'Contours simplifiés des communes (GeoJSON).', (c) => c.communes.filter((x) => x.contour).length],
   ['tribus.json', 'Tribus : nom et nom en langue, commune, aire coutumière, coordonnées, événements liés, chefs de tribu (actes du Sénat coutumier).', (c) => c.tribus.length],
-  ['aires-coutumieres.json', 'Aires coutumières : présentation et sénateurs coutumiers de chaque mandature.', (c) => c.aires.length],
-  ['provinces.json', 'Provinces : chef-lieu, présentation, populations aux recensements.', (c) => c.provinces.length],
+  ['aires-coutumieres.json', 'Aires coutumières : présentation, superficie et sénateurs coutumiers de chaque mandature.', (c) => c.aires.length],
+  ['provinces.json', 'Provinces : chef-lieu, présentation, populations aux recensements, superficie.', (c) => c.provinces.length],
   ['fonctions.json', 'Fonctions politiques (haut-commissaire, député, président du gouvernement…) et leurs titulaires successifs.', (c) => c.fonctions.length],
   ['glossaire.json', 'Définitions des termes difficiles employés dans les fiches.', (c) => c.glossaire.length],
   ['periodes.json', 'Grandes périodes de la chronologie.', (c) => c.periods.length],
@@ -28,6 +28,8 @@ export const API_RESOURCES = [
 ]
 
 // Retire les champs vides, pour des fichiers plus légers.
+// Superficie : { km2, precision, source } (ISEE)
+const superficie = (x) => (x?.km2 ? compact({ km2: x.km2, precision: x.note, source: x.source }) : undefined)
 const vide = (v) => v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length)
 const compact = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => !vide(v)))
 const coords = (c) => (Array.isArray(c) && c.length === 2 ? { lat: c[0], lon: c[1] } : null)
@@ -87,6 +89,7 @@ export function apiFiles(ctx, { periodPath, airePath, provincePath }) {
       aire_coutumiere: c.aire,
       coordonnees: coords(c.coords),
       populations: (c.populations || []).map((p) => compact({ annee: p.annee, habitants: p.municipale })),
+      superficie: superficie(c.superficie),
       maires: (c.maires || []).map(avecPortrait),
       grands_chefs: (c.grandsChefs || []).map((x) => compact({ nom: x.nom, fonction: x.fonction, district: x.district, acte: x.acte, depuis: x.depuis, deliberation: x.deliberation, source: x.source })),
       wikipedia: c.wikipedia,
@@ -112,7 +115,7 @@ export function apiFiles(ctx, { periodPath, airePath, provincePath }) {
       page: tribuHasPage(t) || t.communeId ? page(tribuPath(t, t.communeId)) : null,
     }),
   )
-  const aires = ctx.aires.map((a) => compact({ id: a.id, nom: a.nom, presentation: a.description, senateurs_coutumiers: (a.senateurs || []).map((m) => ({ ...m, sieges: m.sieges.map((siege) => siege.map(avecPortrait)) })), page: page(airePath(a)) }))
+  const aires = ctx.aires.map((a) => compact({ id: a.id, nom: a.nom, presentation: a.description, superficie: superficie(a.superficie), senateurs_coutumiers: (a.senateurs || []).map((m) => ({ ...m, sieges: m.sieges.map((siege) => siege.map(avecPortrait)) })), page: page(airePath(a)) }))
   const provinces = ctx.provinces.map((p) =>
     compact({
       id: p.id,
@@ -120,6 +123,7 @@ export function apiFiles(ctx, { periodPath, airePath, provincePath }) {
       chef_lieu: p.chefLieu,
       presentation: p.description,
       populations: (p.populations || []).map((x) => compact({ annee: x.annee, habitants: x.municipale })),
+      superficie: superficie(p.superficie),
       page: page(provincePath(p)),
     }),
   )
