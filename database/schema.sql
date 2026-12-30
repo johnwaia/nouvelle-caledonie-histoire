@@ -143,6 +143,48 @@ CREATE TABLE portraits (
   image_id TEXT NOT NULL REFERENCES images(id) ON DELETE CASCADE
 ) STRICT;
 
+-- Les 19 gouvernements de la Nouvelle-Calédonie depuis l'accord de Nouméa et leurs membres, d'après les pages
+-- Wikipédia de chaque gouvernement (version citée dans url) ; fonctions politiques et page gouvernements/.
+CREATE TABLE gouvernements (
+  numero         INTEGER PRIMARY KEY, -- 1 à 19
+  nom            TEXT,                -- « Gouvernement Lèques »
+  debut          TEXT NOT NULL,       -- AAAA-MM-JJ
+  fin            TEXT,                -- vide : en fonction
+  president      TEXT NOT NULL,
+  vice_president TEXT,
+  source         TEXT NOT NULL,
+  url            TEXT NOT NULL
+) STRICT;
+CREATE TABLE gouvernement_membres (
+  gouvernement INTEGER NOT NULL REFERENCES gouvernements(numero) ON DELETE CASCADE,
+  position     INTEGER NOT NULL,
+  nom          TEXT NOT NULL,
+  groupe       TEXT,  -- liste ou groupe dont le membre est issu
+  parti        TEXT,
+  secteurs     TEXT,  -- secteurs de compétence
+  note         TEXT,  -- démission, entrée en cours de gouvernement
+  PRIMARY KEY (gouvernement, position)
+) STRICT;
+
+-- Membres du congrès par mandature, d'après la page « Nos élus » du congrès (congres.nc, copies archivées
+-- pour la mandature 2019-2026) ; fonctions politiques.
+CREATE TABLE congres_mandatures (
+  numero INTEGER PRIMARY KEY, -- 5 : 2019-2026, 6 : depuis 2026
+  debut  TEXT NOT NULL,
+  fin    TEXT,
+  source TEXT NOT NULL,
+  url    TEXT NOT NULL,
+  note   TEXT
+) STRICT;
+CREATE TABLE congres_membres (
+  mandature INTEGER NOT NULL REFERENCES congres_mandatures(numero) ON DELETE CASCADE,
+  position  INTEGER NOT NULL,
+  nom       TEXT NOT NULL,
+  province  TEXT NOT NULL CHECK (province IN ('sud', 'nord', 'iles')),
+  groupe    TEXT,
+  PRIMARY KEY (mandature, position)
+) STRICT;
+
 -- Sénateurs coutumiers de chaque aire (deux sièges par aire), par mandature depuis 1999, d'après le site du Sénat
 -- coutumier (senat-coutumier.nc : « Historique », « Les sénateurs coutumiers ») ; fiche et page de l'aire.
 CREATE TABLE senateurs_coutumiers (

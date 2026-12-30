@@ -5,6 +5,7 @@
  * Reprend aussi le réglage « Animations » du bouton « Carte » (RGAA 13.8) : il reste ainsi
  * accessible quand ce bouton est masqué (années affichées mois par mois).
  */
+import { ref, onMounted, onBeforeUnmount } from 'vue'
 import CategoryIcon from './CategoryIcon.vue'
 import { logoSrc } from '../utils/motion.js'
 
@@ -13,15 +14,30 @@ defineProps({
   motion: { type: Boolean, default: true },
   motionLocked: { type: Boolean, default: false }, // le système demande déjà moins d'animations
 })
-defineEmits(['close', 'toggle-motion'])
+const emit = defineEmits(['close', 'toggle-motion'])
+
+// Fermeture : clic n'importe où hors de la légende (le bouton « Légendes » gère lui-même son clic), ou Échap.
+const panel = ref(null)
+const closeOutside = (e) => {
+  if (!panel.value?.contains(e.target) && !e.target.closest?.('[data-legend-toggle]')) emit('close')
+}
+const closeOnEscape = (e) => e.key === 'Escape' && emit('close')
+onMounted(() => {
+  document.addEventListener('pointerdown', closeOutside, true)
+  document.addEventListener('keydown', closeOnEscape)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', closeOutside, true)
+  document.removeEventListener('keydown', closeOnEscape)
+})
 const logo = import.meta.env.BASE_URL + 'images/logos/usine_nickel.svg'
 </script>
 
 <template>
-  <aside class="map-legend" aria-label="Légende de la carte">
+  <aside ref="panel" class="map-legend" aria-label="Légende de la carte">
     <header>
       <h2>Légende</h2>
-      <button type="button" class="map-legend-close" aria-label="Fermer la légende" @click="$emit('close')">×</button>
+      <button type="button" class="map-legend-close" aria-label="Fermer la légende" @click="emit('close')">×</button>
     </header>
     <ul>
       <li v-for="(c, id) in categories" :key="id">
@@ -53,7 +69,7 @@ const logo = import.meta.env.BASE_URL + 'images/logos/usine_nickel.svg'
         :aria-pressed="motion"
         :disabled="motionLocked"
         aria-describedby="legend-motion-hint"
-        @click="$emit('toggle-motion')"
+        @click="emit('toggle-motion')"
       >
         <span class="calques-check" aria-hidden="true"></span>
         Animations

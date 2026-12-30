@@ -1268,3 +1268,24 @@ html.motion-off .tribus-toggle.coincidence-toggle { animation: none; background-
 
 /* Précision et source sous une valeur des fiches (superficie) */
 .meta-note { display: block; margin-top: 0.15rem; font-size: 0.78rem; font-weight: 400; line-height: 1.35; }
+
+/* Photo dans les résultats de recherche et dans la fiche d'une personne */
+.search-results [role='option']:has(.search-photo) { display: flex; align-items: center; gap: 0.55rem; }
+.search-photo { flex: none; width: 32px; height: 32px; border-radius: 50%; object-fit: cover; object-position: center 20%; background: var(--sand); border: 1px solid var(--line); }
+.search-text { min-width: 0; }
+.personne-photo { display: block; width: 56px; height: 56px; border-radius: 50%; object-fit: cover; object-position: center 20%; background: var(--sand); border: 1px solid var(--line); }
+
+/* Fonctions politiques : membres du gouvernement, du congrès et du sénat coutumier */
+.fonctions-sous { margin: 0.7rem 0 0; font-size: 0.8rem; color: var(--primary); }
+.fonctions-groupe { margin: 0.4rem 0 0; border: 1px solid var(--line); border-radius: 8px; padding: 0.3rem 0.5rem; }
+.fonctions-groupe > summary { cursor: pointer; font-weight: 700; font-size: 0.78rem; }
+.fonctions-groupe > summary small { margin-left: 0.3rem; font-weight: 400; color: var(--muted); }
+.fonctions-groupe > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fonctions-province { margin: 0.5rem 0 0; font-size: 0.74rem; color: var(--ink); }
+.fonctions-membres { display: grid; gap: 0.3rem; margin: 0.35rem 0 0; padding: 0; list-style: none; }
+.fonctions-membres li { display: flex; align-items: flex-start; gap: 0.1rem; }
+.fonctions-membres li > span { display: grid; min-width: 0; }
+.fonctions-membres small { color: var(--muted); font-size: 0.7rem; }
+.fonctions-membres .membre-note { font-style: italic; }
+.fonctions-page { margin: 0.5rem 0 0; font-size: 0.75rem; }
+.fonctions-page a { color: var(--primary); font-weight: 600; }

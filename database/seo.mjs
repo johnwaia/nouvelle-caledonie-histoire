@@ -10,6 +10,7 @@
  *   aires-coutumieres/, provinces/ : les aires coutumières et les provinces (index et une page chacune)
  *   themes/patrimoine-culture-kanak/, comprendre/, ressources-pedagogiques/ : pages de synthèse
  *   glossaire/        les définitions des termes difficiles (données aussi au bas de chaque fiche)
+ *   gouvernements/    les 19 gouvernements de la Nouvelle-Calédonie depuis 1999 et leurs membres
  *   api/, api/v1/*.json : l'API statique pour les développeurs (database/api.mjs) et sa documentation
  *   sitemap.xml, robots.txt, 404.html
  * La carte interactive (index.html) reste la page principale ; chaque page renvoie vers elle.
@@ -23,6 +24,7 @@ import { MAIRES_SOURCE, maireActuel, mandatPeriode, presidentsProvince, presiden
 import { lienNom, makeLiens } from '../src/utils/liens.js'
 import { glossaireAncre, termesDuTexte } from '../src/utils/glossaire.js'
 import { acteChef, CHEFS_NOTE, fonctionChefMin } from '../src/utils/chefs.js'
+import { GOUVERNEMENTS_PAGE, gouvernementNumero, gouvernementPeriode } from '../src/utils/gouvernements.js'
 import { API_RESOURCES, API_ROOT, apiFiles } from './api.mjs'
 import { DB_FILE, openDb, reader } from './db.mjs'
 import { imageSize } from './image-size.mjs'
@@ -190,6 +192,8 @@ function context(db, siteUrl) {
     tribus,
     personnages,
     fonctions: data.fonctions || [],
+    gouvernements: data.gouvernements || [],
+    congres: data.congres || [],
     glossaire,
     termesOf: (e) => termesOf.get(e.id) || [],
     periods,
@@ -257,6 +261,13 @@ main:focus { outline: none; }
 .maires-table tbody th { font-weight: 600; }
 .maires-table tr.actuel th, .maires-table tr.actuel td { background: #edf5ee; }
 .maire-actuel { display: inline-block; margin-left: 0.2rem; padding: 0 0.35rem; border-radius: 999px; background: #1d4a2a; color: #fff; font-size: 0.72rem; font-weight: 600; }
+.gouv-table { table-layout: fixed; max-width: 56rem; }
+.gouv-table th, .gouv-table td { text-align: left; vertical-align: top; overflow-wrap: anywhere; hyphens: auto; }
+.gouv-table th[scope="row"] { width: 32%; font-weight: 600; }
+.gouv-table td:nth-child(2) { width: 30%; color: var(--muted); }
+.gouv-sommaire { padding-left: 2rem; }
+.gouv-sommaire li { margin: 0.2rem 0; }
+.gouv-infos { margin: 0.3rem 0 0.6rem; padding-left: 1.1rem; }
 .maire-note { display: block; font-weight: 400; color: var(--muted); font-size: 0.8rem; line-height: 1.3; }
 .senateurs-table th[scope="row"] { width: 30%; }
 .senateurs-sieges { margin: 0; padding-left: 1rem; }
@@ -343,7 +354,7 @@ const NAV = [
   ['api/', 'API'],
   ['accessibilite/', 'Accessibilité'],
 ]
-const SECTION_OF = { 'periodes/': 'evenements/', 'themes/': 'comprendre/', 'aires-coutumieres/': 'communes/', 'provinces/': 'communes/' }
+const SECTION_OF = { 'gouvernements/': 'comprendre/', 'periodes/': 'evenements/', 'themes/': 'comprendre/', 'aires-coutumieres/': 'communes/', 'provinces/': 'communes/' }
 
 // indexed = false : page hors index (404), sans adresse canonique ; root : préfixe des liens (absolu pour la 404,
 // servie à n'importe quelle adresse).
@@ -837,6 +848,54 @@ ${[...groups].map(([l, list]) => `      <h2 id="lettre-${l}">${l}</h2>\n      <d
   return { path, source: page({ siteUrl, path, title, description, image: OG_IMAGE, body, ld }) }
 }
 
+/* ---------- Gouvernements de la Nouvelle-Calédonie ---------- */
+function gouvernementsPage(ctx) {
+  const { siteUrl, gouvernements } = ctx
+  const path = GOUVERNEMENTS_PAGE
+  const root = '../'
+  const n = gouvernements.length
+  const title = `Les ${n} gouvernements de Nouvelle-Calédonie et leurs membres`
+  const description = `Les ${n} gouvernements de la Nouvelle-Calédonie depuis l'accord de Nouméa (1999) : dates, président, vice-président, membres et secteurs de compétence.`
+  const crumbs = [['Accueil', ''], ['Comprendre', 'comprendre/'], ['Gouvernements', path]]
+  const ld = graph(
+    ctx,
+    { '@type': 'CollectionPage', '@id': siteUrl + path, url: siteUrl + path, name: title, description, inLanguage: 'fr', isPartOf: { '@id': siteUrl + '#website' }, publisher: ORG(siteUrl) },
+    breadcrumbLd(siteUrl, crumbs),
+  )
+  const portrait = (p, nom) =>
+    p?.url
+      ? `<a class="portrait-lien" href="${root}${encodeURI(p.url)}"><img class="mini-portrait" src="${root}${encodeURI(p.url)}" alt="Portrait de ${esc(nom)} en grand" width="28" height="28" loading="lazy" /></a>`
+      : `<span class="mini-portrait mini-initiale" aria-hidden="true">${esc(String(nom).trim().slice(0, 1))}</span>`
+  const titre = (g) => `${gouvernementNumero(g)}${g.nom ? ` : ${g.nom}` : ''}`
+  const liste = (m) => [m.groupe, m.parti && !String(m.groupe || '').includes(m.parti) ? m.parti : ''].filter(Boolean).map(esc).join(' – ') || '–'
+  const ligne = (m) =>
+    `<tr><th scope="row">${portrait(m.portrait, m.nom)}${nameHtml(m.nom, { root })}${m.note ? `<small class="maire-note">${esc(m.note)}</small>` : ''}</th><td>${liste(m)}</td><td>${m.secteurs ? esc(m.secteurs) : '–'}</td></tr>`
+  const section = (g) => `      <section aria-labelledby="gouvernement-${g.numero}">
+        <h2 id="gouvernement-${g.numero}">${esc(titre(g))}</h2>
+        <ul class="gouv-infos">
+          <li>${g.fin ? 'Période' : 'En fonction'} : ${esc(gouvernementPeriode(g))}</li>
+          <li>Présidence : ${nameHtml(g.president, { root })}</li>
+          ${g.vicePresident ? `<li>Vice-présidence : ${nameHtml(g.vicePresident, { root })}</li>` : ''}
+        </ul>
+        <table class="pop-table gouv-table">
+          <caption>Les ${g.membres.length} membres du ${esc(gouvernementNumero(g))}, avec ceux entrés en cours de mandat</caption>
+          <thead><tr><th scope="col">Membre</th><th scope="col">Liste et parti</th><th scope="col">Secteurs de compétence</th></tr></thead>
+          <tbody>${g.membres.map(ligne).join('')}</tbody>
+        </table>
+        <p class="muted"><small>Source : ${link(g.url, g.source)}.</small></p>
+      </section>`
+  const body = `    <main>
+      ${breadcrumbHtml(root, crumbs)}
+      <h1>Les ${n} gouvernements de la Nouvelle-Calédonie</h1>
+      <p>Depuis l'accord de Nouméa (1998) et la loi organique du 19 mars 1999, le gouvernement de la Nouvelle-Calédonie est l'exécutif du pays. Ses membres, de cinq à onze, sont élus par le congrès à la proportionnelle des groupes politiques ; ils élisent ensuite parmi eux le président et le vice-président. Quand un membre démissionne avec tous les suivants de sa liste, le gouvernement tombe : ${n} gouvernements se sont ainsi succédé depuis 1999.</p>
+      <p>Pour chaque gouvernement : ses dates, son président, son vice-président et ses membres, avec la liste dont ils sont issus et leurs secteurs de compétence. La <a href="${root}">carte interactive</a> les donne aussi, année par année, dans le panneau « Fonctions politiques ».</p>
+      <nav aria-label="Les ${n} gouvernements"><ol class="gouv-sommaire">${gouvernements.map((g) => `<li><a href="#gouvernement-${g.numero}">${esc(titre(g))}</a> <small class="muted">${esc(gouvernementPeriode(g))}</small></li>`).join('')}</ol></nav>
+${gouvernements.map(section).join('\n')}
+${portraitsCreditsHtml(gouvernements.flatMap((g) => g.membres))}
+    </main>`
+  return { path, source: page({ siteUrl, path, title, description, image: OG_IMAGE, body, ld }) }
+}
+
 /* ---------- API pour les développeurs ---------- */
 function apiPage(ctx) {
   const { siteUrl } = ctx
@@ -871,7 +930,7 @@ function apiPage(ctx) {
   const body = `    <main>
       ${breadcrumbHtml(root, crumbs)}
       <h1>API des données</h1>
-      <p>Les données de ${SITE_NAME} (événements, personnages, communes, tribus, aires coutumières, provinces, fonctions politiques, glossaire) sont publiées en fichiers JSON, pour que d'autres développeurs puissent les réutiliser dans leurs sites, applications ou travaux de recherche.</p>
+      <p>Les données de ${SITE_NAME} (événements, personnages, communes, tribus, aires coutumières, provinces, fonctions politiques, gouvernements, membres du congrès, glossaire) sont publiées en fichiers JSON, pour que d'autres développeurs puissent les réutiliser dans leurs sites, applications ou travaux de recherche.</p>
       <ul>
         <li><strong>Sans clé ni inscription.</strong> Les fichiers sont publics et statiques : il suffit de les télécharger. Il n'y a donc pas de clé à générer, ni de quota par clé.</li>
         <li><strong>Toujours à jour.</strong> Les fichiers sont produits à partir de la base du site à chaque publication : ils contiennent exactement ce qu'affiche la carte.</li>
@@ -2003,6 +2062,8 @@ ${periods.map(periodBlock).join('\n')}
         <li>Provinces : ${provinceLinks}.</li>
         <li>Aires coutumières : ${aireLinks}.</li>
       </ul>
+      <h2>Les institutions de l'accord de Nouméa</h2>
+      <p>Depuis 1999, le pays est dirigé par un gouvernement collégial élu par le congrès, lui-même formé d'élus des trois assemblées de province ; le Sénat coutumier réunit deux représentants de chaque aire coutumière. La page des <a href="${root}gouvernements/">${ctx.gouvernements.length} gouvernements de la Nouvelle-Calédonie</a> en donne les membres, gouvernement par gouvernement.</p>
       <h2>Mémoire et réconciliation</h2>
       <p>Après les violences de la colonisation et des Événements, des gestes de pardon et de réconciliation ont marqué les dernières décennies : entre l'Église catholique et les Kanak, entre familles, entre chefferies et entre coutumiers et gendarmes. Le retour du crâne d'Ataï en 2014 et la cérémonie de pardon d'Ouvéa la même année en sont des moments forts. Le dossier <a href="${root}${THEME_PATH}">patrimoine et culture kanak</a> les replace dans l'histoire de la culture kanak.</p>
       ${memory.length ? `<ul class="years">${memory.map((e) => eventLine(root, e)).join('')}</ul>` : ''}
@@ -2073,6 +2134,7 @@ function ressourcesPage(ctx) {
         <li>La <a href="${root}evenements/">chronologie</a> et les pages de chaque fiche sont lisibles sans la carte, au clavier ou avec un lecteur d'écran, et s'impriment facilement.</li>
         <li>Les pages des <a href="${root}communes/">communes et des tribus</a> permettent de partir de l'histoire d'un lieu proche des élèves.</li>
         <li>Les <a href="${root}personnages/">personnages marquants</a> ont chacun leur biographie, reliée à un événement.</li>
+        <li>Les <a href="${root}gouvernements/">19 gouvernements de la Nouvelle-Calédonie</a> depuis 1999, avec leurs membres.</li>
         <li>Le <a href="${root}glossaire/">glossaire</a> définit les termes difficiles (coutume, chefferie, indigénat, cantonnement, statuts…) ; chaque fiche donne aussi, à la fin, ceux qu'elle emploie.</li>
       </ul>
       <h2>Parcours chronologique</h2>
@@ -2126,6 +2188,7 @@ export function seoFiles(db, siteUrl) {
     comprendrePage(ctx),
     ressourcesPage(ctx),
     glossairePage(ctx),
+    ...(ctx.gouvernements.length ? [gouvernementsPage(ctx)] : []),
     apiPage(ctx),
     accessibilityPage(ctx),
   ]
@@ -2156,7 +2219,9 @@ ${[home, ...pages].map(entry).join('\n')}
 `
   // Pour un site publié dans un sous-dossier (GitHub Pages), les moteurs ne lisent que le robots.txt
   // de la racine du domaine : ce fichier ne sert que si le site a son propre domaine.
-  const robots = `User-agent: *\nAllow: /\nDisallow: /admin.html\n\nSitemap: ${siteUrl}sitemap.xml\n`
+  // admin.html n'est pas bloquée : son <meta name="robots" content="noindex"> doit pouvoir être lu
+  // (une page bloquée par robots.txt peut quand même être indexée sans son contenu).
+  const robots = `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}sitemap.xml\n`
   files.push({ fileName: 'sitemap.xml', source: sitemap }, { fileName: 'robots.txt', source: robots })
   return files
 }
@@ -2184,7 +2249,7 @@ function movedPage(siteUrl, to) {
 }
 
 // Page demandée au serveur de développement (evenements/…, communes/…, tribus/…, personnages/…).
-export const SEO_PREFIXES = ['evenements', 'communes', 'tribus', 'personnages', 'accessibilite', 'periodes', 'aires-coutumieres', 'provinces', 'themes', 'comprendre', 'ressources-pedagogiques', 'glossaire', 'api']
+export const SEO_PREFIXES = ['evenements', 'communes', 'tribus', 'personnages', 'accessibilite', 'periodes', 'aires-coutumieres', 'provinces', 'themes', 'comprendre', 'ressources-pedagogiques', 'glossaire', 'gouvernements', 'api']
 export function seoFile(db, siteUrl, path) {
   const wanted = decodeURIComponent(path.endsWith('/') ? path + 'index.html' : path)
   return seoFiles(db, siteUrl).find((f) => f.fileName === wanted)?.source ?? null

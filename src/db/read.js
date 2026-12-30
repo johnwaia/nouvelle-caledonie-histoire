@@ -267,6 +267,44 @@ function readFonctions(all) {
   )
 }
 
+// Gouvernements de la Nouvelle-Calédonie depuis 1999 et leurs membres (tables absentes des anciennes bases).
+function readGouvernements(all) {
+  if (!all("SELECT 1 FROM sqlite_master WHERE name = 'gouvernements'").length) return []
+  const membres = groupBy(all('SELECT * FROM gouvernement_membres ORDER BY gouvernement, position'), 'gouvernement')
+  const portrait = portraitsOf(all)
+  return all('SELECT * FROM gouvernements ORDER BY numero').map((g) =>
+    compact({
+      numero: g.numero,
+      nom: g.nom,
+      debut: g.debut,
+      fin: g.fin,
+      president: g.president,
+      vicePresident: g.vice_president,
+      source: g.source,
+      url: g.url,
+      membres: membres(g.numero).map((m) => compact({ nom: m.nom, groupe: m.groupe, parti: m.parti, secteurs: m.secteurs, note: m.note, portrait: portrait.get(m.nom) })),
+    }),
+  )
+}
+
+// Membres du congrès par mandature (tables absentes des anciennes bases).
+function readCongres(all) {
+  if (!all("SELECT 1 FROM sqlite_master WHERE name = 'congres_mandatures'").length) return []
+  const membres = groupBy(all('SELECT * FROM congres_membres ORDER BY mandature, position'), 'mandature')
+  const portrait = portraitsOf(all)
+  return all('SELECT * FROM congres_mandatures ORDER BY numero').map((c) =>
+    compact({
+      numero: c.numero,
+      debut: c.debut,
+      fin: c.fin,
+      source: c.source,
+      url: c.url,
+      note: c.note,
+      membres: membres(c.numero).map((m) => compact({ nom: m.nom, province: m.province, groupe: m.groupe, portrait: portrait.get(m.nom) })),
+    }),
+  )
+}
+
 // Population aux recensements (table absente des anciennes bases).
 function readRecensements(all) {
   if (!all("SELECT 1 FROM sqlite_master WHERE name = 'recensements'").length) return []
@@ -359,6 +397,8 @@ export function readAll(all) {
     provinces: readProvinces(all),
     personnages: readPersonnages(all),
     fonctions: readFonctions(all),
+    gouvernements: readGouvernements(all),
+    congres: readCongres(all),
     recensements: readRecensements(all),
     villages: readVillages(all),
     mines: readMines(all),

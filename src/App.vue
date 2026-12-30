@@ -85,11 +85,13 @@ const showRelief = ref(false) // ombrage du relief (montagnes, vallées) sous le
 const selectedProvinceId = ref(null)
 const personnages = ref([]) // portraits détourés affichés à côté de la carte selon l'année
 const fonctions = ref([]) // fonctions politiques et titulaires (chronologie d'Isabelle Leblic)
+const gouvernements = ref([]) // les gouvernements de la Nouvelle-Calédonie depuis 1999 et leurs membres
+const congres = ref([]) // membres du congrès par mandature
 const recensements = ref([]) // population aux recensements (ISEE, INSEE)
 const coincidences = ref([]) // coïncidences de l'histoire : bouton affiché à leur année
 // Personnes citées sans page sur le site (titulaires, maires, sénateurs coutumiers, noms en gras des fiches) : recherche
 const personnes = computed(() =>
-  personnesIndex({ events: events.value, communes: communes.value, tribus: tribus.value, aires: aireList.value, fonctions: fonctions.value, liens: liens.value }),
+  personnesIndex({ events: events.value, communes: communes.value, tribus: tribus.value, aires: aireList.value, fonctions: fonctions.value, gouvernements: gouvernements.value, congres: congres.value, liens: liens.value }),
 )
 const mines = ref([]) // centres miniers et usines (DIMENC)
 const villages = ref([]) // villes, villages et hameaux (DITTT)
@@ -140,6 +142,8 @@ async function load() {
     provinces.value = data.provinces
     personnages.value = (data.personnages || []).map((p) => ({ ...p, image: resolveUrl(p.image) }))
     fonctions.value = data.fonctions || []
+    gouvernements.value = data.gouvernements || []
+    congres.value = data.congres || []
     liens.value = makeLiens(data.personnages || [], data.nomsLiens || [])
     recensements.value = data.recensements || []
     coincidences.value = data.coincidences || []
@@ -909,6 +913,7 @@ onBeforeUnmount(() => {
           class="tribus-toggle"
           :class="{ on: showLegend }"
           :aria-pressed="showLegend"
+          data-legend-toggle
           :disabled="loading || !!error"
           @click="toggleLegend"
         >
@@ -1066,7 +1071,7 @@ onBeforeUnmount(() => {
         @close="showLegend = false"
         @toggle-motion="animationsOn = !animationsOn"
       />
-      <FonctionsBar v-if="showFonctions" :fonctions="fonctions" :year="selectedYear" :nouveaux="nouveauxTitulaires" @close="showFonctions = false" />
+      <FonctionsBar v-if="showFonctions" :fonctions="fonctions" :year="selectedYear" :nouveaux="nouveauxTitulaires" :gouvernements="gouvernements" :congres="congres" :aires="aireList" @close="showFonctions = false" />
       <PopulationBar v-if="showPopulation" :recensements="recensements" :year="selectedYear" @close="showPopulation = false" />
       <CoincidencePanel
         v-if="showCoincidence && yearCoincidences.length"

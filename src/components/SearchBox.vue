@@ -45,6 +45,8 @@ const flat = (s) =>
     .map((l) => (/[.:;,!?…»)]$/.test(l) ? l : `${l} ·`))
     .join(' ')
 
+const photoSrc = (u) => (/^https?:/.test(u) ? u : import.meta.env.BASE_URL + u.replace(/^\.?\//, ''))
+
 // Ordre des types quand deux résultats se valent.
 const TYPES = {
   personnage: { label: 'Personnage', rank: 0 },
@@ -61,12 +63,12 @@ const TYPES = {
 // Chaque élément : nom affiché, autres noms (nom kanak, lieu, année…) et texte libre (fiche, biographie).
 const items = computed(() => {
   const out = []
-  const add = (type, id, label, sub, names, text, order = 0) => {
+  const add = (type, id, label, sub, names, text, order = 0, photo = null) => {
     const body = flat(text)
-    out.push({ type, id, label, sub: [TYPES[type].label, sub].filter(Boolean).join(' · '), title: norm(label), names: norm(`${label} ${names}`), body, bodyKeys: norm(body), order })
+    out.push({ type, id, label, sub: [TYPES[type].label, sub].filter(Boolean).join(' · '), title: norm(label), names: norm(`${label} ${names}`), body, bodyKeys: norm(body), order, photo })
   }
-  props.personnages.forEach((p) => add('personnage', p.id, p.nom, 'biographie', '', `${p.resume || ''}\n${p.legende || ''}`))
-  props.personnes.forEach((p) => add('personne', p.id, p.nom, rolesTexte(p), '', ''))
+  props.personnages.forEach((p) => add('personnage', p.id, p.nom, 'biographie', '', `${p.resume || ''}\n${p.legende || ''}`, 0, p.image || null))
+  props.personnes.forEach((p) => add('personne', p.id, p.nom, rolesTexte(p), '', '', 0, p.portrait?.url || null))
   props.communes.forEach((c) => add('commune', c.id, c.nom, [c.nomKanak, c.aire].filter(Boolean).join(' · '), `${c.nomKanak || ''} ${c.aire || ''}`, `${c.resume || ''}\n${c.histoire || ''}`))
   props.tribus.forEach((t) => add('tribu', t.id, t.nom, [t.nomLocal, t.commune].filter(Boolean).join(' · '), `${t.nomLocal || ''} ${t.commune || ''}`, ''))
   props.villages.forEach((v) => add(v.type === 'hameau' ? 'hameau' : 'village', v.id, v.nom, [v.chefLieu ? 'chef-lieu' : '', v.nomLocal, v.commune].filter(Boolean).join(' · '), `${v.nomLocal || ''} ${v.commune || ''}`, ''))
@@ -231,8 +233,12 @@ const onBlur = () => setTimeout(() => (open.value = false), 150)
         @mousedown.prevent="choose(it)"
         @mouseenter="active = i"
       >
-        <strong>{{ it.label }}</strong>
-        <small>{{ it.sub }}</small>
+        <!-- Photo de la personne : décorative (le nom suit) -->
+        <img v-if="it.photo" class="search-photo" :src="photoSrc(it.photo)" alt="" width="32" height="32" loading="lazy" />
+        <span class="search-text">
+          <strong>{{ it.label }}</strong>
+          <small>{{ it.sub }}</small>
+        </span>
       </li>
     </ul>
     <p v-if="open && query && !results.length" class="search-empty" aria-hidden="true">Aucun résultat</p>

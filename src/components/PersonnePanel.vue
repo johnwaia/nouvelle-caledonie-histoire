@@ -5,12 +5,16 @@
  * sa fiche. Même cadre modal que la fiche d'une tribu (RGAA 7.1, 12.8).
  */
 import { ref, onMounted } from 'vue'
+import { openPortrait } from '../utils/portraitZoom.js'
+import { GOUVERNEMENTS_PAGE } from '../utils/gouvernements.js'
 
 defineProps({
   personne: { type: Object, required: true }, // utils/personnes.js
 })
 const emit = defineEmits(['close', 'select-event', 'select-commune', 'select-aire', 'select-tribu'])
 
+const photoSrc = (u) => (/^https?:/.test(u) ? u : import.meta.env.BASE_URL + u.replace(/^\.?\//, ''))
+const pageGouvernements = import.meta.env.BASE_URL + GOUVERNEMENTS_PAGE
 const closeBtn = ref(null)
 onMounted(() => closeBtn.value?.focus())
 </script>
@@ -21,7 +25,10 @@ onMounted(() => closeBtn.value?.focus())
       <button ref="closeBtn" class="tribu-close" aria-label="Fermer" @click="emit('close')">×</button>
 
       <header class="tribu-head">
-        <span class="commune-badge personne-badge" aria-hidden="true">{{ personne.nom.slice(0, 1) }}</span>
+        <button v-if="personne.portrait?.url" type="button" class="portrait-btn personne-photo-btn" :aria-label="`Agrandir le portrait de ${personne.nom}`" @click="openPortrait(personne.nom, personne.portrait)">
+          <img class="personne-photo" :src="photoSrc(personne.portrait.url)" alt="" width="56" height="56" />
+        </button>
+        <span v-else class="commune-badge personne-badge" aria-hidden="true">{{ personne.nom.slice(0, 1) }}</span>
         <div>
           <p class="tribu-kicker">Personne citée</p>
           <h2 id="personne-title">{{ personne.nom }}</h2>
@@ -37,6 +44,25 @@ onMounted(() => closeBtn.value?.focus())
         <ul class="personne-roles">
           <li v-for="(f, i) in personne.fonctions" :key="i">
             <strong>{{ f.fonction }}</strong>, {{ f.periode }}<template v-if="f.precision"> <span class="muted">({{ f.precision }})</span></template>
+          </li>
+        </ul>
+      </section>
+
+      <section v-if="personne.gouvernements?.length" class="tribu-section">
+        <h3>Gouvernement de la Nouvelle-Calédonie</h3>
+        <ul class="personne-roles">
+          <li v-for="(g, i) in personne.gouvernements" :key="i">
+            <strong>{{ g.titre }}</strong>, {{ g.periode }}<template v-if="g.secteurs"> <span class="muted">({{ g.secteurs }})</span></template><template v-if="g.note"> <span class="muted">— {{ g.note }}</span></template>
+          </li>
+        </ul>
+        <p class="personne-wiki"><a :href="pageGouvernements">Les 19 gouvernements de la Nouvelle-Calédonie</a></p>
+      </section>
+
+      <section v-if="personne.congres?.length" class="tribu-section">
+        <h3>Congrès de la Nouvelle-Calédonie</h3>
+        <ul class="personne-roles">
+          <li v-for="(c, i) in personne.congres" :key="i">
+            <strong>Mandature {{ c.mandature }}</strong>, {{ c.province }}<template v-if="c.groupe"> <span class="muted">({{ c.groupe }})</span></template>
           </li>
         </ul>
       </section>

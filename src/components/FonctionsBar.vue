@@ -3,16 +3,26 @@
  * Fonctions politiques (table « fonctions ») : panneau ouvert par le bouton « Fonctions politiques » de l'en-tête.
  * Un bouton par poste existant l'année choisie ; un clic affiche le ou les titulaires de cette année :
  * jusqu'en 2018 d'après la chronologie d'Isabelle Leblic, ensuite d'après la source indiquée pour chacun.
+ * Gouvernement, congrès et sénat coutumier : boutons « Gouvernement », « Congrès », « Sénat coutumier » qui donnent
+ * le président et tous les membres de l'année (gouvernements, mandature du congrès, sénateurs de chaque aire).
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { formatEventDate } from '../utils/dates'
 import NomLien from './NomLien.vue'
 import { openPortrait } from '../utils/portraitZoom.js'
+import PersonPortrait from './PersonPortrait.vue'
+import { SENATEURS_SOURCES } from '../utils/maires.js'
+import {
+  CONGRES_ARCHIVES, GOUVERNEMENTS_PAGE, congresDe, gouvernementPeriode, gouvernementTitre, gouvernementsDe, mandatureCongres, parProvince, senatDe,
+} from '../utils/gouvernements.js'
 
 const props = defineProps({
   fonctions: { type: Array, default: () => [] }, // { id, nom, description, periodes: [{ debut, fin }], mandats: [{ nom, precision, debut, fin, page, source, url }] }
   year: { type: Number, default: null },
   nouveaux: { type: Array, default: () => [] }, // postes pourvus pour la première fois : { id, poste, annee, titulaires }
+  gouvernements: { type: Array, default: () => [] }, // { numero, nom, debut, fin, president, vicePresident, source, url, membres }
+  congres: { type: Array, default: () => [] }, // mandatures { numero, debut, fin, source, url, note, membres: [{ nom, province, groupe }] }
+  aires: { type: Array, default: () => [] }, // aires coutumières (sénateurs par mandature)
 })
 const emit = defineEmits(['close'])
 
@@ -34,6 +44,16 @@ watch(active, () => {
   if (!selected.value) selectedId.value = null
 })
 const toggle = (id) => (selectedId.value = selectedId.value === id ? null : id)
+
+// Institutions dont le bouton donne tous les membres (et non le seul président).
+const INSTITUTIONS = { 'president-gouvernement': 'Gouvernement', 'president-congres': 'Congrès', 'president-senat-coutumier': 'Sénat coutumier' }
+const libelle = (f) => INSTITUTIONS[f.id] || f.nom
+const institution = computed(() => (selected.value && INSTITUTIONS[selected.value.id] ? selected.value.id : null))
+const gouvAnnee = computed(() => (institution.value === 'president-gouvernement' ? gouvernementsDe(props.gouvernements, props.year) : []))
+const congresAnnee = computed(() => (institution.value === 'president-congres' ? congresDe(props.congres, props.year) : []))
+const senatAnnee = computed(() => (institution.value === 'president-senat-coutumier' ? senatDe(props.aires, props.year) : []))
+const pageGouvernements = import.meta.env.BASE_URL + GOUVERNEMENTS_PAGE
+const membreInfos = (m) => [m.parti, m.secteurs].filter(Boolean).join(' · ')
 
 const holders = computed(() => {
   const f = selected.value
@@ -88,14 +108,15 @@ onBeforeUnmount(() => {
         :title="f.description"
         @click="toggle(f.id)"
       >
-        {{ f.nom }}
+        {{ libelle(f) }}
       </button>
     </div>
     <p v-else class="fonctions-empty">Aucune de ces fonctions n'existe encore cette année.</p>
-    <p v-if="active.length && !selected" class="fonctions-desc">Choisir une fonction pour voir qui l'occupait cette année.</p>
+    <p v-if="active.length && !selected" class="fonctions-desc">Choisir une fonction pour voir qui l'occupait cette année, ou une institution pour en voir tous les membres.</p>
 
     <section v-if="selected" class="fonctions-detail" aria-live="polite">
-      <h3>{{ selected.nom }}</h3>
+      <h3>{{ libelle(selected) }}</h3>
+      <h4 v-if="institution" class="fonctions-sous">{{ selected.nom }}</h4>
       <p v-if="selected.description" class="fonctions-desc">{{ selected.description }}</p>
       <ul v-if="holders.length" class="fonctions-list">
         <li v-for="(m, i) in holders" :key="i" class="fonction-titulaire">
@@ -120,6 +141,82 @@ onBeforeUnmount(() => {
         </li>
       </ul>
       <p v-else class="fonctions-empty">Les sources consultées ne nomment pas de titulaire pour cette année.</p>
+
+      <!-- Gouvernement : composition de chaque gouvernement en fonction dans l'année (le dernier déplié) -->
+      <template v-if="institution === 'president-gouvernement'">
+        <h4 class="fonctions-sous">Membres du gouvernement</h4>
+        <p v-if="!gouvAnnee.length" class="fonctions-empty">La composition des gouvernements n'est donnée ici que depuis l'accord de Nouméa (1999).</p>
+        <details v-for="(g, i) in gouvAnnee" :key="g.numero" class="fonctions-groupe" :open="i === gouvAnnee.length - 1">
+          <summary>{{ gouvernementTitre(g) }} <small>{{ gouvernementPeriode(g) }}</small></summary>
+          <ul class="fonctions-membres">
+            <li v-for="(m, j) in g.membres" :key="j">
+              <PersonPortrait :nom="m.nom" :portrait="m.portrait" />
+              <span>
+                <NomLien :nom="m.nom" />
+                <small v-if="membreInfos(m)">{{ membreInfos(m) }}</small>
+                <small v-if="m.note" class="membre-note">{{ m.note }}</small>
+              </span>
+            </li>
+          </ul>
+          <p class="fonctions-source">Source : <a :href="g.url" target="_blank" rel="noopener">{{ g.source }}<span class="visually-hidden"> (nouvel onglet)</span></a></p>
+        </details>
+        <p class="fonctions-page"><a :href="pageGouvernements">Les 19 gouvernements de la Nouvelle-Calédonie et leurs membres</a></p>
+      </template>
+
+      <!-- Congrès : élus de la mandature de l'année, par province -->
+      <template v-else-if="institution === 'president-congres'">
+        <h4 class="fonctions-sous">Membres du congrès</h4>
+        <p v-if="!congresAnnee.length" class="fonctions-empty">
+          La liste des membres n'est donnée ici que depuis la mandature 2019-2026 :
+          <a :href="CONGRES_ARCHIVES" target="_blank" rel="noopener">archives des mandatures du congrès<span class="visually-hidden"> (nouvel onglet)</span></a>.
+        </p>
+        <details v-for="(c, i) in congresAnnee" :key="c.numero" class="fonctions-groupe" :open="i === congresAnnee.length - 1">
+          <summary>Mandature {{ mandatureCongres(c) }} <small>{{ c.membres.length > 54 ? `54 sièges, ${c.membres.length} élus avec les remplaçants` : `${c.membres.length} élus` }}</small></summary>
+          <p v-if="c.note" class="fonctions-desc">{{ c.note }}</p>
+          <template v-for="p in parProvince(c.membres)" :key="p.id">
+            <h5 class="fonctions-province">{{ p.nom }} ({{ p.membres.length }})</h5>
+            <ul class="fonctions-membres">
+              <li v-for="(m, j) in p.membres" :key="j">
+                <PersonPortrait :nom="m.nom" :portrait="m.portrait" />
+                <span>
+                  <NomLien :nom="m.nom" />
+                  <small v-if="m.groupe">{{ m.groupe }}</small>
+                </span>
+              </li>
+            </ul>
+          </template>
+          <p class="fonctions-source">Source : <a :href="c.url" target="_blank" rel="noopener">{{ c.source }}<span class="visually-hidden"> (nouvel onglet)</span></a></p>
+        </details>
+      </template>
+
+      <!-- Sénat coutumier : deux sénateurs par aire coutumière -->
+      <template v-else-if="institution === 'president-senat-coutumier'">
+        <h4 class="fonctions-sous">Sénateurs coutumiers</h4>
+        <p v-if="!senatAnnee.length" class="fonctions-empty">Les sources consultées ne nomment pas les sénateurs de cette année.</p>
+        <details v-for="(md, i) in senatAnnee" :key="md.debut" class="fonctions-groupe" :open="i === senatAnnee.length - 1">
+          <summary>Mandature {{ md.debut }}-{{ md.fin }}</summary>
+          <template v-for="a in md.aires" :key="a.id">
+            <h5 class="fonctions-province">Aire {{ a.nom }}</h5>
+            <ul class="fonctions-membres">
+              <li v-for="(s, j) in a.senateurs" :key="j">
+                <PersonPortrait :nom="s.nom" :portrait="s.portrait" />
+                <span>
+                  <NomLien :nom="s.nom" />
+                  <small v-if="s.depuis">depuis {{ s.depuis }}</small>
+                </span>
+              </li>
+            </ul>
+          </template>
+          <p class="fonctions-source">
+            Sources :
+            <template v-for="(src, k) in SENATEURS_SOURCES" :key="k"
+              ><a :href="src.url" target="_blank" rel="noopener">{{ src.texte }}<span class="visually-hidden"> (nouvel onglet)</span></a
+              >{{ k < SENATEURS_SOURCES.length - 1 ? ' ; ' : '.' }}</template
+            >
+          </p>
+        </details>
+      </template>
+
       <details v-if="credits.length" class="fonctions-credits">
         <summary>Crédits des portraits</summary>
         <ul>
