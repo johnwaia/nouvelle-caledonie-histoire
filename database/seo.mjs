@@ -11,6 +11,7 @@
  *   themes/patrimoine-culture-kanak/, comprendre/, ressources-pedagogiques/ : pages de synthèse
  *   glossaire/        les définitions des termes difficiles (données aussi au bas de chaque fiche)
  *   gouvernements/    les 19 gouvernements de la Nouvelle-Calédonie depuis 1999 et leurs membres
+ *   partis/           les partis politiques, leurs idées, leur ligne et leurs élus en fonction
  *   api/, api/v1/*.json : l'API statique pour les développeurs (database/api.mjs) et sa documentation
  *   sitemap.xml, robots.txt, 404.html
  * La carte interactive (index.html) reste la page principale ; chaque page renvoie vers elle.
@@ -25,6 +26,7 @@ import { lienNom, makeLiens } from '../src/utils/liens.js'
 import { glossaireAncre, termesDuTexte } from '../src/utils/glossaire.js'
 import { acteChef, CHEFS_NOTE, fonctionChefMin } from '../src/utils/chefs.js'
 import { GOUVERNEMENTS_PAGE, gouvernementNumero, gouvernementPeriode } from '../src/utils/gouvernements.js'
+import { anneeDuMandat, campElu, campsDesPersonnes, DRAPEAUX } from '../src/utils/camps.js'
 import { API_RESOURCES, API_ROOT, apiFiles } from './api.mjs'
 import { DB_FILE, openDb, reader } from './db.mjs'
 import { imageSize } from './image-size.mjs'
@@ -116,6 +118,13 @@ const latest = (dates) => dates.filter(Boolean).sort().at(-1)
 // Noms de personnes (src/utils/liens.js) : page du personnage sur le site, sinon page Wikipédia.
 // Toutes les pages statiques qui citent des noms sont à deux niveaux de la racine (evenements/<id>/…).
 let LIENS = new Map()
+// Camp de chaque élu en fonction (page des partis) : drapeau kanak ou français devant son parti.
+let CAMPS_ELUS = new Map()
+function drapeauHtml(root, camp) {
+  const d = DRAPEAUX[camp]
+  return d ? `<img class="drapeau" src="${root}${d.src}" alt="${esc(d.alt)}" title="${esc(d.alt)}" width="${d.width}" height="${d.height}" /> ` : ''
+}
+const drapeauElu = (root, nom, libelles, annee = null) => drapeauHtml(root, campElu(CAMPS_ELUS, nom, libelles, annee))
 function nameHtml(name, { root = '../../', self = null, wikipedia = null, bold = false } = {}) {
   const text = bold ? `<strong>${esc(name)}</strong>` : esc(name)
   const l = lienNom(LIENS, name, { root, self, wikipedia })
@@ -132,6 +141,7 @@ const boldHtml = (s, opts = {}) =>
 function siteData(db) {
   const data = readAll(reader(db))
   LIENS = makeLiens(data.personnages, data.nomsLiens)
+  CAMPS_ELUS = campsDesPersonnes(data.partis || [], data)
   const events = data.events
     .map((e, position) => ({ ...e, t: toDecimal(parseDate(e.date)), position, dateText: formatEventDate(e) }))
     .filter((e) => Number.isFinite(e.t))
@@ -194,6 +204,7 @@ function context(db, siteUrl) {
     fonctions: data.fonctions || [],
     gouvernements: data.gouvernements || [],
     congres: data.congres || [],
+    partis: data.partis || [],
     glossaire,
     termesOf: (e) => termesOf.get(e.id) || [],
     periods,
@@ -262,9 +273,16 @@ main:focus { outline: none; }
 .maires-table tr.actuel th, .maires-table tr.actuel td { background: #edf5ee; }
 .maire-actuel { display: inline-block; margin-left: 0.2rem; padding: 0 0.35rem; border-radius: 999px; background: #1d4a2a; color: #fff; font-size: 0.72rem; font-weight: 600; }
 .gouv-table { table-layout: fixed; max-width: 56rem; }
+.drapeau { display: inline-block; height: 11px; width: auto; vertical-align: -1px; border: 1px solid rgba(0, 0, 0, 0.25); margin-right: 0.2em; }
+h3 .drapeau { height: 0.8em; vertical-align: 0; }
+.parti-entete { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-top: 2rem; }
+.parti-entete h3 { margin: 0; }
+.parti-logo { height: 48px; width: auto; max-width: 12rem; object-fit: contain; }
 .gouv-table th, .gouv-table td { text-align: left; vertical-align: top; overflow-wrap: anywhere; hyphens: auto; }
 .gouv-table th[scope="row"] { width: 32%; font-weight: 600; }
 .gouv-table td:nth-child(2) { width: 30%; color: var(--muted); }
+.parti-table th[scope="row"] { width: 40%; }
+.parti-table td:nth-child(2) { width: auto; color: inherit; }
 .gouv-sommaire { padding-left: 2rem; }
 .gouv-sommaire li { margin: 0.2rem 0; }
 .gouv-infos { margin: 0.3rem 0 0.6rem; padding-left: 1.1rem; }
@@ -349,6 +367,7 @@ const NAV = [
   ['comprendre/', 'Comprendre'],
   ['communes/', 'Communes et tribus'],
   ['personnages/', 'Personnages'],
+  ['partis/', 'Partis politiques'],
   ['ressources-pedagogiques/', 'Ressources pédagogiques'],
   ['glossaire/', 'Glossaire'],
   ['api/', 'API'],
@@ -527,7 +546,7 @@ function portraitsCreditsHtml(personnes) {
 function mairesHtml(maires) {
   if (!maires?.length) return ''
   const rows = maires
-    .map((m) => `<tr${m.fin ? '' : ' class="actuel"'}><td>${esc(mandatPeriode(m))}</td><th scope="row">${miniPortrait(m.portrait, m.nom)}${nameHtml(m.nom, { wikipedia: m.wikipedia })}${m.fin ? '' : ' <span class="maire-actuel">en fonction</span>'}${m.note ? `<small class="maire-note">${esc(m.note)}</small>` : ''}</th><td>${m.parti ? esc(m.parti) : '–'}</td></tr>`)
+    .map((m) => `<tr${m.fin ? '' : ' class="actuel"'}><td>${esc(mandatPeriode(m))}</td><th scope="row">${miniPortrait(m.portrait, m.nom)}${nameHtml(m.nom, { wikipedia: m.wikipedia })}${m.fin ? '' : ' <span class="maire-actuel">en fonction</span>'}${m.note ? `<small class="maire-note">${esc(m.note)}</small>` : ''}</th><td>${drapeauElu(ROOT2, m.nom, [m.parti], anneeDuMandat(m))}${m.parti ? esc(m.parti) : '–'}</td></tr>`)
     .join('')
   return `      <h2>Maires</h2>
         <table class="pop-table maires-table">
@@ -541,7 +560,7 @@ function mairesHtml(maires) {
 function presidentsHtml(ctx, presidents) {
   if (!presidents.length) return ''
   const rows = presidents
-    .map((m) => `<tr${m.fin ? '' : ' class="actuel"'}><td>${esc(mandatPeriode(m))}</td><th scope="row">${miniPortrait(m.portrait, m.nom)}${nameHtml(m.nom, { wikipedia: m.wikipedia })}${m.fin ? '' : ' <span class="maire-actuel">en fonction</span>'}${m.note ? `<small class="maire-note">${esc(m.note)}</small>` : ''}</th><td>${m.parti ? esc(m.parti) : '–'}</td></tr>`)
+    .map((m) => `<tr${m.fin ? '' : ' class="actuel"'}><td>${esc(mandatPeriode(m))}</td><th scope="row">${miniPortrait(m.portrait, m.nom)}${nameHtml(m.nom, { wikipedia: m.wikipedia })}${m.fin ? '' : ' <span class="maire-actuel">en fonction</span>'}${m.note ? `<small class="maire-note">${esc(m.note)}</small>` : ''}</th><td>${drapeauElu(ROOT2, m.nom, [m.parti])}${m.parti ? esc(m.parti) : '–'}</td></tr>`)
     .join('')
   const sources = presidentsSources(presidents, ctx.fonctions)
     .map((x) => (x.url ? `<a href="${esc(x.url)}" rel="noopener noreferrer">${esc(x.texte)}</a>` : esc(x.texte)))
@@ -867,7 +886,7 @@ function gouvernementsPage(ctx) {
       ? `<a class="portrait-lien" href="${root}${encodeURI(p.url)}"><img class="mini-portrait" src="${root}${encodeURI(p.url)}" alt="Portrait de ${esc(nom)} en grand" width="28" height="28" loading="lazy" /></a>`
       : `<span class="mini-portrait mini-initiale" aria-hidden="true">${esc(String(nom).trim().slice(0, 1))}</span>`
   const titre = (g) => `${gouvernementNumero(g)}${g.nom ? ` : ${g.nom}` : ''}`
-  const liste = (m) => [m.groupe, m.parti && !String(m.groupe || '').includes(m.parti) ? m.parti : ''].filter(Boolean).map(esc).join(' – ') || '–'
+  const liste = (m) => drapeauElu(root, m.nom, [m.parti, m.groupe]) + ([m.groupe, m.parti && !String(m.groupe || '').includes(m.parti) ? m.parti : ''].filter(Boolean).map(esc).join(' – ') || '–')
   const ligne = (m) =>
     `<tr><th scope="row">${portrait(m.portrait, m.nom)}${nameHtml(m.nom, { root })}${m.note ? `<small class="maire-note">${esc(m.note)}</small>` : ''}</th><td>${liste(m)}</td><td>${m.secteurs ? esc(m.secteurs) : '–'}</td></tr>`
   const section = (g) => `      <section aria-labelledby="gouvernement-${g.numero}">
@@ -888,10 +907,125 @@ function gouvernementsPage(ctx) {
       ${breadcrumbHtml(root, crumbs)}
       <h1>Les ${n} gouvernements de la Nouvelle-Calédonie</h1>
       <p>Depuis l'accord de Nouméa (1998) et la loi organique du 19 mars 1999, le gouvernement de la Nouvelle-Calédonie est l'exécutif du pays. Ses membres, de cinq à onze, sont élus par le congrès à la proportionnelle des groupes politiques ; ils élisent ensuite parmi eux le président et le vice-président. Quand un membre démissionne avec tous les suivants de sa liste, le gouvernement tombe : ${n} gouvernements se sont ainsi succédé depuis 1999.</p>
-      <p>Pour chaque gouvernement : ses dates, son président, son vice-président et ses membres, avec la liste dont ils sont issus et leurs secteurs de compétence. La <a href="${root}">carte interactive</a> les donne aussi, année par année, dans le panneau « Fonctions politiques ».</p>
+      <p>Pour chaque gouvernement : ses dates, son président, son vice-président et ses membres, avec la liste dont ils sont issus et leurs secteurs de compétence. La <a href="${root}">carte interactive</a> les donne aussi, année par année, dans le panneau « Fonctions politiques ». Les <a href="${root}partis/">partis politiques</a> ont leur propre page.</p>
       <nav aria-label="Les ${n} gouvernements"><ol class="gouv-sommaire">${gouvernements.map((g) => `<li><a href="#gouvernement-${g.numero}">${esc(titre(g))}</a> <small class="muted">${esc(gouvernementPeriode(g))}</small></li>`).join('')}</ol></nav>
 ${gouvernements.map(section).join('\n')}
 ${portraitsCreditsHtml(gouvernements.flatMap((g) => g.membres))}
+    </main>`
+  return { path, source: page({ siteUrl, path, title, description, image: OG_IMAGE, body, ld }) }
+}
+
+/* ---------- Partis politiques ---------- */
+const PARTIS_PAGE = 'partis/'
+const CAMPS = [
+  ['independantiste', 'Les partis indépendantistes', "Ils demandent l'accession du pays à la pleine souveraineté (Kanaky). Depuis 2024, ils sont divisés entre le FLNKS, élargi, et l'UNI, qui l'a quitté."],
+  ['non-independantiste', 'Les partis non indépendantistes', 'Ils défendent le maintien de la Nouvelle-Calédonie dans la France, avec une large autonomie ; on les appelle aussi « loyalistes ».'],
+  ['charniere', 'Partis charnières', "Ils ne se rangent dans aucun des deux camps : ils s'allient à l'un ou à l'autre selon les périodes, ou se tiennent à distance des deux."],
+]
+const CAMP_COURT = { independantiste: 'Indépendantiste', 'non-independantiste': 'Non indépendantiste', charniere: 'Charnière' }
+const PROVINCE_LABEL = { sud: 'province Sud', nord: 'province Nord', iles: 'îles Loyauté' }
+const partiNom = (p) => (p.sigle && !p.nom.includes(p.sigle) ? `${p.nom} (${p.sigle})` : p.nom)
+function partisPage(ctx) {
+  const { siteUrl, partis } = ctx
+  const path = PARTIS_PAGE
+  const root = '../'
+  const actifs = partis.filter((p) => !p.historique)
+  const disparus = partis.filter((p) => p.historique)
+  const byId = new Map(partis.map((p) => [p.id, p]))
+  const title = 'Partis politiques de Nouvelle-Calédonie, idées et élus'
+  const description = `Les ${actifs.length} partis et coalitions de Nouvelle-Calédonie : idées, ligne sur l'avenir du pays et élus en fonction au Congrès, au gouvernement et dans les mairies.`
+  const crumbs = [['Accueil', ''], ['Comprendre', 'comprendre/'], ['Partis politiques', path]]
+  const ld = graph(
+    ctx,
+    { '@type': 'CollectionPage', '@id': siteUrl + path, url: siteUrl + path, name: title, description, inLanguage: 'fr', isPartOf: { '@id': siteUrl + '#website' }, publisher: ORG(siteUrl) },
+    breadcrumbLd(siteUrl, crumbs),
+  )
+  const portrait = (p, nom) =>
+    p?.url
+      ? `<a class="portrait-lien" href="${root}${encodeURI(p.url)}"><img class="mini-portrait" src="${root}${encodeURI(p.url)}" alt="Portrait de ${esc(nom)} en grand" width="28" height="28" loading="lazy" /></a>`
+      : `<span class="mini-portrait mini-initiale" aria-hidden="true">${esc(String(nom).trim().slice(0, 1))}</span>`
+  const ancre = (p) => `parti-${p.id}`
+  const lienParti = (p) => `<a href="#${ancre(p)}">${esc(partiNom(p))}</a>`
+  const precision = (m) =>
+    m.fonction === 'maire'
+      ? `Maire ${esc(deCommune(m.commune || '').slice(0, -(m.commune || '').length || undefined))}${m.communeId ? `<a href="${root}${communePath(m.communeId)}">${esc(m.commune)}</a>` : esc(m.commune || '')}`
+      : m.fonction === 'congres'
+        ? `Membre du Congrès${esc([PROVINCE_LABEL[m.province], m.groupe && `groupe ${m.groupe}`, m.note].filter(Boolean).map((s) => ', ' + s).join(''))}`
+        : `Membre du gouvernement${esc([m.note, m.secteurs].filter(Boolean).map((s) => ' – ' + s).join(''))}`
+  const elus = (p) =>
+    p.membres?.length
+      ? `<table class="pop-table gouv-table parti-table">
+          <caption>Élus en fonction : ${esc(partiNom(p))}</caption>
+          <thead><tr><th scope="col">Élu</th><th scope="col">Mandat</th></tr></thead>
+          <tbody>${p.membres.map((m) => `<tr><th scope="row">${portrait(m.portrait, m.nom)}${nameHtml(m.nom, { root })}</th><td>${drapeauHtml(root, p.camp)}${precision(m)}</td></tr>`).join('')}</tbody>
+        </table>`
+      : totalCoalition(p) ? '' : `<p class="muted">${p.historique ? 'Pas d\u2019élu en fonction.' : 'Aucun élu en fonction recensé ici (Congrès, gouvernement, maires).'}</p>`
+  // Coalition : élus de ses composantes, comptés par fonction ; ses propres élus sont ceux dont le parti n'est pas connu.
+  const compte = (liste, f) => liste.filter((m) => m.fonction === f).length
+  const totalCoalition = (p) => {
+    if (p.type !== 'coalition') return ''
+    const tous = partis.filter((x) => x.coalition === p.id || x.id === p.id).flatMap((x) => x.membres || [])
+    if (!tous.length) return ''
+    const parts = [[compte(tous, 'congres'), 'membre du Congrès', 'membres du Congrès'], [compte(tous, 'gouvernement'), 'membre du gouvernement', 'membres du gouvernement'], [compte(tous, 'maire'), 'maire', 'maires']].filter(([n]) => n).map(([n, a, b]) => plural(n, a, b))
+    return `<p>Avec ses composantes : ${esc(listText(parts))}. ${p.membres?.length ? 'Ci-dessous, les élus de la coalition dont le parti n\u2019est pas précisé ; les autres figurent sous leur parti.' : 'Ils figurent sous leur parti.'}</p>
+        `
+  }
+  const fiche = (p) => {
+    const composantes = partis.filter((x) => x.coalition === p.id)
+    const infos = [
+      p.fondation && metaRow('Fondation', esc(p.fondation)),
+      p.disparition && metaRow('Disparition', esc(p.disparition)),
+      p.positionnement && metaRow('Positionnement', esc(p.positionnement)),
+      p.coalition && byId.get(p.coalition) && metaRow('Membre de', lienParti(byId.get(p.coalition))),
+      composantes.length && metaRow('Composantes', composantes.map(lienParti).join(', ')),
+    ].filter(Boolean)
+    const idees = String(p.idees || '').split(';').map((s) => s.trim()).filter(Boolean).map((s) => s[0].toUpperCase() + s.slice(1))
+    // Logo du parti (décoratif : le nom suit dans le titre) ; à défaut, drapeau du camp devant le nom.
+    const logo = p.logo?.url ? `<img class="parti-logo" src="${root}${encodeURI(p.logo.url)}" alt="" height="48" loading="lazy" />` : ''
+    return `      <section class="parti" aria-labelledby="${ancre(p)}">
+        <div class="parti-entete">${logo}<h3 id="${ancre(p)}">${logo ? '' : drapeauHtml(root, p.camp)}${esc(partiNom(p))}${p.type === 'coalition' ? ' <small class="muted">(coalition)</small>' : ''}</h3></div>
+        ${infos.length ? `<dl class="meta">${infos.join('')}</dl>` : ''}
+        <p>${esc(p.resume)}</p>
+        ${idees.length ? `<h4>Idées principales</h4><ul>${idees.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}
+        ${p.ligne ? `<h4>Ligne directrice</h4><p>${esc(p.ligne)}</p>` : ''}
+        <h4>Élus en fonction</h4>
+        ${totalCoalition(p)}${elus(p)}
+        <p class="muted"><small>Source : ${link(p.url, p.source)}.</small></p>
+      </section>`
+  }
+  // Ordre de lecture : chaque coalition suivie de ses composantes.
+  const ordre = (liste) => liste.filter((p) => !p.coalition || !liste.some((x) => x.id === p.coalition)).flatMap((p) => [p, ...liste.filter((x) => x.coalition === p.id)])
+  const blocs = CAMPS.map(([camp, titre, intro]) => [camp, titre, intro, ordre(actifs.filter((p) => p.camp === camp))]).filter((b) => b[3].length)
+  // Sièges du Congrès par parti (dernière mandature)
+  const congres = ctx.congres.at(-1)
+  const sieges = actifs.map((p) => [p, p.membres?.filter((m) => m.fonction === 'congres').length || 0]).filter(([, n]) => n)
+  const totalSieges = sieges.reduce((s, [, n]) => s + n, 0)
+  const tableSieges = sieges.length && congres
+    ? `<table class="pop-table">
+        <caption>Sièges au Congrès par parti depuis le ${esc(new Date(congres.debut + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }))} (${totalSieges} élus)</caption>
+        <thead><tr><th scope="col">Parti</th><th scope="col">Camp</th><th scope="col">Sièges</th></tr></thead>
+        <tbody>${sieges.map(([p, n]) => `<tr><th scope="row">${lienParti(p)}</th><td>${drapeauHtml(root, p.camp)}${CAMP_COURT[p.camp]}</td><td>${n}</td></tr>`).join('')}</tbody>
+      </table>`
+    : ''
+  const avecLogo = partis.filter((p) => p.logo?.credit)
+  const logosCredits = avecLogo.length
+    ? `\n        <details class="portraits-credits"><summary>Crédits des logos</summary><ul>${avecLogo.map((p) => `<li>${esc(partiNom(p))} : ${p.logo.source ? link(p.logo.source, p.logo.credit) : esc(p.logo.credit)}</li>`).join('')}</ul></details>`
+    : ''
+  const body = `    <main>
+      ${breadcrumbHtml(root, crumbs)}
+      <h1>Les partis politiques de la Nouvelle-Calédonie</h1>
+      <p>La vie politique calédonienne s'organise d'abord autour de la question de l'indépendance : les partis indépendantistes, issus pour la plupart du mouvement kanak, font face aux partis non indépendantistes, dits « loyalistes ». Les partis se regroupent souvent en coalitions, au Congrès comme aux élections provinciales.</p>
+      <p>Pour chaque parti : sa date de fondation, son positionnement, ses idées principales, sa ligne directrice et ses élus en fonction (membres du Congrès, du ${esc(gouvernementNumero(ctx.gouvernements.at(-1) || { numero: 19 }))} et maires). Les présentations résument les articles Wikipédia cités en source, dans la version indiquée ; les idées sont celles que ces articles attribuent aux partis. Le rattachement des membres du Congrès suit la composition des groupes publiée en 2026 ; un élu dont le parti n'est pas connu figure sous sa coalition. Le drapeau kanak signale les partis indépendantistes, le drapeau français les partis non indépendantistes ; les partis charnières n'en ont pas. Un parti n'a pas de logo quand aucun logo sous licence libre n'est disponible.</p>
+      <nav aria-label="Partis politiques"><ul class="gouv-sommaire">${blocs.map(([camp, titre, , liste]) => `<li><a href="#camp-${camp}">${esc(titre)}</a> : ${liste.map(lienParti).join(', ')}</li>`).join('')}${disparus.length ? `<li><a href="#camp-disparus">Partis et alliances historiques</a> : ${disparus.map(lienParti).join(', ')}</li>` : ''}</ul></nav>
+      ${tableSieges}
+${blocs.map(([camp, titre, intro, liste]) => `      <h2 id="camp-${camp}">${esc(titre)}</h2>
+      <p>${esc(intro)}</p>
+${liste.map(fiche).join('\n')}`).join('\n')}
+${disparus.length ? `      <h2 id="camp-disparus">Partis et alliances historiques</h2>
+      <p>Quelques formations qui ont marqué l'histoire politique du pays.</p>
+${disparus.map(fiche).join('\n')}` : ''}
+      <p>Voir aussi : les <a href="${root}gouvernements/">${ctx.gouvernements.length} gouvernements de la Nouvelle-Calédonie</a> et la <a href="${root}">carte interactive</a> (panneau « Fonctions politiques »).</p>
+${portraitsCreditsHtml(partis.flatMap((p) => p.membres || []))}${logosCredits}
     </main>`
   return { path, source: page({ siteUrl, path, title, description, image: OG_IMAGE, body, ld }) }
 }
@@ -930,7 +1064,7 @@ function apiPage(ctx) {
   const body = `    <main>
       ${breadcrumbHtml(root, crumbs)}
       <h1>API des données</h1>
-      <p>Les données de ${SITE_NAME} (événements, personnages, communes, tribus, aires coutumières, provinces, fonctions politiques, gouvernements, membres du congrès, glossaire) sont publiées en fichiers JSON, pour que d'autres développeurs puissent les réutiliser dans leurs sites, applications ou travaux de recherche.</p>
+      <p>Les données de ${SITE_NAME} (événements, personnages, communes, tribus, aires coutumières, provinces, fonctions politiques, gouvernements, membres du congrès, partis politiques, glossaire) sont publiées en fichiers JSON, pour que d'autres développeurs puissent les réutiliser dans leurs sites, applications ou travaux de recherche.</p>
       <ul>
         <li><strong>Sans clé ni inscription.</strong> Les fichiers sont publics et statiques : il suffit de les télécharger. Il n'y a donc pas de clé à générer, ni de quota par clé.</li>
         <li><strong>Toujours à jour.</strong> Les fichiers sont produits à partir de la base du site à chaque publication : ils contiennent exactement ce qu'affiche la carte.</li>
@@ -1152,7 +1286,7 @@ function communePage(ctx, c) {
           <div><dt>Aire coutumière</dt><dd>${aire ? `<a href="${root}${airePath(aire)}">${esc(c.aire)}</a>` : esc(c.aire)}</dd></div>
           <div><dt>Tribus</dt><dd>${tribus.length}</dd></div>
           <div><dt>Événements</dt><dd>${events.length}</dd></div>
-          ${maireActuel(c.maires) ? `<div><dt>Maire</dt><dd>${nameHtml(maireActuel(c.maires).nom, { wikipedia: maireActuel(c.maires).wikipedia })}</dd></div>` : ''}
+          ${maireActuel(c.maires) ? `<div><dt>Maire</dt><dd>${drapeauElu(ROOT2, maireActuel(c.maires).nom, [maireActuel(c.maires).parti], anneeDuMandat(maireActuel(c.maires)))}${nameHtml(maireActuel(c.maires).nom, { wikipedia: maireActuel(c.maires).wikipedia })}</dd></div>` : ''}
           ${populationMeta(c.populations)}
           ${superficieMeta(c.superficie)}
         </dl>
@@ -2063,7 +2197,7 @@ ${periods.map(periodBlock).join('\n')}
         <li>Aires coutumières : ${aireLinks}.</li>
       </ul>
       <h2>Les institutions de l'accord de Nouméa</h2>
-      <p>Depuis 1999, le pays est dirigé par un gouvernement collégial élu par le congrès, lui-même formé d'élus des trois assemblées de province ; le Sénat coutumier réunit deux représentants de chaque aire coutumière. La page des <a href="${root}gouvernements/">${ctx.gouvernements.length} gouvernements de la Nouvelle-Calédonie</a> en donne les membres, gouvernement par gouvernement.</p>
+      <p>Depuis 1999, le pays est dirigé par un gouvernement collégial élu par le congrès, lui-même formé d'élus des trois assemblées de province ; le Sénat coutumier réunit deux représentants de chaque aire coutumière. La page des <a href="${root}gouvernements/">${ctx.gouvernements.length} gouvernements de la Nouvelle-Calédonie</a> en donne les membres, gouvernement par gouvernement. Les <a href="${root}partis/">partis politiques</a>, indépendantistes et non indépendantistes, y sont présentés avec leurs idées et leurs élus.</p>
       <h2>Mémoire et réconciliation</h2>
       <p>Après les violences de la colonisation et des Événements, des gestes de pardon et de réconciliation ont marqué les dernières décennies : entre l'Église catholique et les Kanak, entre familles, entre chefferies et entre coutumiers et gendarmes. Le retour du crâne d'Ataï en 2014 et la cérémonie de pardon d'Ouvéa la même année en sont des moments forts. Le dossier <a href="${root}${THEME_PATH}">patrimoine et culture kanak</a> les replace dans l'histoire de la culture kanak.</p>
       ${memory.length ? `<ul class="years">${memory.map((e) => eventLine(root, e)).join('')}</ul>` : ''}
@@ -2135,6 +2269,7 @@ function ressourcesPage(ctx) {
         <li>Les pages des <a href="${root}communes/">communes et des tribus</a> permettent de partir de l'histoire d'un lieu proche des élèves.</li>
         <li>Les <a href="${root}personnages/">personnages marquants</a> ont chacun leur biographie, reliée à un événement.</li>
         <li>Les <a href="${root}gouvernements/">19 gouvernements de la Nouvelle-Calédonie</a> depuis 1999, avec leurs membres.</li>
+        <li>Les <a href="${root}partis/">partis politiques</a> : idées, ligne sur l'avenir du pays et élus en fonction.</li>
         <li>Le <a href="${root}glossaire/">glossaire</a> définit les termes difficiles (coutume, chefferie, indigénat, cantonnement, statuts…) ; chaque fiche donne aussi, à la fin, ceux qu'elle emploie.</li>
       </ul>
       <h2>Parcours chronologique</h2>
@@ -2189,6 +2324,7 @@ export function seoFiles(db, siteUrl) {
     ressourcesPage(ctx),
     glossairePage(ctx),
     ...(ctx.gouvernements.length ? [gouvernementsPage(ctx)] : []),
+    ...(ctx.partis.length ? [partisPage(ctx)] : []),
     apiPage(ctx),
     accessibilityPage(ctx),
   ]
@@ -2249,7 +2385,7 @@ function movedPage(siteUrl, to) {
 }
 
 // Page demandée au serveur de développement (evenements/…, communes/…, tribus/…, personnages/…).
-export const SEO_PREFIXES = ['evenements', 'communes', 'tribus', 'personnages', 'accessibilite', 'periodes', 'aires-coutumieres', 'provinces', 'themes', 'comprendre', 'ressources-pedagogiques', 'glossaire', 'gouvernements', 'api']
+export const SEO_PREFIXES = ['evenements', 'communes', 'tribus', 'personnages', 'accessibilite', 'periodes', 'aires-coutumieres', 'provinces', 'themes', 'comprendre', 'ressources-pedagogiques', 'glossaire', 'gouvernements', 'partis', 'api']
 export function seoFile(db, siteUrl, path) {
   const wanted = decodeURIComponent(path.endsWith('/') ? path + 'index.html' : path)
   return seoFiles(db, siteUrl).find((f) => f.fileName === wanted)?.source ?? null

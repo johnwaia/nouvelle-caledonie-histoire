@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount, provide } from 'vue'
 import MapView from './components/MapView.vue'
 import TimelineBar from './components/TimelineBar.vue'
 import EventModal from './components/EventModal.vue'
@@ -19,6 +19,7 @@ import CoincidencePanel from './components/CoincidencePanel.vue'
 import LieuPanel from './components/LieuPanel.vue'
 import PersonnePanel from './components/PersonnePanel.vue'
 import { personnesIndex } from './utils/personnes.js'
+import { campsDesPersonnes } from './utils/camps.js'
 import { makeLiens } from './utils/liens.js'
 import { liens } from './utils/liensStore.js'
 import AProposPanel from './components/AProposPanel.vue'
@@ -87,6 +88,12 @@ const personnages = ref([]) // portraits détourés affichés à côté de la ca
 const fonctions = ref([]) // fonctions politiques et titulaires (chronologie d'Isabelle Leblic)
 const gouvernements = ref([]) // les gouvernements de la Nouvelle-Calédonie depuis 1999 et leurs membres
 const congres = ref([]) // membres du congrès par mandature
+const partis = ref([]) // partis politiques et leurs élus en fonction (page partis/)
+// Camp de chaque élu en fonction (drapeau kanak ou français, composant Drapeau)
+provide(
+  'campsPersonnes',
+  computed(() => campsDesPersonnes(partis.value, { gouvernements: gouvernements.value, congres: congres.value, communes: communes.value, fonctions: fonctions.value })),
+)
 const recensements = ref([]) // population aux recensements (ISEE, INSEE)
 const coincidences = ref([]) // coïncidences de l'histoire : bouton affiché à leur année
 // Personnes citées sans page sur le site (titulaires, maires, sénateurs coutumiers, noms en gras des fiches) : recherche
@@ -144,6 +151,7 @@ async function load() {
     fonctions.value = data.fonctions || []
     gouvernements.value = data.gouvernements || []
     congres.value = data.congres || []
+    partis.value = data.partis || []
     liens.value = makeLiens(data.personnages || [], data.nomsLiens || [])
     recensements.value = data.recensements || []
     coincidences.value = data.coincidences || []
@@ -334,6 +342,7 @@ function chooseFromSearch(f) {
   if (f.type === 'aire') return openAire(f.id)
   if (f.type === 'province') return openProvince(f.id)
   if (f.type === 'personnage') return location.assign(personnagePath(f.id))
+  if (f.type === 'parti') return location.assign(`${import.meta.env.BASE_URL}partis/#parti-${f.id}`)
   if (f.type === 'personne') {
     clearSelections()
     return (selectedPersonne.value = personnes.value.find((p) => p.id === f.id) || null)
@@ -891,6 +900,7 @@ onBeforeUnmount(() => {
             <li><a href="./comprendre/">Comprendre</a></li>
             <li><a href="./communes/">Communes et tribus</a></li>
             <li><a href="./personnages/">Personnages</a></li>
+            <li><a href="./partis/">Partis politiques</a></li>
             <li><a href="./ressources-pedagogiques/">Ressources pédagogiques</a></li>
             <li><a href="./glossaire/">Glossaire</a></li>
             <li><a href="./api/">API</a></li>
@@ -1054,6 +1064,7 @@ onBeforeUnmount(() => {
         :villages="villages"
         :provinces="provinceList"
         :personnes="personnes"
+        :partis="partis"
         :focus="focus"
         @choose="chooseFromSearch"
         @clear="clearFocus"

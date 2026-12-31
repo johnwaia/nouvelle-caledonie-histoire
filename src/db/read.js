@@ -132,6 +132,54 @@ function readTribus(all) {
   )
 }
 
+// Partis politiques et leurs élus en fonction : Congrès (dernière mandature), dernier gouvernement, maires
+// (tables absentes des anciennes bases).
+function readPartis(all) {
+  if (!all("SELECT 1 FROM sqlite_master WHERE name = 'partis'").length) return []
+  const portrait = portraitsOf(all)
+  const membres = groupBy(
+    all(
+      `SELECT pm.parti_id, pm.fonction, pm.nom, pm.note, cm.province, cm.groupe, gm.secteurs, c.id AS commune_id, c.nom AS commune
+       FROM parti_membres pm
+       LEFT JOIN congres_membres cm ON pm.fonction = 'congres' AND cm.nom = pm.nom AND cm.mandature = (SELECT max(numero) FROM congres_mandatures)
+       LEFT JOIN gouvernement_membres gm ON pm.fonction = 'gouvernement' AND gm.nom = pm.nom AND gm.gouvernement = (SELECT max(numero) FROM gouvernements)
+       LEFT JOIN maires m ON pm.fonction = 'maire' AND m.nom = pm.nom AND m.fin IS NULL
+       LEFT JOIN communes c ON c.id = m.commune_id
+       ORDER BY pm.parti_id, CASE pm.fonction WHEN 'gouvernement' THEN 1 WHEN 'congres' THEN 2 ELSE 3 END, cm.position, c.nom, pm.nom`,
+    ),
+    'parti_id',
+  )
+  // Logos (colonne absente des bases plus anciennes)
+  const logos = new Map(
+    all("SELECT 1 FROM pragma_table_info('partis') WHERE name = 'logo_id'").length
+      ? all('SELECT partis.id, images.id AS url, images.credit, images.source FROM partis JOIN images ON images.id = partis.logo_id').map((r) => [r.id, compact({ url: r.url, credit: r.credit, source: r.source })])
+      : [],
+  )
+  return all('SELECT * FROM partis ORDER BY position').map((p) =>
+    compact({
+      id: p.id,
+      sigle: p.sigle,
+      nom: p.nom,
+      camp: p.camp,
+      type: p.type,
+      coalition: p.coalition,
+      fondation: p.fondation,
+      disparition: p.disparition,
+      historique: p.historique ? true : undefined,
+      positionnement: p.positionnement,
+      idees: p.idees,
+      resume: p.resume,
+      ligne: p.ligne,
+      source: p.source,
+      url: p.url,
+      logo: logos.get(p.id),
+      membres: membres(p.id).map((m) =>
+        compact({ fonction: m.fonction, nom: m.nom, note: m.note, province: m.province, groupe: m.groupe, secteurs: m.secteurs, communeId: m.commune_id, commune: m.commune, portrait: portrait.get(m.nom) }),
+      ),
+    }),
+  )
+}
+
 // Population aux recensements ISEE de 1996 à 2025, par commune ou par province (tables absentes des anciennes bases).
 function populationsOf(all, table, key) {
   if (!all(`SELECT 1 FROM sqlite_master WHERE name = '${table}'`).length) return () => []
@@ -399,6 +447,7 @@ export function readAll(all) {
     fonctions: readFonctions(all),
     gouvernements: readGouvernements(all),
     congres: readCongres(all),
+    partis: readPartis(all),
     recensements: readRecensements(all),
     villages: readVillages(all),
     mines: readMines(all),

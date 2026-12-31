@@ -5,6 +5,7 @@ import PersonPortrait from './PersonPortrait.vue'
 import PortraitsCredits from './PortraitsCredits.vue'
 import PopulationTable from './PopulationTable.vue'
 import NomLien from './NomLien.vue'
+import Drapeau from './Drapeau.vue'
 import { mandatPeriode, presidentsProvince, presidentsSources } from '../utils/maires.js'
 
 const props = defineProps({
@@ -85,7 +86,7 @@ onMounted(() => closeBtn.value?.focus())
             <tr v-for="(m, i) in presidents" :key="i" :class="{ actuel: !m.fin }">
               <td>{{ mandatPeriode(m) }}</td>
               <th scope="row"><PersonPortrait :nom="m.nom" :portrait="m.portrait" /><NomLien :nom="m.nom" :wikipedia="m.wikipedia" /><span v-if="!m.fin" class="maire-actuel"><span class="visually-hidden">, </span>en fonction</span><small v-if="m.note" class="maire-note">{{ m.note }}</small></th>
-              <td>{{ m.parti || '–' }}</td>
+              <td><Drapeau :nom="m.nom" :libelles="[m.parti]" /> {{ m.parti || '–' }}</td>
             </tr>
           </tbody>
         </table>

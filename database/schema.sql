@@ -185,6 +185,35 @@ CREATE TABLE congres_membres (
   PRIMARY KEY (mandature, position)
 ) STRICT;
 
+-- Partis politiques de Nouvelle-Calédonie (résumés des articles Wikipédia, version citée dans url) et leurs élus
+-- en fonction : membres du Congrès de la dernière mandature, du dernier gouvernement et maires ; page partis/.
+CREATE TABLE partis (
+  id             TEXT PRIMARY KEY,
+  sigle          TEXT,
+  nom            TEXT NOT NULL,
+  camp           TEXT NOT NULL CHECK (camp IN ('independantiste', 'non-independantiste', 'charniere')),
+  type           TEXT NOT NULL CHECK (type IN ('parti', 'coalition')),
+  coalition      TEXT REFERENCES partis(id), -- coalition ou front dont le parti est membre
+  fondation      TEXT,
+  disparition    TEXT,
+  historique     INTEGER NOT NULL DEFAULT 0, -- parti disparu ou sans activité récente : section « historiques »
+  positionnement TEXT,
+  idees          TEXT, -- courants d'idées, séparés par « ; »
+  resume         TEXT NOT NULL,
+  ligne          TEXT, -- ligne politique, notamment sur l'avenir institutionnel
+  source         TEXT NOT NULL,
+  url            TEXT NOT NULL,
+  position       INTEGER NOT NULL,
+  logo_id        TEXT REFERENCES images(id) -- logo du parti (licence libre, ou fourni « droits réservés »)
+) STRICT;
+CREATE TABLE parti_membres (
+  parti_id TEXT NOT NULL REFERENCES partis(id) ON DELETE CASCADE, -- parti, ou coalition quand le parti n'est pas connu
+  fonction TEXT NOT NULL CHECK (fonction IN ('congres', 'gouvernement', 'maire')),
+  nom      TEXT NOT NULL, -- tel qu'il figure dans congres_membres, gouvernement_membres ou maires
+  note     TEXT,
+  PRIMARY KEY (parti_id, fonction, nom)
+) STRICT;
+
 -- Sénateurs coutumiers de chaque aire (deux sièges par aire), par mandature depuis 1999, d'après le site du Sénat
 -- coutumier (senat-coutumier.nc : « Historique », « Les sénateurs coutumiers ») ; fiche et page de l'aire.
 CREATE TABLE senateurs_coutumiers (

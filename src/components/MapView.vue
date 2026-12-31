@@ -250,9 +250,9 @@ onMounted(() => {
 
   // Aires coutumières : sous tous les marqueurs, au-dessus du fond de carte.
   map.createPane('aires').style.zIndex = 350
-  // Contours des communes affichées : au-dessus des aires, sans clic (le point de la commune ouvre sa fiche).
+  // Contours des communes affichées : au-dessus des aires ; toute la surface d'une commune ouvre sa fiche
+  // (au clavier, le point de la commune fait de même).
   map.createPane('communes-contours').style.zIndex = 355
-  map.getPane('communes-contours').style.pointerEvents = 'none'
   map.createPane('aires-labels').style.zIndex = 560
   map.getPane('aires-labels').style.pointerEvents = 'none'
   syncAires()
@@ -1037,18 +1037,29 @@ watch(() => props.selectedTribuId, highlightTribu)
 let contoursLayer = null
 function syncContours() {
   if (contoursLayer) map.removeLayer(contoursLayer)
-  const features = props.communes.filter((c) => c.contour).map((c) => ({ type: 'Feature', properties: { id: c.id }, geometry: c.contour }))
+  const features = props.communes.filter((c) => c.contour).map((c) => ({ type: 'Feature', properties: { id: c.id, nom: c.nom }, geometry: c.contour }))
   contoursLayer = features.length
     ? L.geoJSON(features, {
         pane: 'communes-contours',
-        interactive: false,
+        bubblingMouseEvents: false,
+        // Surface remplie (transparente) pour être cliquable partout ; teintée au survol et pour la commune ouverte.
         style: (f) => {
           const on = f.properties.id === props.selectedCommuneId
-          return { color: '#3b2a1a', weight: on ? 2.6 : 1.1, opacity: on ? 0.95 : 0.7, dashArray: on ? null : '4 3', fill: on, fillColor: '#3b2a1a', fillOpacity: 0.08 }
+          return { color: '#3b2a1a', weight: on ? 2.6 : 1.1, opacity: on ? 0.95 : 0.7, dashArray: on ? null : '4 3', fill: true, fillColor: '#3b2a1a', fillOpacity: on ? 0.08 : 0 }
+        },
+        onEachFeature: (f, layer) => {
+          layer.bindTooltip(esc(f.properties.nom), { sticky: true, direction: 'top', offset: [0, -8], className: 'pin-tooltip' })
+          layer.on('click', () => emit('select-commune', f.properties.id))
+          layer.on('mouseover', () => f.properties.id !== props.selectedCommuneId && layer.setStyle({ fillOpacity: 0.12 }))
+          layer.on('mouseout', () => contoursLayer?.resetStyle(layer))
         },
       }).addTo(map)
     : null
 }
+// Côte ouest de la Grande Terre : du côté sud-ouest de l'axe de l'île (de Poum à la baie de Prony). Le nom s'y
+// affiche à gauche du point, côté mer, pour ne pas couvrir les limites des communes voisines.
+const AXE = [[-20.05, 163.95], [-22.45, 167.0]]
+const coteOuest = ([lat, lng]) => (lng - AXE[0][1]) * (AXE[1][0] - AXE[0][0]) - (lat - AXE[0][0]) * (AXE[1][1] - AXE[0][1]) > 0
 function syncCommunes() {
   if (!map) return
   syncContours()
@@ -1064,7 +1075,7 @@ function syncCommunes() {
     const marker = L.marker(c.coords, {
       pane: 'communes',
       icon: L.divIcon({
-        className: 'commune-icon',
+        className: `commune-icon${coteOuest(c.coords) ? ' commune-gauche' : ''}`,
         html: `<span class="commune-pin"></span><span class="commune-label">${esc(c.nom)}</span>`,
         iconSize: [12, 12],
         iconAnchor: [6, 6],

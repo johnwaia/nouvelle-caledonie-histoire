@@ -11,6 +11,8 @@ import { formatEventDate } from '../utils/dates'
 import NomLien from './NomLien.vue'
 import { openPortrait } from '../utils/portraitZoom.js'
 import PersonPortrait from './PersonPortrait.vue'
+import Drapeau from './Drapeau.vue'
+import { anneeDuMandat, FONCTIONS_ELUES } from '../utils/camps.js'
 import { SENATEURS_SOURCES } from '../utils/maires.js'
 import {
   CONGRES_ARCHIVES, GOUVERNEMENTS_PAGE, congresDe, gouvernementPeriode, gouvernementTitre, gouvernementsDe, mandatureCongres, parProvince, senatDe,
@@ -53,6 +55,7 @@ const gouvAnnee = computed(() => (institution.value === 'president-gouvernement'
 const congresAnnee = computed(() => (institution.value === 'president-congres' ? congresDe(props.congres, props.year) : []))
 const senatAnnee = computed(() => (institution.value === 'president-senat-coutumier' ? senatDe(props.aires, props.year) : []))
 const pageGouvernements = import.meta.env.BASE_URL + GOUVERNEMENTS_PAGE
+const pagePartis = import.meta.env.BASE_URL + 'partis/'
 const membreInfos = (m) => [m.parti, m.secteurs].filter(Boolean).join(' · ')
 
 const holders = computed(() => {
@@ -128,6 +131,7 @@ onBeforeUnmount(() => {
           <div class="fonction-infos">
           <strong>
             <NomLien :nom="m.nom" :wikipedia="m.wikipedia" />
+            <Drapeau v-if="FONCTIONS_ELUES.has(selectedId)" :nom="m.nom" :libelles="[m.precision]" :annee="anneeDuMandat(m)" />
           </strong>
           <span v-if="m.precision">{{ m.precision }}</span>
           <small>
@@ -152,7 +156,7 @@ onBeforeUnmount(() => {
             <li v-for="(m, j) in g.membres" :key="j">
               <PersonPortrait :nom="m.nom" :portrait="m.portrait" />
               <span>
-                <NomLien :nom="m.nom" />
+                <NomLien :nom="m.nom" /> <Drapeau :nom="m.nom" :libelles="[m.parti, m.groupe]" />
                 <small v-if="membreInfos(m)">{{ membreInfos(m) }}</small>
                 <small v-if="m.note" class="membre-note">{{ m.note }}</small>
               </span>
@@ -179,7 +183,7 @@ onBeforeUnmount(() => {
               <li v-for="(m, j) in p.membres" :key="j">
                 <PersonPortrait :nom="m.nom" :portrait="m.portrait" />
                 <span>
-                  <NomLien :nom="m.nom" />
+                  <NomLien :nom="m.nom" /> <Drapeau :nom="m.nom" :libelles="[m.groupe]" />
                   <small v-if="m.groupe">{{ m.groupe }}</small>
                 </span>
               </li>
@@ -187,6 +191,7 @@ onBeforeUnmount(() => {
           </template>
           <p class="fonctions-source">Source : <a :href="c.url" target="_blank" rel="noopener">{{ c.source }}<span class="visually-hidden"> (nouvel onglet)</span></a></p>
         </details>
+        <p class="fonctions-page"><a :href="pagePartis">Les partis politiques, leurs idées et leurs élus</a></p>
       </template>
 
       <!-- Sénat coutumier : deux sénateurs par aire coutumière -->

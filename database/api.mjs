@@ -23,6 +23,7 @@ export const API_RESOURCES = [
   ['fonctions.json', 'Fonctions politiques (haut-commissaire, député, président du gouvernement…) et leurs titulaires successifs.', (c) => c.fonctions.length],
   ['gouvernements.json', 'Les gouvernements de la Nouvelle-Calédonie depuis 1999 : dates, président, vice-président, membres et secteurs de compétence (Wikipédia).', (c) => c.gouvernements.length],
   ['congres.json', 'Membres du congrès de la Nouvelle-Calédonie par mandature, depuis 2019 : province et groupe politique (congres.nc).', (c) => c.congres.length],
+  ['partis.json', "Partis politiques : camp, coalition, fondation, positionnement, idées, ligne directrice (résumés de Wikipédia) et élus en fonction (Congrès, gouvernement, maires).", (c) => c.partis.length],
   ['glossaire.json', 'Définitions des termes difficiles employés dans les fiches.', (c) => c.glossaire.length],
   ['periodes.json', 'Grandes périodes de la chronologie.', (c) => c.periods.length],
   ['categories.json', 'Thèmes des événements.', (c) => Object.keys(c.categories).length],
@@ -165,6 +166,28 @@ export function apiFiles(ctx, { periodPath, airePath, provincePath }) {
       url: c.url,
     }),
   )
+  const partis = ctx.partis.map((p) =>
+    compact({
+      id: p.id,
+      sigle: p.sigle,
+      nom: p.nom,
+      camp: p.camp,
+      type: p.type,
+      coalition: p.coalition,
+      fondation: p.fondation,
+      disparition: p.disparition,
+      historique: p.historique,
+      positionnement: p.positionnement,
+      idees: p.idees ? p.idees.split(';').map((s) => s.trim()).filter(Boolean) : undefined,
+      resume: p.resume,
+      ligne: p.ligne,
+      logo: p.logo ? portrait(p.logo) : undefined,
+      elus: (p.membres || []).map((m) => compact({ nom: m.nom, fonction: m.fonction, province: m.province, groupe: m.groupe, commune: m.commune, secteurs: m.secteurs, note: m.note, portrait: portrait(m.portrait) })),
+      source: p.source,
+      url: p.url,
+      page: `${siteUrl}partis/#parti-${p.id}`,
+    }),
+  )
   const glossaire = ctx.glossaire.map((t) => ({ id: t.id, terme: t.terme, definition: t.definition, page: `${siteUrl}glossaire/#${glossaireAncre(t)}` }))
   const periodes = ctx.periods.map((p) => compact({ id: p.id, nom: p.name, debut: p.from, fin: p.to, page: periodPath(p) ? page(periodPath(p)) : null }))
   const categories = Object.entries(ctx.categories).map(([id, c]) => ({ id, nom: c.label }))
@@ -181,6 +204,7 @@ export function apiFiles(ctx, { periodPath, airePath, provincePath }) {
     'fonctions.json': fonctions,
     'gouvernements.json': gouvernements,
     'congres.json': congres,
+    'partis.json': partis,
     'glossaire.json': glossaire,
     'periodes.json': periodes,
     'categories.json': categories,

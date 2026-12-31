@@ -462,6 +462,9 @@ button { font: inherit; cursor: pointer; }
   transition: transform 0.15s, background 0.15s;
   transform-origin: left center;
 }
+/* Surface cliquable des communes : pas de cadre de focus au clic (le point de la commune reste le relais clavier) */
+.leaflet-communes-contours-pane path:focus { outline: none; }
+.commune-gauche .commune-label { left: auto; right: 15px; transform-origin: right center; }
 .commune-icon:hover .commune-label, .commune-icon.active .commune-label,
 .commune-icon:focus-visible .commune-label { background: var(--primary); color: #fff; transform: scale(1.12); }
 .commune-icon:hover .commune-pin, .commune-icon.active .commune-pin { background: var(--accent); }
@@ -1270,7 +1273,9 @@ html.motion-off .tribus-toggle.coincidence-toggle { animation: none; background-
 .meta-note { display: block; margin-top: 0.15rem; font-size: 0.78rem; font-weight: 400; line-height: 1.35; }
 
 /* Photo dans les résultats de recherche et dans la fiche d'une personne */
-.search-results [role='option']:has(.search-photo) { display: flex; align-items: center; gap: 0.55rem; }
+.search-results [role='option']:has(.search-photo), .search-results [role='option']:has(.search-drapeau) { display: flex; align-items: center; gap: 0.55rem; }
+.search-drapeau { flex: none; width: 32px; display: flex; justify-content: center; }
+.search-drapeau img { width: 30px; height: auto; border: 1px solid var(--line); }
 .search-photo { flex: none; width: 32px; height: 32px; border-radius: 50%; object-fit: cover; object-position: center 20%; background: var(--sand); border: 1px solid var(--line); }
 .search-text { min-width: 0; }
 .personne-photo { display: block; width: 56px; height: 56px; border-radius: 50%; object-fit: cover; object-position: center 20%; background: var(--sand); border: 1px solid var(--line); }
@@ -1289,3 +1294,6 @@ html.motion-off .tribus-toggle.coincidence-toggle { animation: none; background-
 .fonctions-membres .membre-note { font-style: italic; }
 .fonctions-page { margin: 0.5rem 0 0; font-size: 0.75rem; }
 .fonctions-page a { color: var(--primary); font-weight: 600; }
+
+/* Drapeau du camp politique d'un élu (kanak : indépendantiste ; français : non indépendantiste) */
+.drapeau { display: inline-block; height: 11px; width: auto; vertical-align: -1px; border: 1px solid rgba(0, 0, 0, 0.25); margin-right: 0.2em; }

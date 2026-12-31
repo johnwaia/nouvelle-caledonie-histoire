@@ -7,6 +7,7 @@
 import { ref, onMounted } from 'vue'
 import { openPortrait } from '../utils/portraitZoom.js'
 import { GOUVERNEMENTS_PAGE } from '../utils/gouvernements.js'
+import Drapeau from './Drapeau.vue'
 
 defineProps({
   personne: { type: Object, required: true }, // utils/personnes.js
@@ -52,7 +53,7 @@ onMounted(() => closeBtn.value?.focus())
         <h3>Gouvernement de la Nouvelle-Calédonie</h3>
         <ul class="personne-roles">
           <li v-for="(g, i) in personne.gouvernements" :key="i">
-            <strong>{{ g.titre }}</strong>, {{ g.periode }}<template v-if="g.secteurs"> <span class="muted">({{ g.secteurs }})</span></template><template v-if="g.note"> <span class="muted">— {{ g.note }}</span></template>
+            <Drapeau :nom="personne.nom" :libelles="g.libelles" /> <strong>{{ g.titre }}</strong>, {{ g.periode }}<template v-if="g.secteurs"> <span class="muted">({{ g.secteurs }})</span></template><template v-if="g.note"> <span class="muted">— {{ g.note }}</span></template>
           </li>
         </ul>
         <p class="personne-wiki"><a :href="pageGouvernements">Les 19 gouvernements de la Nouvelle-Calédonie</a></p>
@@ -62,7 +63,7 @@ onMounted(() => closeBtn.value?.focus())
         <h3>Congrès de la Nouvelle-Calédonie</h3>
         <ul class="personne-roles">
           <li v-for="(c, i) in personne.congres" :key="i">
-            <strong>Mandature {{ c.mandature }}</strong>, {{ c.province }}<template v-if="c.groupe"> <span class="muted">({{ c.groupe }})</span></template>
+            <Drapeau :nom="personne.nom" :libelles="[c.groupe]" /> <strong>Mandature {{ c.mandature }}</strong>, {{ c.province }}<template v-if="c.groupe"> <span class="muted">({{ c.groupe }})</span></template>
           </li>
         </ul>
       </section>
@@ -71,6 +72,7 @@ onMounted(() => closeBtn.value?.focus())
         <h3>Maire</h3>
         <ul class="aire-communes personne-liens">
           <li v-for="(m, i) in personne.maires" :key="i">
+            <Drapeau :nom="personne.nom" :libelles="[m.parti]" :annee="m.annee" />
             <button type="button" @click="emit('select-commune', m.communeId)">{{ m.commune }}</button>
             <span class="muted">{{ m.periode }}<template v-if="m.parti"> · {{ m.parti }}</template></span>
           </li>

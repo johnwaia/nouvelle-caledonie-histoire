@@ -8,6 +8,8 @@ import BoldText from './BoldText.vue'
 import PopulationTable from './PopulationTable.vue'
 import ProposeButton from './ProposeButton.vue'
 import NomLien from './NomLien.vue'
+import Drapeau from './Drapeau.vue'
+import { anneeDuMandat } from '../utils/camps.js'
 import { communePath } from '../utils/pages.js'
 import { mandatPeriode, maireActuel, MAIRES_SOURCE } from '../utils/maires.js'
 import { acteChef, CHEFS_NOTE, fonctionChefMin } from '../utils/chefs.js'
@@ -79,7 +81,7 @@ const maire = computed(() => maireActuel(maires.value))
           </dd>
         </div>
         <div v-if="tribus.length"><dt>Tribus</dt><dd>{{ tribus.length }}</dd></div>
-        <div v-if="maire"><dt>Maire</dt><dd><NomLien :nom="maire.nom" :wikipedia="maire.wikipedia" /></dd></div>
+        <div v-if="maire"><dt>Maire</dt><dd><Drapeau :nom="maire.nom" :libelles="[maire.parti]" :annee="anneeDuMandat(maire)" /><NomLien :nom="maire.nom" :wikipedia="maire.wikipedia" /></dd></div>
         <div v-if="population"><dt>Population ({{ population.annee }})</dt><dd>{{ population.municipale.toLocaleString('fr-FR') }} habitants</dd></div>
         <MetaSuperficie :superficie="commune.superficie" />
       </dl>
@@ -107,7 +109,7 @@ const maire = computed(() => maireActuel(maires.value))
             <tr v-for="(m, i) in maires" :key="i" :class="{ actuel: !m.fin }">
               <td>{{ mandatPeriode(m) }}</td>
               <th scope="row"><PersonPortrait :nom="m.nom" :portrait="m.portrait" /><NomLien :nom="m.nom" :wikipedia="m.wikipedia" /><span v-if="!m.fin" class="maire-actuel"><span class="visually-hidden">, </span>en fonction</span><small v-if="m.note" class="maire-note">{{ m.note }}</small></th>
-              <td>{{ m.parti || '–' }}</td>
+              <td><Drapeau :nom="m.nom" :libelles="[m.parti]" :annee="anneeDuMandat(m)" /> {{ m.parti || '–' }}</td>
             </tr>
           </tbody>
         </table>
